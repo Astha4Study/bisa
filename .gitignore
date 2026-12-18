@@ -1,0 +1,11 @@
+# Go
+/bin/
+*.exe
+*.test
+*.out
+
+# Environment
+.env
+
+# Frontend build output (client/node_modules is ignored by client/.gitignore if present)
+/client/dist/
