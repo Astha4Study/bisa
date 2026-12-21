@@ -1,0 +1,12 @@
+# Go
+/bin/
+*.exe
+*.test
+*.out
+
+# Environment
+.env
+
+# Frontend
+/client/node_modules/
+/client/dist/
