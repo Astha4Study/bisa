@@ -1,12 +1,27 @@
+import { useRouterState } from '@tanstack/react-router';
 import { MenuIcon, XIcon } from 'lucide-react';
 import React from 'react';
 import { navLinks } from '@/components/header';
+import { Link } from '@/components/link';
 import { Portal, PortalBackdrop } from '@/components/portal';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export function MobileNav() {
   const [open, setOpen] = React.useState(false);
+  const close = () => setOpen(false);
+  const locationHref = useRouterState({
+    select: (state) => state.location.href,
+  });
+
+  React.useEffect(() => {
+    close();
+  }, [locationHref]);
+
+  React.useEffect(() => {
+    window.addEventListener('bisa:close-mobile-nav', close);
+    return () => window.removeEventListener('bisa:close-mobile-nav', close);
+  }, []);
 
   return (
     <div className="md:hidden">
@@ -41,7 +56,9 @@ export function MobileNav() {
                   className="justify-start"
                   key={link.label}
                   variant="ghost"
-                  render={<a href={link.href} />}
+                  render={
+                    <Link to={link.to} hash={link.hash} onClick={close} />
+                  }
                   nativeButton={false}
                 >
                   {link.label}
@@ -49,10 +66,21 @@ export function MobileNav() {
               ))}
             </div>
             <div className="mt-12 flex flex-col gap-2">
-              <Button className="w-full" variant="outline">
-                Sign In
+              <Button
+                className="w-full justify-center border-2 border-slate-900 bg-white text-slate-900 shadow-[2px_2px_0_#0f172a] hover:bg-slate-50"
+                variant="outline"
+                render={<Link to="/demo" onClick={close} />}
+                nativeButton={false}
+              >
+                Lihat demo
               </Button>
-              <Button className="w-full">Get Started</Button>
+              <Button
+                className="w-full justify-center border-2 border-slate-900 bg-blue-600 text-white shadow-[2px_2px_0_#0f172a] hover:bg-blue-700"
+                render={<Link to="/" onClick={close} />}
+                nativeButton={false}
+              >
+                Dashboard
+              </Button>
             </div>
           </div>
         </Portal>

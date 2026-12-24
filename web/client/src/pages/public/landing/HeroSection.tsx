@@ -1,6 +1,7 @@
-import { Download } from "lucide-react";
+import { Bot, Download } from "lucide-react";
 import HeroIllustration from "@/assets/illustration/illustration-hero.png";
 import PenjualSip from "@/assets/illustration/penjual-sip.png";
+import { Link } from "@/components/link";
 
 const grid = {
   backgroundImage: "linear-gradient(#eef1f6 1px, transparent 1px), linear-gradient(90deg, #eef1f6 1px, transparent 1px)",
@@ -17,7 +18,7 @@ export default function HeroSection() {
       <div className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col px-6">
         <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-5 text-center lg:items-start lg:text-left">
           <p className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 font-label text-xs text-slate-700 shadow-sm">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+            <Bot className="size-3.5 shrink-0 text-slate-700" aria-hidden="true" />
             [v1.0 Desktop] • Multi-Agent AI untuk UMKM
           </p>
 
@@ -27,10 +28,10 @@ export default function HeroSection() {
           </div>
 
           <div className="flex flex-col items-center gap-2 lg:items-start">
-            <a href="#download" className="inline-flex items-center gap-2 rounded border-2 border-slate-900 bg-blue-600 px-5 py-3 font-label text-sm font-bold text-white shadow-[3px_3px_0_#0f172a] transition hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_#0f172a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600">
+            <Link to="/" hash="unduh" className="inline-flex items-center gap-2 rounded border-2 border-slate-900 bg-blue-600 px-5 py-3 font-label text-sm font-bold text-white shadow-[3px_3px_0_#0f172a] transition hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_#0f172a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600">
               <Download className="h-4 w-4 shrink-0" />
               Download BISA for Windows (.exe)
-            </a>
+            </Link>
             <p className="font-label text-xs text-slate-500">v1.0 • Windows 64-bit • Free for UMKM</p>
           </div>
         </div>

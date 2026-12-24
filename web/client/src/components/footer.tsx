@@ -1,25 +1,23 @@
 import { Download, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/icon";
+import { Link } from "@/components/link";
 
 const navGroups = [
   {
     title: "Produk",
     label: "Tautan produk",
     links: [
-      { label: "Arsitektur agen", href: "#fitur" },
-      { label: "Cara kerja", href: "#cara-kerja" },
-      { label: "Approval gate", href: "#fitur" },
-      { label: "Aplikasi desktop", href: "#unduh" },
+      { label: "Fitur", to: "/features" as const },
+      { label: "Cara kerja", to: "/how-it-works" as const },
+      { label: "Keamanan", to: "/security" as const },
     ],
   },
   {
     title: "Keamanan",
     label: "Tautan keamanan",
     links: [
-      { label: "Simulasi alur", href: "#cara-kerja" },
-      { label: "Kontrol RBAC", href: "#fitur" },
-      { label: "Audit log", href: "#cara-kerja" },
-      { label: "Unduh installer", href: "#unduh" },
+      { label: "Keamanan", to: "/security" as const },
+      { label: "Unduh installer", to: "/download" as const },
     ],
   },
 ];
@@ -30,13 +28,9 @@ export default function Footer() {
       <div className="mx-auto max-w-7xl px-5 py-12 lg:px-6 lg:py-14">
         <div className="grid grid-cols-1 gap-8 border-b border-slate-200 pb-10 md:grid-cols-12 lg:gap-10">
           <div className="flex flex-col items-start gap-3.5 md:col-span-5">
-            <a href="/" className="flex items-center gap-2.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+            <Link to="/" className="flex items-center gap-2.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
               <Logo />
-              <span className="font-title text-xl font-bold tracking-tight text-slate-900">BISA</span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5">
-                <span className="font-label text-xs text-emerald-700">AI for UMKM</span>
-              </span>
-            </a>
+            </Link>
 
             <p className="max-w-sm text-pretty font-sans text-sm leading-relaxed text-slate-600">Platform multi-agent AI adaptif untuk otomasi penjualan, kasir POS, dan operasional harian UMKM dengan kendali penuh di tangan pemilik.</p>
 
@@ -52,9 +46,9 @@ export default function Footer() {
                 <span className="font-label text-xs tracking-wide text-slate-900">{group.title}</span>
                 <nav aria-label={group.label} className="flex flex-col gap-2.5">
                   {group.links.map((link) => (
-                    <a key={link.label} href={link.href} className="font-sans text-sm text-slate-600 transition-colors hover:text-blue-600">
+                    <Link key={link.label} to={link.to} className="font-sans text-sm text-slate-600 transition-colors hover:text-blue-600">
                       {link.label}
-                    </a>
+                    </Link>
                   ))}
                 </nav>
               </div>
@@ -81,10 +75,10 @@ export default function Footer() {
             <span className="font-sans text-sm text-slate-600">Dibangun untuk ekonomi digital UMKM.</span>
           </div>
 
-          <a href="#unduh" className="inline-flex shrink-0 items-center justify-center gap-2 rounded border-2 border-slate-900 bg-blue-600 px-5 py-2.5 font-label text-sm font-bold text-white shadow-[3px_3px_0_#0f172a] transition hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_#0f172a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600">
+          <Link to="/download" className="inline-flex shrink-0 items-center justify-center gap-2 rounded border-2 border-slate-900 bg-blue-600 px-5 py-2.5 font-label text-sm font-bold text-white shadow-[3px_3px_0_#0f172a] transition hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_#0f172a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600">
             <Download className="size-4 shrink-0" aria-hidden="true" />
             <span className="whitespace-nowrap">Download BISA (.exe)</span>
-          </a>
+          </Link>
         </div>
       </div>
     </footer>

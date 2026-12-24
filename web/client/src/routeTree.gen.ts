@@ -11,6 +11,11 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as PublicRouteRouteImport } from './routes/_public/route'
 import { Route as PubliclandingIndexRouteImport } from './routes/_public/(landing)/index'
+import { Route as PubliclandingDemoIndexRouteImport } from './routes/_public/(landing)/demo/index'
+import { Route as PubliclandingDownloadIndexRouteImport } from './routes/_public/(landing)/download/index'
+import { Route as PubliclandingFeaturesIndexRouteImport } from './routes/_public/(landing)/features/index'
+import { Route as PubliclandingHowItWorksIndexRouteImport } from './routes/_public/(landing)/how-it-works/index'
+import { Route as PubliclandingSecurityIndexRouteImport } from './routes/_public/(landing)/security/index'
 
 const PublicRouteRoute = PublicRouteRouteImport.update({
   id: '/_public',
@@ -21,24 +26,82 @@ const PubliclandingIndexRoute = PubliclandingIndexRouteImport.update({
   path: '/',
   getParentRoute: () => PublicRouteRoute,
 } as any)
+const PubliclandingDemoIndexRoute = PubliclandingDemoIndexRouteImport.update({
+  id: '/(landing)/demo/',
+  path: '/demo/',
+  getParentRoute: () => PublicRouteRoute,
+} as any)
+const PubliclandingDownloadIndexRoute =
+  PubliclandingDownloadIndexRouteImport.update({
+    id: '/(landing)/download/',
+    path: '/download/',
+    getParentRoute: () => PublicRouteRoute,
+  } as any)
+const PubliclandingFeaturesIndexRoute =
+  PubliclandingFeaturesIndexRouteImport.update({
+    id: '/(landing)/features/',
+    path: '/features/',
+    getParentRoute: () => PublicRouteRoute,
+  } as any)
+const PubliclandingHowItWorksIndexRoute =
+  PubliclandingHowItWorksIndexRouteImport.update({
+    id: '/(landing)/how-it-works/',
+    path: '/how-it-works/',
+    getParentRoute: () => PublicRouteRoute,
+  } as any)
+const PubliclandingSecurityIndexRoute =
+  PubliclandingSecurityIndexRouteImport.update({
+    id: '/(landing)/security/',
+    path: '/security/',
+    getParentRoute: () => PublicRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof PubliclandingIndexRoute
+  '/demo/': typeof PubliclandingDemoIndexRoute
+  '/download/': typeof PubliclandingDownloadIndexRoute
+  '/features/': typeof PubliclandingFeaturesIndexRoute
+  '/how-it-works/': typeof PubliclandingHowItWorksIndexRoute
+  '/security/': typeof PubliclandingSecurityIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof PubliclandingIndexRoute
+  '/demo': typeof PubliclandingDemoIndexRoute
+  '/download': typeof PubliclandingDownloadIndexRoute
+  '/features': typeof PubliclandingFeaturesIndexRoute
+  '/how-it-works': typeof PubliclandingHowItWorksIndexRoute
+  '/security': typeof PubliclandingSecurityIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_public': typeof PublicRouteRouteWithChildren
   '/_public/(landing)/': typeof PubliclandingIndexRoute
+  '/_public/(landing)/demo/': typeof PubliclandingDemoIndexRoute
+  '/_public/(landing)/download/': typeof PubliclandingDownloadIndexRoute
+  '/_public/(landing)/features/': typeof PubliclandingFeaturesIndexRoute
+  '/_public/(landing)/how-it-works/': typeof PubliclandingHowItWorksIndexRoute
+  '/_public/(landing)/security/': typeof PubliclandingSecurityIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/demo/'
+    | '/download/'
+    | '/features/'
+    | '/how-it-works/'
+    | '/security/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/_public' | '/_public/(landing)/'
+  to: '/' | '/demo' | '/download' | '/features' | '/how-it-works' | '/security'
+  id:
+    | '__root__'
+    | '/_public'
+    | '/_public/(landing)/'
+    | '/_public/(landing)/demo/'
+    | '/_public/(landing)/download/'
+    | '/_public/(landing)/features/'
+    | '/_public/(landing)/how-it-works/'
+    | '/_public/(landing)/security/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -61,15 +124,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PubliclandingIndexRouteImport
       parentRoute: typeof PublicRouteRoute
     }
+    '/_public/(landing)/demo/': {
+      id: '/_public/(landing)/demo/'
+      path: '/demo'
+      fullPath: '/demo/'
+      preLoaderRoute: typeof PubliclandingDemoIndexRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
+    '/_public/(landing)/download/': {
+      id: '/_public/(landing)/download/'
+      path: '/download'
+      fullPath: '/download/'
+      preLoaderRoute: typeof PubliclandingDownloadIndexRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
+    '/_public/(landing)/features/': {
+      id: '/_public/(landing)/features/'
+      path: '/features'
+      fullPath: '/features/'
+      preLoaderRoute: typeof PubliclandingFeaturesIndexRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
+    '/_public/(landing)/how-it-works/': {
+      id: '/_public/(landing)/how-it-works/'
+      path: '/how-it-works'
+      fullPath: '/how-it-works/'
+      preLoaderRoute: typeof PubliclandingHowItWorksIndexRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
+    '/_public/(landing)/security/': {
+      id: '/_public/(landing)/security/'
+      path: '/security'
+      fullPath: '/security/'
+      preLoaderRoute: typeof PubliclandingSecurityIndexRouteImport
+      parentRoute: typeof PublicRouteRoute
+    }
   }
 }
 
 interface PublicRouteRouteChildren {
   PubliclandingIndexRoute: typeof PubliclandingIndexRoute
+  PubliclandingDemoIndexRoute: typeof PubliclandingDemoIndexRoute
+  PubliclandingDownloadIndexRoute: typeof PubliclandingDownloadIndexRoute
+  PubliclandingFeaturesIndexRoute: typeof PubliclandingFeaturesIndexRoute
+  PubliclandingHowItWorksIndexRoute: typeof PubliclandingHowItWorksIndexRoute
+  PubliclandingSecurityIndexRoute: typeof PubliclandingSecurityIndexRoute
 }
 
 const PublicRouteRouteChildren: PublicRouteRouteChildren = {
   PubliclandingIndexRoute: PubliclandingIndexRoute,
+  PubliclandingDemoIndexRoute: PubliclandingDemoIndexRoute,
+  PubliclandingDownloadIndexRoute: PubliclandingDownloadIndexRoute,
+  PubliclandingFeaturesIndexRoute: PubliclandingFeaturesIndexRoute,
+  PubliclandingHowItWorksIndexRoute: PubliclandingHowItWorksIndexRoute,
+  PubliclandingSecurityIndexRoute: PubliclandingSecurityIndexRoute,
 }
 
 const PublicRouteRouteWithChildren = PublicRouteRoute._addFileChildren(
