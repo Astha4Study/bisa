@@ -1,4 +1,5 @@
 'use client';
+import { Logo } from '@/components/icon';
 import { MobileNav } from '@/components/mobile-nav';
 import { Button } from '@/components/ui/button';
 import { useScroll } from '@/hooks/use-scroll';
@@ -34,9 +35,10 @@ export function Header() {
       <nav className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-2 px-4">
         <div className="flex flex-1 items-center">
           <a
-            className="rounded-md p-2 font-sans font-medium text-lg tracking-tight hover:bg-muted dark:hover:bg-muted/50"
+            className="inline-flex items-center gap-2 rounded-md p-2 font-sans font-medium text-lg tracking-tight hover:bg-muted dark:hover:bg-muted/50"
             href="/"
           >
+            <Logo />
             Bisa
           </a>
         </div>

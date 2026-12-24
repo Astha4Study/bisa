@@ -106,7 +106,7 @@ export default function FeatureSection() {
   const gridRef = useCardReveal();
 
   return (
-    <section style={grid} className="scroll-mt-16 bg-white py-16 lg:py-20">
+    <section id="fitur" style={grid} className="scroll-mt-16 bg-white py-16 lg:py-20">
       <div className="mx-auto max-w-6xl px-5 lg:px-6">
         <div className="mb-12 flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div className="flex max-w-2xl flex-col gap-3">

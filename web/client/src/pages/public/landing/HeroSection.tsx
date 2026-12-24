@@ -12,7 +12,7 @@ export default function HeroSection() {
     <section style={grid} className="relative flex min-h-screen flex-col overflow-hidden bg-white">
       <div>
         <img src={HeroIllustration} alt="Robot BISA di samping gerobak UMKM dan pohon rindang" width={762} height={389} className="pointer-events-none absolute bottom-6 right-0 z-0 block h-64 w-auto max-w-full object-contain object-bottom-right [image-rendering:pixelated] sm:h-80 lg:h-140" />
-        <img src={PenjualSip} alt="Penjual sip" width={381} height={164} className="pointer-events-none absolute bottom-6 right-68 z-20 block h-12 w-auto max-w-none object-contain object-bottom-right [image-rendering:pixelated] sm:h-20 lg:h-40" />
+        <img src={PenjualSip} alt="Penjual sip" width={381} height={164} className="pointer-events-none absolute bottom-6 right-90 z-20 block h-12 w-auto max-w-none object-contain object-bottom-right [image-rendering:pixelated] sm:h-20 lg:h-40" />
       </div>
       <div className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col px-6">
         <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-5 text-center lg:items-start lg:text-left">
