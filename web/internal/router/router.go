@@ -26,8 +26,20 @@ import (
 	"bisa/pkg/validator"
 )
 
+// Dependencies are the repositories the API needs. Keeping them in one struct
+// keeps wiring readable as new tables (RBAC, invites) are added.
+type Dependencies struct {
+	Users          repository.UserRepository
+	Stores         repository.StoreRepository
+	Roles          repository.RoleRepository
+	Invites        repository.InviteRepository
+	Sessions       repository.SessionRepository
+	SessionTTL     time.Duration
+	DefaultStoreID string
+}
+
 // New builds the Fiber app: config, middleware, dependencies and routes.
-func New(cfg *config.Config) *fiber.App {
+func New(cfg *config.Config, deps Dependencies) *fiber.App {
 	app := fiber.New(fiber.Config{
 		AppName:               cfg.AppName,
 		ReadTimeout:           cfg.ReadTimeout,
@@ -39,7 +51,7 @@ func New(cfg *config.Config) *fiber.App {
 	})
 
 	registerMiddleware(app, cfg)
-	registerAPI(app)
+	registerAPI(app, deps)
 	registerClient(app, cfg)
 	app.Use(notFound)
 
@@ -82,18 +94,36 @@ func registerMiddleware(app *fiber.App, cfg *config.Config) {
 	}))
 }
 
-func registerAPI(app *fiber.App) {
+func registerAPI(app *fiber.App, deps Dependencies) {
 	healthHandler := handler.NewHealthHandler()
 	app.Get("/health", healthHandler.Liveness)
 	app.Get("/ready", healthHandler.Readiness)
 
-	// Dependencies are wired once here (composition root).
-	userRepo := repository.NewInMemoryUserRepository()
-	userService := service.NewUserService(userRepo)
-	userHandler := handler.NewUserHandler(userService, validator.New())
+	v := validator.New()
+
+	userService := service.NewUserService(deps.Users)
+	userHandler := handler.NewUserHandler(userService, v, deps.DefaultStoreID)
+
+	authService := service.NewAuthService(deps.Users, deps.Stores, deps.Roles, deps.Invites, deps.Sessions, deps.SessionTTL)
+	authHandler := handler.NewAuthHandler(authService, v)
+
+	storeService := service.NewStoreService(deps.Stores)
+	storeHandler := handler.NewStoreHandler(storeService, v)
 
 	api := app.Group("/api/v1")
-	users := api.Group("/users")
+
+	auth := api.Group("/auth")
+	auth.Post("/register", authHandler.Register)
+	auth.Post("/login", authHandler.Login)
+
+	// Protected: a valid bearer token is required for everything below.
+	auth.Get("/me", middleware.Auth(authService), authHandler.Me)
+	auth.Post("/logout", middleware.Auth(authService), authHandler.Logout)
+
+	store := api.Group("/store", middleware.Auth(authService), middleware.RequirePermission("workspace.manage"))
+	store.Put("", storeHandler.Update)
+
+	users := api.Group("/users", middleware.Auth(authService), middleware.RequirePermission("user.manage"))
 	users.Get("", userHandler.List)
 	users.Post("", userHandler.Create)
 	users.Get("/:id", userHandler.Get)

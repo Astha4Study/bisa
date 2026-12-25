@@ -68,6 +68,10 @@ func message(fe validator.FieldError) string {
 		return fmt.Sprintf("must be less than or equal to %s", fe.Param())
 	case "oneof":
 		return fmt.Sprintf("must be one of: %s", fe.Param())
+	case "len":
+		return fmt.Sprintf("must be exactly %s characters", fe.Param())
+	case "numeric":
+		return "must contain only digits"
 	default:
 		return fmt.Sprintf("failed validation on %q", fe.Tag())
 	}

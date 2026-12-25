@@ -2,12 +2,18 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"log"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
+	"time"
+
+	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"bisa/internal/config"
+	"bisa/internal/repository"
 	"bisa/internal/router"
 )
 
@@ -17,9 +23,48 @@ func main() {
 		log.Fatalf("load config: %v", err)
 	}
 
-	app := router.New(cfg)
+	// Without JWT, this fixed-store mode is safe only for local development.
+	if !strings.EqualFold(cfg.Env, "development") {
+		log.Fatal("user API currently supports development mode only; JWT authentication is not implemented")
+	}
+	if cfg.Host != "127.0.0.1" && cfg.Host != "localhost" {
+		log.Fatal("without JWT, set HOST=127.0.0.1 so the API is only reachable locally")
+	}
+	if cfg.DatabaseURL == "" {
+		log.Fatal("DATABASE_URL is required")
+	}
 
-	// Listen in the background so main can wait for shutdown signals.
+	db, err := sql.Open("pgx", cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("open PostgreSQL connection: %v", err)
+	}
+	defer db.Close()
+
+	db.SetMaxOpenConns(25)
+	db.SetMaxIdleConns(5)
+	db.SetConnMaxLifetime(5 * time.Minute)
+
+	startupCtx, cancelStartup := context.WithTimeout(context.Background(), 5*time.Second)
+	if err := db.PingContext(startupCtx); err != nil {
+		cancelStartup()
+		log.Fatalf("connect to PostgreSQL: %v", err)
+	}
+
+	storeID, err := ensureDevelopmentStore(startupCtx, db)
+	cancelStartup()
+	if err != nil {
+		log.Fatalf("ensure development store: %v", err)
+	}
+
+	app := router.New(cfg, router.Dependencies{
+		Users:          repository.NewPostgresUserRepository(db),
+		Stores:         repository.NewPostgresStoreRepository(db),
+		Roles:          repository.NewPostgresRoleRepository(db),
+		Invites:        repository.NewPostgresInviteRepository(db),
+		Sessions:       repository.NewPostgresSessionRepository(db),
+		SessionTTL:     cfg.SessionTTL,
+		DefaultStoreID: storeID,
+	})
 	serverErr := make(chan error, 1)
 	go func() {
 		log.Printf("%s listening on http://%s (env=%s)", cfg.AppName, cfg.Addr(), cfg.Env)
@@ -28,21 +73,34 @@ func main() {
 
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
-
 	select {
 	case err := <-serverErr:
 		if err != nil {
-			log.Fatalf("server error: %v", err)
+			log.Printf("server error: %v", err)
 		}
 	case sig := <-quit:
 		log.Printf("signal %s received, shutting down gracefully...", sig)
 	}
+	signal.Stop(quit)
 
-	ctx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
-
-	if err := app.ShutdownWithContext(ctx); err != nil {
+	if err := app.ShutdownWithContext(shutdownCtx); err != nil {
 		log.Printf("graceful shutdown failed: %v", err)
 	}
 	log.Println("server stopped")
+}
+
+func ensureDevelopmentStore(ctx context.Context, db *sql.DB) (string, error) {
+	var storeID string
+	err := db.QueryRowContext(ctx, `
+		INSERT INTO stores (name, slug)
+		VALUES ('BISA Local Development', 'bisa-local-development')
+		ON CONFLICT (slug) DO UPDATE SET updated_at = now()
+		RETURNING id::text`,
+	).Scan(&storeID)
+	if err != nil {
+		return "", err
+	}
+	return storeID, nil
 }

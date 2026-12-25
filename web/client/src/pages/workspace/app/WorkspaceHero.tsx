@@ -3,6 +3,7 @@ import WarungIllustration from '@/assets/illustration/warung-illustration.png';
 import { ButtonPrimary } from '@/components/pixel-button';
 import { cn } from '@/lib/utils';
 import { useState } from 'react';
+import { getSession } from '@/lib/auth';
 
 const periods = [
   { id: '7d', label: '7 Hari' },
@@ -11,6 +12,7 @@ const periods = [
 
 export function WorkspaceHero() {
   const [period, setPeriod] = useState<(typeof periods)[number]['id']>('7d');
+  const storeName = getSession()?.store.name || 'Workspace Anda';
 
   return (
     <section className="relative overflow-hidden rounded-lg border bg-card shadow-sm">
@@ -33,7 +35,7 @@ export function WorkspaceHero() {
 
           <div className="flex flex-col gap-1.5">
             <h2 className="text-balance font-title text-lg font-extrabold tracking-tight text-foreground lg:text-xl">
-              Pemantauan Agen &amp; Biaya AI Warung Bakso Berkah
+              Pemantauan Agen &amp; Biaya AI {storeName}
             </h2>
             <p className="max-w-xl text-pretty font-sans text-sm leading-relaxed text-muted-foreground">
               3 agen spesialis aktif membaca kasir lokal dan menyiapkan draf

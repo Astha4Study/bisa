@@ -5,7 +5,6 @@ import {
   CircleSlash,
   ShieldCheck,
   UserCog,
-  Users,
   UserStar,
 } from 'lucide-react';
 import { grid } from '@/lib/grid';
@@ -16,11 +15,6 @@ const roles: {
   icon: LucideIcon;
   highlight?: boolean;
 }[] = [
-  {
-    label: 'Admin',
-    badge: 'bg-slate-100 text-slate-700',
-    icon: Users,
-  },
   {
     label: 'Owner',
     badge: 'bg-blue-50 text-blue-700',
@@ -73,7 +67,6 @@ const modules: {
     cells: [
       { tone: 'allowed', label: 'Ya' },
       { tone: 'allowed', label: 'Ya' },
-      { tone: 'allowed', label: 'Ya' },
     ],
   },
   {
@@ -82,14 +75,12 @@ const modules: {
     cells: [
       { tone: 'allowed', label: 'Ya' },
       { tone: 'allowed', label: 'Ya' },
-      { tone: 'allowed', label: 'Ya' },
     ],
   },
   {
     title: 'Setujui / Revisi / Tolak di Approval Gate',
     description: 'Ambil keputusan atas aksi agen yang ditahan',
     cells: [
-      { tone: 'optional', label: 'Opsional*' },
       { tone: 'primary', label: 'Ya (Utama)' },
       { tone: 'denied', label: 'Hanya ajukan' },
     ],
@@ -99,7 +90,6 @@ const modules: {
     description: 'Tetapkan ambang batas dan wewenang agen',
     cells: [
       { tone: 'allowed', label: 'Ya' },
-      { tone: 'allowed', label: 'Ya' },
       { tone: 'denied', label: 'Tidak' },
     ],
   },
@@ -108,7 +98,6 @@ const modules: {
     description: 'Rekam jejak permanen dan pemakaian token',
     cells: [
       { tone: 'allowed', label: 'Ya' },
-      { tone: 'allowed', label: 'Ya' },
       { tone: 'limited', label: 'Terbatas (miliknya)' },
     ],
   },
@@ -116,7 +105,6 @@ const modules: {
     title: 'Koneksi API, Database Lokal, & Kelola User',
     description: 'Integrasi sistem dan manajemen pengguna',
     cells: [
-      { tone: 'allowed', label: 'Ya' },
       { tone: 'optional', label: 'Opsional*' },
       { tone: 'denied', label: 'Tidak' },
     ],
@@ -143,7 +131,7 @@ export default function RoleMatrixSection() {
               </h2>
             </div>
             <span className="self-start rounded-full bg-blue-50 px-3 py-1 font-label text-xs tabular-nums text-blue-700 sm:self-auto">
-              3 Peran • 6 Modul Kontrol
+              2 Peran • 6 Modul Kontrol
             </span>
           </div>
 

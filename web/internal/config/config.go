@@ -17,6 +17,7 @@ type Config struct {
 	Env              string
 	Host             string
 	Port             string
+	DatabaseURL      string
 	ReadTimeout      time.Duration
 	WriteTimeout     time.Duration
 	IdleTimeout      time.Duration
@@ -27,18 +28,20 @@ type Config struct {
 	RateLimitWindow  time.Duration
 	ClientDist       string
 	ServeClient      bool
+	SessionTTL       time.Duration
 }
 
 // Load reads .env (optional) and the process environment into a Config.
 func Load() (*Config, error) {
 	// .env is optional: in containers/production real env vars are used.
-	_ = godotenv.Load()
+	_ = godotenv.Load(".env", "../.env")
 
 	cfg := &Config{
 		AppName:          getEnv("APP_NAME", "bisa-api"),
 		Env:              getEnv("APP_ENV", "development"),
-		Host:             getEnv("HOST", "0.0.0.0"),
+		Host:             getEnv("HOST", "127.0.0.1"),
 		Port:             getEnv("PORT", "8080"),
+		DatabaseURL:      getEnv("DATABASE_URL", ""),
 		ReadTimeout:      getDuration("READ_TIMEOUT", 10*time.Second),
 		WriteTimeout:     getDuration("WRITE_TIMEOUT", 15*time.Second),
 		IdleTimeout:      getDuration("IDLE_TIMEOUT", 60*time.Second),
@@ -49,6 +52,7 @@ func Load() (*Config, error) {
 		RateLimitWindow:  getDuration("RATE_LIMIT_WINDOW", time.Minute),
 		ClientDist:       getEnv("CLIENT_DIST", "./client/dist"),
 		ServeClient:      getBool("SERVE_CLIENT", true),
+		SessionTTL:       getDuration("SESSION_TTL", 7*24*time.Hour),
 	}
 
 	if _, err := strconv.Atoi(cfg.Port); err != nil {

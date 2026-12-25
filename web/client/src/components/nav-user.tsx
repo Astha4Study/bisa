@@ -1,7 +1,9 @@
 'use client';
 
 import { LogOutIcon, SettingsIcon, UserIcon } from 'lucide-react';
+import { useNavigate } from '@tanstack/react-router';
 import { Link } from '@/components/link';
+import { getSession, logout } from '@/lib/auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -13,18 +15,35 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-const user = {
-  name: 'Owner UMKM',
-  email: 'owner@bisa.app',
-  avatar: '',
-};
-
 export function NavUser() {
+  const navigate = useNavigate();
+  const session = getSession();
+  const user = {
+    name: session?.user.name || 'Owner UMKM',
+    email: session?.user.email || 'owner@bisa.app',
+    avatar: '',
+  };
+
+  const keluar = async () => {
+    await logout();
+    await navigate({ to: '/' });
+  };
+
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Avatar className="size-8" />}>
-        <AvatarImage src={user.avatar} />
-        <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+      <DropdownMenuTrigger
+        render={
+          <button
+            aria-label="Menu pengguna"
+            className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            type="button"
+          />
+        }
+      >
+        <Avatar className="size-8">
+          <AvatarImage src={user.avatar} />
+          <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+        </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60 font-sans">
         <DropdownMenuGroup>
@@ -55,7 +74,7 @@ export function NavUser() {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem render={<Link to="/" />}>
+          <DropdownMenuItem onClick={() => void keluar()}>
             <LogOutIcon />
             Keluar
           </DropdownMenuItem>

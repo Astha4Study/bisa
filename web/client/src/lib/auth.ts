@@ -1,0 +1,203 @@
+// Client-side auth helpers for the BISA HTTP API.
+//
+// The bearer token is opaque and stored in localStorage so a refresh keeps the
+// user inside the workspace. Everything else is derived from the API response.
+
+export type RegisterDraft = {
+  name: string;
+  email: string;
+  password: string;
+};
+
+export type Session = {
+  token: string;
+  expires_at: string;
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    role: string;
+    is_active: boolean;
+    created_at: string;
+    updated_at: string;
+  };
+  store: {
+    id: string;
+    name: string;
+    slug: string;
+    plan: string;
+  };
+  role: {
+    id: string;
+    name: string;
+    description: string;
+    is_system: boolean;
+    permissions: string[];
+  };
+  workspace: {
+    id: string;
+    name: string;
+    slug: string;
+    role_name: string;
+    is_system: boolean;
+    plan: string;
+  };
+};
+
+export type ApiFailure = {
+  code: string;
+  message: string;
+  details?: { field?: string; message: string }[];
+};
+
+const TOKEN_KEY = "bisa.session.token";
+const DRAFT_KEY = "bisa.register.draft";
+const SESSION_KEY = "bisa.session";
+
+// API base URL: same origin by default (Go serves the build), overridable at
+// build time via VITE_API_URL / PUBLIC_API_URL for the Rsbuild dev server.
+const API_BASE = (import.meta.env.PUBLIC_API_URL as string | undefined) ?? "";
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  details?: { field?: string; message: string }[];
+
+  constructor(status: number, failure: ApiFailure) {
+    super(failure.message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = failure.code;
+    this.details = failure.details;
+  }
+}
+
+function readEnvelope<T>(status: number, payload: unknown): T {
+  const envelope = payload as {
+    success?: boolean;
+    data?: T;
+    error?: ApiFailure;
+  };
+
+  if (!envelope.success) {
+    throw new ApiError(status, envelope.error ?? { code: "UNKNOWN", message: "Permintaan gagal." });
+  }
+  return envelope.data as T;
+}
+
+export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const token = getToken();
+  const headers = new Headers(options.headers);
+  if (!headers.has("Content-Type") && options.body) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  let payload: unknown = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    const envelope = payload as { error?: ApiFailure } | null;
+    if (response.status === 401 && token) {
+      clearSession();
+    }
+    throw new ApiError(response.status, envelope?.error ?? { code: "UNKNOWN", message: "Permintaan gagal." });
+  }
+  return readEnvelope<T>(response.status, payload);
+}
+
+export async function register(input: {
+  name: string;
+  email: string;
+  password: string;
+  role: "owner" | "staff";
+  business_name?: string;
+  approval_pin?: string;
+  invite_code?: string;
+}): Promise<Session> {
+  const session = await apiRequest<Session>("/api/v1/auth/register", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  saveSession(session);
+  clearRegisterDraft();
+  return session;
+}
+
+export async function login(input: { email: string; password: string }): Promise<Session> {
+  const session = await apiRequest<Session>("/api/v1/auth/login", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  saveSession(session);
+  return session;
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await apiRequest<void>("/api/v1/auth/logout", { method: "POST" });
+  } finally {
+    clearSession();
+  }
+}
+
+export async function me(): Promise<{ user: Session["user"]; store: Session["store"]; role: Session["role"] }> {
+  return apiRequest("/api/v1/auth/me");
+}
+
+export function saveSession(session: Session): void {
+  localStorage.setItem(TOKEN_KEY, session.token);
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+}
+
+export function getToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function getSession(): Session | null {
+  const raw = localStorage.getItem(SESSION_KEY);
+  if (!raw) {
+    return null;
+  }
+  try {
+    return JSON.parse(raw) as Session;
+  } catch {
+    return null;
+  }
+}
+
+export function clearSession(): void {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(SESSION_KEY);
+}
+
+export function saveRegisterDraft(draft: RegisterDraft): void {
+  sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+}
+
+export function getRegisterDraft(): RegisterDraft | null {
+  const raw = sessionStorage.getItem(DRAFT_KEY);
+  if (!raw) {
+    return null;
+  }
+  try {
+    return JSON.parse(raw) as RegisterDraft;
+  } catch {
+    return null;
+  }
+}
+
+export function clearRegisterDraft(): void {
+  sessionStorage.removeItem(DRAFT_KEY);
+}

@@ -9,6 +9,7 @@ import { Link } from "@/components/link";
 import { ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { ApiError, login } from "@/lib/auth";
 
 export const Route = createFileRoute("/_auth/login/")({
   component: RouteComponent,
@@ -20,10 +21,24 @@ function RouteComponent() {
   const [sandi, setSandi] = useState("");
   const [tampilkanSandi, setTampilkanSandi] = useState(false);
   const [ingatSaya, setIngatSaya] = useState(true);
+  const [galat, setGalat] = useState<string | null>(null);
+  const [memproses, setMemproses] = useState(false);
 
-  const masuk = (event: FormEvent<HTMLFormElement>) => {
+  const masuk = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    navigate({ to: "/workspace" });
+    setGalat(null);
+    setMemproses(true);
+    try {
+      await login({ email: email.trim(), password: sandi });
+      await navigate({ to: "/workspace" });
+    } catch (error) {
+      setMemproses(false);
+      if (error instanceof ApiError) {
+        setGalat(error.details?.[0]?.message ?? error.message);
+        return;
+      }
+      setGalat("Tidak dapat menghubungi server. Pastikan API berjalan.");
+    }
   };
 
   return (
@@ -43,6 +58,12 @@ function RouteComponent() {
             <h1 className="text-balance font-title text-2xl font-semibold tracking-tight text-foreground">Masuk ke Workspace BISA</h1>
             <p className="text-pretty font-sans text-sm text-muted-foreground">Pantau agen AI dan sinkronisasi kasir lokal Anda.</p>
           </div>
+
+          {galat ? (
+            <p className="rounded-sm border border-red-300 bg-red-50 px-3 py-2 font-sans text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300" role="alert">
+              {galat}
+            </p>
+          ) : null}
 
           <form className="flex flex-col gap-3" onSubmit={masuk}>
             {/* biome-ignore lint/a11y/noLabelWithoutControl: label membungkus komponen Input shadcn */}
@@ -80,8 +101,8 @@ function RouteComponent() {
               <span className="font-label text-xs text-muted-foreground">RBAC Aktif</span>
             </div>
 
-            <ButtonPrimary className="w-full gap-2 py-2.5" type="submit">
-              <span>Masuk ke Workspace</span>
+            <ButtonPrimary className="w-full gap-2 py-2.5" disabled={memproses} type="submit">
+              <span>{memproses ? "Memproses…" : "Masuk ke Workspace"}</span>
               <ArrowRightIcon className="size-4" />
             </ButtonPrimary>
           </form>

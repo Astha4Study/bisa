@@ -1,0 +1,458 @@
+package service
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"math/big"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
+
+	"bisa/internal/model"
+	"bisa/internal/repository"
+)
+
+var (
+	ErrInvalidRole        = errors.New("role must be one of: owner, staff")
+	ErrInvalidPIN         = errors.New("approval pin must contain 4 to 6 digits")
+	ErrInviteCodeNeeded   = errors.New("staff registration requires an invite code")
+	ErrInviteCodeInvalid  = errors.New("invite code is invalid, expired, or already used")
+	ErrInvalidToken       = errors.New("invalid or expired token")
+	ErrInvalidCredentials = errors.New("email or password is incorrect")
+	ErrStoreRequired      = errors.New("email is used in more than one workspace; specify store_slug")
+)
+
+// RegisterInput is the payload for creating an account and workspace.
+type RegisterInput struct {
+	Name         string
+	Email        string
+	Password     string
+	Role         string
+	BusinessName string
+	ApprovalPIN  string
+	InviteCode   string
+	UserAgent    string
+	IPAddress    string
+}
+
+// LoginInput is the payload for creating a session for an existing account.
+type LoginInput struct {
+	Email     string
+	Password  string
+	StoreSlug string
+	UserAgent string
+	IPAddress string
+}
+
+// Principal is the authenticated caller resolved from a bearer token.
+type Principal struct {
+	SessionID string
+	User      model.User
+	Store     model.Store
+	Role      model.Role
+}
+
+// HasPermission reports whether the principal's role grants permission.
+func (p Principal) HasPermission(permission string) bool {
+	for _, key := range p.Role.Permissions {
+		if key == permission {
+			return true
+		}
+	}
+	return false
+}
+
+// SessionResult is returned by register and login: the bearer token plus the
+// account context the client needs to render the workspace.
+type SessionResult struct {
+	Token       string        `json:"token"`
+	ApprovalPIN string        `json:"approval_pin,omitempty"`
+	ExpiresAt   time.Time     `json:"expires_at"`
+	User        model.User    `json:"user"`
+	Store       model.Store   `json:"store"`
+	Role        model.Role    `json:"role"`
+	Workspace   WorkspaceInfo `json:"workspace"`
+}
+
+// WorkspaceInfo is a convenience subset for the client shell.
+type WorkspaceInfo struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Slug     string `json:"slug"`
+	RoleName string `json:"role_name"`
+	IsSystem bool   `json:"is_system"`
+	Plan     string `json:"plan"`
+}
+
+func sessionResult(token string, session model.Session, user model.User, store model.Store, role model.Role) SessionResult {
+	return SessionResult{
+		Token:     token,
+		ExpiresAt: session.ExpiresAt,
+		User:      user,
+		Store:     store,
+		Role:      role,
+		Workspace: WorkspaceInfo{
+			ID:       store.ID,
+			Name:     store.Name,
+			Slug:     store.Slug,
+			RoleName: role.Name,
+			IsSystem: role.IsSystem,
+			Plan:     store.Plan,
+		},
+	}
+}
+
+// AuthService handles registration, login, and bearer-token authentication.
+type AuthService interface {
+	Register(ctx context.Context, input RegisterInput) (SessionResult, error)
+	Login(ctx context.Context, input LoginInput) (SessionResult, error)
+	Authenticate(ctx context.Context, token string) (Principal, error)
+	Logout(ctx context.Context, sessionID string) error
+}
+
+type authService struct {
+	users      repository.UserRepository
+	stores     repository.StoreRepository
+	roles      repository.RoleRepository
+	invites    repository.InviteRepository
+	sessions   repository.SessionRepository
+	sessionTTL time.Duration
+	clock      func() time.Time
+}
+
+func NewAuthService(
+	users repository.UserRepository,
+	stores repository.StoreRepository,
+	roles repository.RoleRepository,
+	invites repository.InviteRepository,
+	sessions repository.SessionRepository,
+	sessionTTL time.Duration,
+) AuthService {
+	if sessionTTL <= 0 {
+		sessionTTL = 7 * 24 * time.Hour
+	}
+	return &authService{
+		users:      users,
+		stores:     stores,
+		roles:      roles,
+		invites:    invites,
+		sessions:   sessions,
+		sessionTTL: sessionTTL,
+		clock:      time.Now,
+	}
+}
+
+var pinPattern = regexp.MustCompile(`^[0-9]{4,6}$`)
+
+// generateUniquePIN picks a random 6-digit approval PIN that does not match any
+// existing user's PIN hash anywhere in the system.
+func (s *authService) generateUniquePIN(ctx context.Context) (string, error) {
+	hashes, err := s.users.ListApprovalPINHashes(ctx)
+	if err != nil {
+		return "", err
+	}
+	for attempt := 0; attempt < 200; attempt++ {
+		n, err := rand.Int(rand.Reader, big.NewInt(900000))
+		if err != nil {
+			return "", err
+		}
+		candidate := fmt.Sprintf("%06d", n.Int64()+100000)
+		unique := true
+		for _, hash := range hashes {
+			if hash != "" && bcrypt.CompareHashAndPassword([]byte(hash), []byte(candidate)) == nil {
+				unique = false
+				break
+			}
+		}
+		if unique {
+			return candidate, nil
+		}
+	}
+	return "", errors.New("failed to generate a unique approval pin")
+}
+
+func (s *authService) Register(ctx context.Context, input RegisterInput) (SessionResult, error) {
+	role := strings.ToLower(strings.TrimSpace(input.Role))
+	if role == "" {
+		role = "owner"
+	}
+	if !model.IsSystemRoleName(role) {
+		return SessionResult{}, ErrInvalidRole
+	}
+
+	passwordHash, err := hashPassword(input.Password)
+	if err != nil {
+		return SessionResult{}, err
+	}
+
+	pin := strings.TrimSpace(input.ApprovalPIN)
+	if pin == "" {
+		pin, err = s.generateUniquePIN(ctx)
+		if err != nil {
+			return SessionResult{}, err
+		}
+	} else if !pinPattern.MatchString(pin) {
+		return SessionResult{}, ErrInvalidPIN
+	}
+	pinHashBytes, err := bcrypt.GenerateFromPassword([]byte(pin), bcrypt.DefaultCost)
+	if err != nil {
+		return SessionResult{}, err
+	}
+	pinHash := string(pinHashBytes)
+
+	now := s.clock()
+	store := model.Store{Name: strings.TrimSpace(input.BusinessName), Plan: "free"}
+	if role == "staff" {
+		store, err = s.storeFromInvite(ctx, input.InviteCode)
+	} else {
+		store.Slug = s.uniqueSlug(ctx, store.Name)
+		store, err = s.stores.Create(ctx, store)
+	}
+	if err != nil {
+		return SessionResult{}, err
+	}
+
+	if err := s.roles.EnsureSystemRoles(ctx, store.ID); err != nil {
+		return SessionResult{}, err
+	}
+
+	email := normalizeEmail(input.Email)
+	if _, exists, err := s.users.FindByEmail(ctx, store.ID, email); err != nil {
+		return SessionResult{}, err
+	} else if exists {
+		return SessionResult{}, ErrEmailTaken
+	}
+
+	created, err := s.users.Create(ctx, store.ID, model.User{
+		StoreID:         store.ID,
+		Email:           email,
+		PasswordHash:    passwordHash,
+		Name:            strings.TrimSpace(input.Name),
+		Role:            role,
+		ApprovalPinHash: pinHash,
+		IsActive:        true,
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	})
+	if errors.Is(err, repository.ErrDuplicateEmail) {
+		return SessionResult{}, ErrEmailTaken
+	}
+	if err != nil {
+		return SessionResult{}, err
+	}
+
+	roleModel, ok, err := s.roles.FindByName(ctx, store.ID, role)
+	if err != nil {
+		return SessionResult{}, err
+	}
+	if !ok {
+		return SessionResult{}, ErrInvalidRole
+	}
+	if err := s.roles.Assign(ctx, store.ID, created.ID, roleModel.ID, created.ID); err != nil {
+		return SessionResult{}, err
+	}
+
+	if role == "staff" {
+		invite, found, err := s.invites.FindByCode(ctx, input.InviteCode)
+		if err != nil {
+			return SessionResult{}, err
+		}
+		if !found || !invite.Active(now) {
+			return SessionResult{}, ErrInviteCodeInvalid
+		}
+		if err := s.invites.Consume(ctx, invite.ID); err != nil {
+			return SessionResult{}, ErrInviteCodeInvalid
+		}
+	}
+
+	session, err := s.startSession(ctx, created, input.UserAgent, input.IPAddress)
+	if err != nil {
+		return SessionResult{}, err
+	}
+	result := sessionResult(session.token, session.session, created, store, roleModel)
+	result.ApprovalPIN = pin
+	return result, nil
+}
+
+type startedSession struct {
+	token   string
+	session model.Session
+}
+
+func (s *authService) startSession(ctx context.Context, user model.User, userAgent, ipAddress string) (startedSession, error) {
+	now := s.clock()
+	token, session, err := s.sessions.Create(ctx, model.Session{
+		StoreID:   user.StoreID,
+		UserID:    user.ID,
+		UserAgent: truncate(userAgent, 255),
+		IPAddress: strings.TrimSpace(ipAddress),
+		ExpiresAt: now.Add(s.sessionTTL),
+		CreatedAt: now,
+	})
+	if err != nil {
+		return startedSession{}, err
+	}
+	return startedSession{token: token, session: session}, nil
+}
+
+func (s *authService) Login(ctx context.Context, input LoginInput) (SessionResult, error) {
+	email := normalizeEmail(input.Email)
+	matches, err := s.users.FindByEmailGlobal(ctx, email)
+	if err != nil {
+		return SessionResult{}, err
+	}
+	if len(matches) == 0 {
+		return SessionResult{}, ErrInvalidCredentials
+	}
+
+	user, err := s.selectLoginUser(ctx, matches, strings.TrimSpace(input.StoreSlug))
+	if err != nil {
+		return SessionResult{}, err
+	}
+	if !user.IsActive {
+		return SessionResult{}, ErrInvalidCredentials
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(input.Password)); err != nil {
+		return SessionResult{}, ErrInvalidCredentials
+	}
+
+	store, found, err := s.stores.FindByID(ctx, user.StoreID)
+	if err != nil {
+		return SessionResult{}, err
+	}
+	if !found {
+		return SessionResult{}, repository.ErrStoreNotFound
+	}
+
+	role, _, err := s.roles.FindUserRole(ctx, user.StoreID, user.ID)
+	if err != nil {
+		return SessionResult{}, err
+	}
+
+	session, err := s.startSession(ctx, user, input.UserAgent, input.IPAddress)
+	if err != nil {
+		return SessionResult{}, err
+	}
+	return sessionResult(session.token, session.session, user, store, role), nil
+}
+
+func (s *authService) selectLoginUser(ctx context.Context, matches []model.User, storeSlug string) (model.User, error) {
+	if len(matches) == 1 && storeSlug == "" {
+		return matches[0], nil
+	}
+	if storeSlug == "" {
+		return model.User{}, ErrStoreRequired
+	}
+	for _, candidate := range matches {
+		store, found, err := s.stores.FindByID(ctx, candidate.StoreID)
+		if err != nil {
+			return model.User{}, err
+		}
+		if found && store.Slug == storeSlug {
+			return candidate, nil
+		}
+	}
+	return model.User{}, ErrInvalidCredentials
+}
+
+func (s *authService) Authenticate(ctx context.Context, token string) (Principal, error) {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return Principal{}, ErrInvalidToken
+	}
+
+	session, found, err := s.sessions.FindByToken(ctx, token)
+	if err != nil {
+		return Principal{}, err
+	}
+	if !found || !session.Active(s.clock()) {
+		return Principal{}, ErrInvalidToken
+	}
+
+	user, found, err := s.users.FindByID(ctx, session.StoreID, session.UserID)
+	if err != nil {
+		return Principal{}, err
+	}
+	if !found || !user.IsActive {
+		return Principal{}, ErrInvalidToken
+	}
+
+	store, found, err := s.stores.FindByID(ctx, session.StoreID)
+	if err != nil {
+		return Principal{}, err
+	}
+	if !found {
+		return Principal{}, ErrInvalidToken
+	}
+
+	role, _, err := s.roles.FindUserRole(ctx, session.StoreID, session.UserID)
+	if err != nil {
+		return Principal{}, err
+	}
+
+	return Principal{SessionID: session.ID, User: user, Store: store, Role: role}, nil
+}
+
+func (s *authService) Logout(ctx context.Context, sessionID string) error {
+	if sessionID == "" {
+		return nil
+	}
+	return s.sessions.Revoke(ctx, sessionID)
+}
+
+func (s *authService) storeFromInvite(ctx context.Context, code string) (model.Store, error) {
+	code = strings.TrimSpace(code)
+	if code == "" {
+		return model.Store{}, ErrInviteCodeNeeded
+	}
+	invite, found, err := s.invites.FindByCode(ctx, code)
+	if err != nil {
+		return model.Store{}, err
+	}
+	if !found || !invite.Active(s.clock()) {
+		return model.Store{}, ErrInviteCodeInvalid
+	}
+	store, found, err := s.stores.FindByID(ctx, invite.StoreID)
+	if err != nil {
+		return model.Store{}, err
+	}
+	if !found {
+		return model.Store{}, repository.ErrStoreNotFound
+	}
+	return store, nil
+}
+
+var slugInvalid = regexp.MustCompile(`[^a-z0-9]+`)
+
+func (s *authService) uniqueSlug(ctx context.Context, name string) string {
+	base := strings.Trim(slugInvalid.ReplaceAllString(strings.ToLower(name), "-"), "-")
+	if base == "" {
+		base = "workspace"
+	}
+	if len(base) > 80 {
+		base = base[:80]
+	}
+
+	slug := base
+	for i := 2; i < 50; i++ {
+		_, exists, err := s.stores.FindBySlug(ctx, slug)
+		if err != nil || !exists {
+			return slug
+		}
+		slug = base + "-" + strconv.Itoa(i)
+	}
+	return base + "-" + strconv.FormatInt(s.clock().Unix(), 10)
+}
+
+func truncate(value string, max int) string {
+	value = strings.TrimSpace(value)
+	if len(value) <= max {
+		return value
+	}
+	return value[:max]
+}
