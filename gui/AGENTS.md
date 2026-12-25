@@ -8,7 +8,7 @@
 - Memfasilitasi interaksi pengguna dengan *Agentic AI Core* dalam siklus *Perceive–Reason–Act–Learn*.
 - Menjadi mitra aplikasi dari **Web Dashboard (`web/client`)** dengan modul, istilah, desain, dan aturan peran yang sama, sehingga data lokal yang diproses desktop langsung terlihat di Web Dashboard.
 
-**Implementasi saat ini:** `gui/` masih berupa starter Cargo (`src/main.rs` hanya mencetak `Hello, world!`, belum ada dependensi GUI, HTTP, atau WebSocket). Dokumen ini adalah **spesifikasi target** untuk membangun GUI; jangan mengklaim modul sudah ada sebelum kodenya dibuat.
+**Implementasi saat ini:** `gui/` adalah aplikasi **Tauri v2** dengan frontend React 19 + Vite + Tailwind CSS v4 di `gui/src` dan shell Rust di `gui/src-tauri`. UI semua modul sudah ada (Login, Pilih Peran, Overview & Usage, Desktop Sync, Approval Gate, Audit Log, Pengaturan Policy) dengan data statis; belum ada REST API / WebSocket ke Backend & Governance. Test UI ada di `gui/src/**/*.test.tsx` (Vitest + Testing Library) dan mengikuti TDD. Tangkapan layar verifikasi ada di `gui/screenshots/`.
 
 ## 2. Prinsip Desain & Identitas Visual (Selaras Web Dashboard)
 
@@ -180,5 +180,5 @@ Peran kanonik sama dengan `/select-role` dan `/security` di web. Matriks modul:
 - **Auto-Reconnect:** Sediakan penyambungan ulang otomatis untuk WebSocket bila koneksi UMKM terputus (dengan backoff dan indikator status koneksi di header/sidebar).
 - **Aset & Tema:** Simpan ilustrasi/logo lokal di dalam proyek GUI, render pixel art dengan `image-rendering: pixelated`, jangan memakai URL eksternal; dukung light/dark mode.
 - **Gaya Kode UI:** Gunakan bahasa Indonesia untuk nama variabel/state lokal dan label UI; form terkontrol diinisialisasi kosong dengan placeholder; utamakan komponen reusable (tombol pixel, input, switch, select, tabel) daripada membuat ulang gaya di tiap modul.
-- **Struktur Proyek:** Starter ada di `gui/` (Cargo binary package `bisa-gui`, edition 2024). Tambahkan modul GUI dan dependensi secara eksplisit di `Cargo.toml`; jangan menaruh logika baca berkas lokal di dalam kode UI — pisahkan lapisan konektor data, klien backend, dan komponen tampilan.
-- **Format & Verifikasi:** Dari `gui/`, jalankan `cargo fmt`, `cargo clippy --all-targets`, `cargo test`, dan `cargo build` setelah perubahan. Perintah menjalankan aplikasi ada di `gui/README.md`.
+- **Struktur Proyek:** Frontend React ada di `gui/src` (Vite), shell Tauri di `gui/src-tauri` (Cargo, edition 2024). Tambahkan dependensi GUI secara eksplisit di `Cargo.toml`/`package.json`; jangan menaruh logika baca berkas lokal di dalam kode UI — pisahkan lapisan konektor data, klien backend, dan komponen tampilan.
+- **Format & Verifikasi:** Dari `gui/`, jalankan `pnpm test`, `pnpm exec tsc --noEmit`, `pnpm run build`, dan `node scripts/screenshots.mjs` (verifikasi visual). Dari `gui/src-tauri/`, jalankan `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, dan `cargo build`. Perintah menjalankan aplikasi ada di `gui/README.md`.
