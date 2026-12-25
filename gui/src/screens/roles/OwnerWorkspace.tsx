@@ -1,0 +1,350 @@
+import {
+  CheckCircle2Icon,
+  ClipboardCheckIcon,
+  FileSearchIcon,
+  LayoutDashboardIcon,
+  ReceiptTextIcon,
+  SettingsIcon,
+  UsersIcon,
+  WalletIcon,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Logo } from '@/components/logo';
+import { ThemeSwitcher } from '@/components/theme-switcher';
+import { ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
+import { Badge, Card, CardHeader } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
+import { createInvitationRequest, type InvitationItem, listInvitationsRequest, listUsersRequest, type UserItem } from '@/lib/api';
+import { ApprovalGate } from '../workspace/ApprovalGate';
+import { AuditLog } from '../workspace/AuditLog';
+import { Overview } from '../workspace/Overview';
+import { Policy } from '../workspace/Policy';
+
+const menuOwner = [
+  { key: 'pantau', label: 'Pantau & Karyawan', icon: UsersIcon },
+  { key: 'overview', label: 'Overview & Usage', icon: LayoutDashboardIcon },
+  { key: 'approval', label: 'Approval Gate', icon: ClipboardCheckIcon },
+  { key: 'audit', label: 'Audit Log', icon: FileSearchIcon },
+  { key: 'policy', label: 'Pengaturan Policy', icon: SettingsIcon },
+];
+
+// REFERENSI DUMMY (tidak dipakai): data karyawan kini diambil dari GET /api/v1/users.
+// const karyawan = [
+//   { nama: 'Budi Santoso', posisi: 'Kasir Shift Pagi', status: 'Aktif' },
+//   { nama: 'Siti Aminah', posisi: 'Admin Gudang', status: 'Aktif' },
+//   { nama: 'Andi Saputra', posisi: 'Kasir Shift Malam', status: 'Undangan' },
+// ];
+
+const transaksiLive = [
+  { id: '#TRX-2041', item: '2x Bakso Urat + Es Teh', total: 'Rp 46.000', waktu: '10:42' },
+  { id: '#TRX-2040', item: '1x Mie Ayam + 2x Teh Botol', total: 'Rp 38.000', waktu: '10:35' },
+  { id: '#TRX-2039', item: '3x Bakso Halus', total: 'Rp 60.000', waktu: '10:21' },
+];
+
+const antreanApproval = [
+  { aksi: 'Kirim tagihan ke pelanggan', peminta: 'Siti Aminah', nilai: 'Rp 1.250.000' },
+  { aksi: 'Blokir transaksi mencurigakan', peminta: 'Agen AI', nilai: 'Rp 2.100.000' },
+];
+
+function PantauDashboard({
+  users,
+  invitations,
+  onRefresh,
+}: {
+  users: UserItem[];
+  invitations: InvitationItem[];
+  onRefresh: () => void;
+}) {
+  const [disalin, setDisalin] = useState(false);
+  const [email, setEmail] = useState('');
+  const [permissions, setPermissions] = useState<string[]>(['stok', 'transaksi']);
+  const [link, setLink] = useState<string | null>(null);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [mengirim, setMengirim] = useState(false);
+
+  function togglePermission(key: string) {
+    setPermissions((prev) => (prev.includes(key) ? prev.filter((p) => p !== key) : [...prev, key]));
+  }
+
+  async function buatUndangan() {
+    setInviteError(null);
+    setMengirim(true);
+    try {
+      const invitation = await createInvitationRequest(email.trim(), permissions);
+      setLink(invitation.link ?? null);
+      setEmail('');
+      onRefresh();
+    } catch (error) {
+      setInviteError(error instanceof Error ? error.message : 'Gagal membuat undangan.');
+    } finally {
+      setMengirim(false);
+    }
+  }
+
+
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+        <Card className="p-5">
+          <span className="font-label text-xs text-muted-foreground">Antrean Approval</span>
+          <p className="mt-1 font-title text-2xl font-semibold">2</p>
+          <span className="font-sans text-xs text-amber-600">menunggu keputusan</span>
+        </Card>
+        <Card className="p-5">
+          <span className="font-label text-xs text-muted-foreground">Karyawan Aktif</span>
+          <p className="mt-1 font-title text-2xl font-semibold">{users.filter((u) => u.is_active).length}</p>
+          <span className="font-sans text-xs text-muted-foreground">{invitations.length} undangan tercatat</span>
+        </Card>
+        <Card className="p-5">
+          <span className="font-label text-xs text-muted-foreground">Pemakaian Agen</span>
+          <p className="mt-1 font-title text-2xl font-semibold">1,24 jt</p>
+          <span className="font-sans text-xs text-muted-foreground">dari kuota 5 jt</span>
+        </Card>
+        <Card className="p-5">
+          <span className="font-label text-xs text-muted-foreground">Sinkronisasi</span>
+          <p className="mt-1 font-title text-2xl font-semibold">Aktif</p>
+          <span className="font-sans text-xs text-emerald-600">2 menit lalu</span>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader
+            action={<Badge tone="emerald">Undangan Staff</Badge>}
+            subtitle="Undang staff lewat email + izin; link berlaku 24 jam dan sekali pakai"
+            title="Penerimaan Karyawan"
+          />
+          <div className="flex flex-col gap-3 p-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                className="h-10 flex-1 rounded-sm border bg-background px-3 font-sans text-sm"
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="email staff"
+                type="email"
+                value={email}
+              />
+              <ButtonPrimary disabled={mengirim || !email.trim()} onClick={buatUndangan}>
+                {mengirim ? 'Mengirim…' : 'Undang Staff'}
+              </ButtonPrimary>
+            </div>
+            <div className="flex flex-wrap gap-3 font-sans text-xs">
+              {['stok', 'transaksi', 'tagihan'].map((permission) => (
+                <label className="inline-flex items-center gap-1.5" key={permission}>
+                  <input
+                    checked={permissions.includes(permission)}
+                    onChange={() => togglePermission(permission)}
+                    type="checkbox"
+                  />
+                  {permission}
+                </label>
+              ))}
+            </div>
+            {inviteError ? <span className="font-sans text-xs text-red-600">{inviteError}</span> : null}
+            {link ? (
+              <div className="flex flex-col gap-2 rounded-md border bg-muted/30 p-3">
+                <code className="break-all font-mono text-xs">{link}</code>
+                <div className="flex items-center gap-2">
+                  <ButtonSecondary
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(link);
+                      setDisalin(true);
+                      setTimeout(() => setDisalin(false), 1800);
+                    }}
+                  >
+                    {disalin ? 'Link tersalin' : 'Salin Link'}
+                  </ButtonSecondary>
+                  <span className="font-sans text-xs text-muted-foreground">Kirim link ini ke staff.</span>
+                </div>
+              </div>
+            ) : null}
+            <span className="font-sans text-[11px] text-muted-foreground">Kode toko referensi: #UMKM-042</span>
+          </div>
+        </Card>
+        <Card>
+          <CardHeader subtitle="Status persetujuan aksi berisiko" title="Approval Gate" />
+          <div className="flex flex-col gap-3 p-5">
+            {antreanApproval.map((item) => (
+              <div className="rounded-md border bg-muted/30 p-3" key={item.aksi}>
+                <p className="font-title text-sm font-semibold">{item.aksi}</p>
+                <p className="mt-1 font-sans text-xs text-muted-foreground">
+                  {item.peminta} · {item.nilai}
+                </p>
+              </div>
+            ))}
+            <ButtonSecondary className="w-full">Buka Antrean Approval</ButtonSecondary>
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader
+            action={<Badge tone="emerald">Live</Badge>}
+            subtitle="Transaksi kasir yang masuk hari ini"
+            title="Pantauan Transaksi Kasir"
+          />
+          <div className="flex flex-col divide-y">
+            {transaksiLive.map((row) => (
+              <div className="flex items-center justify-between px-5 py-3" key={row.id}>
+                <div>
+                  <p className="font-title text-sm font-semibold">{row.item}</p>
+                  <span className="font-sans text-xs text-muted-foreground">
+                    {row.id} · {row.waktu}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge tone="emerald">Selesai</Badge>
+                  <span className="font-label text-sm">{row.total}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+        <Card>
+          <CardHeader subtitle="Anggota tim yang terdaftar di usaha" title="Daftar Karyawan Terdaftar" />
+          <div className="flex flex-col divide-y">
+            {users.length === 0 ? (
+              <div className="px-5 py-4 font-sans text-sm text-muted-foreground">Belum ada karyawan terdaftar.</div>
+            ) : (
+              users.map((row) => (
+                <div className="flex items-center justify-between px-5 py-3" key={row.id}>
+                  <div className="flex items-center gap-3">
+                    <div className="flex size-8 items-center justify-center rounded-full bg-muted font-label text-xs">
+                      {(row.name || row.email).slice(0, 1).toUpperCase()}
+                    </div>
+                    <div>
+                      <p className="font-title text-sm font-semibold">{row.name}</p>
+                      <span className="font-sans text-xs text-muted-foreground">{row.email} · {row.role}</span>
+                    </div>
+                  </div>
+                  <Badge tone={row.is_active ? 'emerald' : 'red'}>{row.is_active ? 'Aktif' : 'Nonaktif'}</Badge>
+                </div>
+              ))
+            )}
+          </div>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader subtitle="Distribusi pembayaran dan pemakaian agen shift ini" title="Ringkasan Operasional" />
+        <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-3">
+          <div className="flex items-center gap-3 rounded-md border bg-muted/30 p-3">
+            <WalletIcon className="size-5 text-emerald-600" />
+            <div>
+              <p className="font-title text-sm font-semibold">QRIS 58%</p>
+              <span className="font-sans text-xs text-muted-foreground">Tunai 32% · Transfer 10%</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-md border bg-muted/30 p-3">
+            <CheckCircle2Icon className="size-5 text-blue-600" />
+            <div>
+              <p className="font-title text-sm font-semibold">Agen AI Aktif</p>
+              <span className="font-sans text-xs text-muted-foreground">128 eksekusi minggu ini</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-md border bg-muted/30 p-3">
+            <ReceiptTextIcon className="size-5 text-amber-600" />
+            <div>
+              <p className="font-title text-sm font-semibold">Omzet Hari Ini</p>
+              <span className="font-sans text-xs text-muted-foreground">Rp 1.240.000</span>
+            </div>
+          </div>
+        </div>
+      </Card>
+    </>
+  );
+}
+
+interface OwnerWorkspaceProps {
+  namaUsaha: string;
+}
+
+export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
+  const [aktif, setAktif] = useState('pantau');
+  const [users, setUsers] = useState<UserItem[]>([]);
+  const [invitations, setInvitations] = useState<InvitationItem[]>([]);
+
+  function refreshTeam() {
+    void listUsersRequest().then(setUsers).catch(() => setUsers([]));
+    void listInvitationsRequest().then(setInvitations).catch(() => setInvitations([]));
+  }
+
+  useEffect(() => {
+    refreshTeam();
+  }, []);
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-background">
+      <aside className="flex w-64 shrink-0 flex-col border-r bg-background">
+        <div className="flex h-14 items-center justify-between border-b px-4">
+          <Logo />
+        </div>
+        <div className="border-b px-4 py-3">
+          <span className="font-label text-[10px] tracking-wide text-muted-foreground">
+            Workspace Owner
+          </span>
+          <p className="truncate font-title text-sm font-semibold text-foreground">
+            {namaUsaha}
+          </p>
+        </div>
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4">
+          {menuOwner.map((item) => {
+            const Icon = item.icon;
+            const selected = aktif === item.key;
+            return (
+              <button
+                className={cn(
+                  'flex items-center gap-2 rounded-md px-2 py-2 text-left font-sans text-sm transition',
+                  selected
+                    ? 'bg-muted font-semibold text-foreground'
+                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                )}
+                key={item.key}
+                onClick={() => setAktif(item.key)}
+                type="button"
+              >
+                <Icon className="size-4" />
+                {item.label}
+                {item.key === 'approval' ? (
+                  <span className="ml-auto rounded-full bg-amber-100 px-1.5 font-label text-[10px] text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+                    2
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="flex items-center justify-between border-t px-4 py-4">
+          <Badge tone="blue">Owner</Badge>
+          <ThemeSwitcher />
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center justify-between border-b px-6">
+          <div className="flex flex-col">
+            <span className="font-label text-[10px] text-muted-foreground">
+              Beranda Owner
+            </span>
+            <h1 className="font-title text-sm font-semibold text-foreground">
+              Pantau Usaha &amp; Terima Karyawan — {namaUsaha}
+            </h1>
+          </div>
+          <span className="font-label text-xs text-muted-foreground">{namaUsaha}</span>
+        </header>
+
+        <main className="bg-grid flex-1 overflow-y-auto">
+          <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-6">
+            {aktif === 'pantau' ? (
+              <PantauDashboard invitations={invitations} onRefresh={refreshTeam} users={users} />
+            ) : null}
+            {aktif === 'overview' ? <Overview namaUsaha={namaUsaha} role="owner" /> : null}
+            {aktif === 'approval' ? <ApprovalGate role="owner" /> : null}
+            {aktif === 'audit' ? <AuditLog role="owner" /> : null}
+            {aktif === 'policy' ? <Policy role="owner" /> : null}
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}

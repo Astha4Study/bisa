@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { LoginScreen } from '@/screens/LoginScreen';
 import { SelectRoleScreen } from '@/screens/SelectRoleScreen';
-import { Workspace } from '@/screens/Workspace';
 import type { RoleSetupInput } from '@/lib/auth';
+import { AdminWorkspace } from '@/screens/roles/AdminWorkspace';
+import { KasirWorkspace } from '@/screens/roles/KasirWorkspace';
+import { OwnerWorkspace } from '@/screens/roles/OwnerWorkspace';
+import { type ApiSession, getToken as getStoredToken, getStoredSession, isTauriRuntime, meRequest, normaliseRole, storeSession } from '@/lib/api';
 import type { Role } from '@/lib/rbac';
 
 type Tahap = 'login' | 'select-role' | 'workspace';
 
-const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
 const WEB_LOGIN_URL =
   (import.meta.env.VITE_WEB_URL as string | undefined) ??
   'http://localhost:5173/login?desktop=1';
@@ -34,8 +36,14 @@ export function App() {
   const [role, setRole] = useState<Role>('owner');
   const [namaUsaha, setNamaUsaha] = useState('Warung Bakso Berkah');
 
-  function handleLogin(nextEmail: string) {
+  function handleLogin(nextEmail: string, session?: ApiSession) {
     setEmail(nextEmail);
+    if (session) {
+      setRole(normaliseRole(session.role?.name));
+      if (session.store?.name) setNamaUsaha(session.store.name);
+      setTahap('workspace');
+      return;
+    }
     setTahap('select-role');
   }
 
@@ -60,19 +68,16 @@ export function App() {
     async function acceptToken(token: string) {
       localStorage.setItem('bisa.session.token', token);
       try {
-        const response = await fetch(`${API_BASE}/api/v1/auth/me`, {
-          headers: { Authorization: `Bearer ${token}` },
+        const fresh = await meRequest();
+        setEmail(fresh.user.email);
+        setRole(normaliseRole(fresh.role.name));
+        if (fresh.store?.name) setNamaUsaha(fresh.store.name);
+        storeSession({
+          token,
+          user: fresh.user,
+          store: fresh.store,
+          role: fresh.role,
         });
-        const payload = (await response.json()) as {
-          success?: boolean;
-          data?: { user?: { email?: string; name?: string }; role?: { name?: string } };
-        };
-        const user = payload.data?.user;
-        const roleName = payload.data?.role?.name;
-        if (user?.email) setEmail(user.email);
-        if (roleName === 'admin' || roleName === 'owner' || roleName === 'staff') {
-          setRole(roleName);
-        }
       } catch {
         // Token tetap disimpan; verifikasi bisa diulang saat request api.
       }
@@ -100,6 +105,18 @@ export function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    if (!getStoredToken()) return;
+    const stored = getStoredSession();
+    if (stored) {
+      setEmail(stored.user?.email ?? '');
+      setRole(normaliseRole(stored.role?.name));
+      if (stored.store?.name) setNamaUsaha(stored.store.name);
+      setTahap('workspace');
+    }
+  }, []);
+
   if (tahap === 'login') {
     return <LoginScreen onGoogleLogin={handleGoogleLogin} onSuccess={handleLogin} />;
   }
@@ -108,5 +125,11 @@ export function App() {
     return <SelectRoleScreen email={email} onSuccess={handleRole} />;
   }
 
-  return <Workspace namaUsaha={namaUsaha} role={role} />;
+  if (role === 'staff') {
+    return <KasirWorkspace namaUsaha={namaUsaha} />;
+  }
+  if (role === 'admin') {
+    return <AdminWorkspace namaUsaha={namaUsaha} />;
+  }
+  return <OwnerWorkspace namaUsaha={namaUsaha} />;
 }

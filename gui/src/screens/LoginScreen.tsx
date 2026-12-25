@@ -6,9 +6,10 @@ import { ButtonPrimary } from '@/components/pixel-button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { validateLogin } from '@/lib/auth';
+import { type ApiSession, isTauriRuntime, loginRequest, storeSession } from '@/lib/api';
 
 interface LoginScreenProps {
-  onSuccess: (email: string) => void;
+  onSuccess: (email: string, session?: ApiSession) => void;
   onGoogleLogin?: () => void;
 }
 
@@ -19,12 +20,25 @@ export function LoginScreen({ onSuccess, onGoogleLogin }: LoginScreenProps) {
   const [ingatSaya, setIngatSaya] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const hasil = validateLogin({ email, password: sandi });
     setErrors(hasil);
-    if (Object.keys(hasil).length === 0) {
+    if (Object.keys(hasil).length > 0) return;
+
+    if (!isTauriRuntime()) {
       onSuccess(email.trim());
+      return;
+    }
+
+    try {
+      const session = await loginRequest(email.trim(), sandi);
+      storeSession(session);
+      onSuccess(email.trim(), session);
+    } catch (error) {
+      setErrors({
+        form: error instanceof Error ? error.message : 'Gagal masuk ke server.',
+      });
     }
   }
 
@@ -141,6 +155,12 @@ export function LoginScreen({ onSuccess, onGoogleLogin }: LoginScreenProps) {
                 Lupa sandi? Hubungi Admin
               </span>
             </div>
+
+            {errors.form ? (
+              <span className="font-sans text-xs text-red-600 dark:text-red-400" role="alert">
+                {errors.form}
+              </span>
+            ) : null}
 
             <ButtonPrimary className="w-full" type="submit">
               Masuk

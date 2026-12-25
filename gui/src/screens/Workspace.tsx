@@ -18,6 +18,8 @@ import { Overview } from './workspace/Overview';
 import { DesktopSync } from './workspace/DesktopSync';
 import { AuditLog } from './workspace/AuditLog';
 import { Policy } from './workspace/Policy';
+import { AdminWorkspace } from './roles/AdminWorkspace';
+import { KasirWorkspace } from './roles/KasirWorkspace';
 
 interface WorkspaceProps {
   role: Role;
@@ -34,6 +36,14 @@ const ikonHalaman: Record<Screen, typeof GaugeIcon> = {
 
 export function Workspace({ role, namaUsaha }: WorkspaceProps) {
   const [halaman, setHalaman] = useState<Screen>('overview');
+
+  if (role === 'staff') {
+    return <KasirWorkspace namaUsaha={namaUsaha} />;
+  }
+
+  if (role === 'admin') {
+    return <AdminWorkspace namaUsaha={namaUsaha} />;
+  }
 
   const judul = useMemo(() => {
     for (const grup of navGroups) {
