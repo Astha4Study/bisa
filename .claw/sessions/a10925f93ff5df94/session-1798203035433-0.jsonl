@@ -1,2 +1,0 @@
-{"created_at_ms":1798203035432,"model":"claude-opus-4-6","session_id":"session-1798203035433-0","type":"session_meta","updated_at_ms":1798203035432,"version":1,"workspace_root":"/mnt/data/Code/bisa"}
-{"message":{"blocks":[{"text":"models set freepi/deepseek-v4.1-flash","type":"text"}],"role":"user"},"type":"message"}
