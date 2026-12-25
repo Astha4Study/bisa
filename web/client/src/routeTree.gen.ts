@@ -14,7 +14,6 @@ import { Route as PublicRouteRouteImport } from './routes/_public/route'
 import { Route as WorkspaceRouteRouteImport } from './routes/_workspace/route'
 import { Route as AuthLoginIndexRouteImport } from './routes/_auth/login/index'
 import { Route as AuthRegisterIndexRouteImport } from './routes/_auth/register/index'
-import { Route as AuthSelectRoleIndexRouteImport } from './routes/_auth/select-role/index'
 import { Route as PubliclandingIndexRouteImport } from './routes/_public/(landing)/index'
 import { Route as WorkspaceWorkspaceIndexRouteImport } from './routes/_workspace/workspace/index'
 import { Route as PubliclandingDemoIndexRouteImport } from './routes/_public/(landing)/demo/index'
@@ -47,11 +46,6 @@ const AuthLoginIndexRoute = AuthLoginIndexRouteImport.update({
 const AuthRegisterIndexRoute = AuthRegisterIndexRouteImport.update({
   id: '/register/',
   path: '/register/',
-  getParentRoute: () => AuthRouteRoute,
-} as any)
-const AuthSelectRoleIndexRoute = AuthSelectRoleIndexRouteImport.update({
-  id: '/select-role/',
-  path: '/select-role/',
   getParentRoute: () => AuthRouteRoute,
 } as any)
 const PubliclandingIndexRoute = PubliclandingIndexRouteImport.update({
@@ -122,7 +116,6 @@ export interface FileRoutesByFullPath {
   '/': typeof PubliclandingIndexRoute
   '/login/': typeof AuthLoginIndexRoute
   '/register/': typeof AuthRegisterIndexRoute
-  '/select-role/': typeof AuthSelectRoleIndexRoute
   '/workspace/': typeof WorkspaceWorkspaceIndexRoute
   '/demo/': typeof PubliclandingDemoIndexRoute
   '/download/': typeof PubliclandingDownloadIndexRoute
@@ -138,7 +131,6 @@ export interface FileRoutesByTo {
   '/': typeof PubliclandingIndexRoute
   '/login': typeof AuthLoginIndexRoute
   '/register': typeof AuthRegisterIndexRoute
-  '/select-role': typeof AuthSelectRoleIndexRoute
   '/workspace': typeof WorkspaceWorkspaceIndexRoute
   '/demo': typeof PubliclandingDemoIndexRoute
   '/download': typeof PubliclandingDownloadIndexRoute
@@ -157,7 +149,6 @@ export interface FileRoutesById {
   '/_workspace': typeof WorkspaceRouteRouteWithChildren
   '/_auth/login/': typeof AuthLoginIndexRoute
   '/_auth/register/': typeof AuthRegisterIndexRoute
-  '/_auth/select-role/': typeof AuthSelectRoleIndexRoute
   '/_public/(landing)/': typeof PubliclandingIndexRoute
   '/_workspace/workspace/': typeof WorkspaceWorkspaceIndexRoute
   '/_public/(landing)/demo/': typeof PubliclandingDemoIndexRoute
@@ -176,7 +167,6 @@ export interface FileRouteTypes {
     | '/'
     | '/login/'
     | '/register/'
-    | '/select-role/'
     | '/workspace/'
     | '/demo/'
     | '/download/'
@@ -192,7 +182,6 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/register'
-    | '/select-role'
     | '/workspace'
     | '/demo'
     | '/download'
@@ -210,7 +199,6 @@ export interface FileRouteTypes {
     | '/_workspace'
     | '/_auth/login/'
     | '/_auth/register/'
-    | '/_auth/select-role/'
     | '/_public/(landing)/'
     | '/_workspace/workspace/'
     | '/_public/(landing)/demo/'
@@ -265,13 +253,6 @@ declare module '@tanstack/react-router' {
       path: '/register'
       fullPath: '/register/'
       preLoaderRoute: typeof AuthRegisterIndexRouteImport
-      parentRoute: typeof AuthRouteRoute
-    }
-    '/_auth/select-role/': {
-      id: '/_auth/select-role/'
-      path: '/select-role'
-      fullPath: '/select-role/'
-      preLoaderRoute: typeof AuthSelectRoleIndexRouteImport
       parentRoute: typeof AuthRouteRoute
     }
     '/_public/(landing)/': {
@@ -357,13 +338,11 @@ declare module '@tanstack/react-router' {
 interface AuthRouteRouteChildren {
   AuthLoginIndexRoute: typeof AuthLoginIndexRoute
   AuthRegisterIndexRoute: typeof AuthRegisterIndexRoute
-  AuthSelectRoleIndexRoute: typeof AuthSelectRoleIndexRoute
 }
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthLoginIndexRoute: AuthLoginIndexRoute,
   AuthRegisterIndexRoute: AuthRegisterIndexRoute,
-  AuthSelectRoleIndexRoute: AuthSelectRoleIndexRoute,
 }
 
 const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(

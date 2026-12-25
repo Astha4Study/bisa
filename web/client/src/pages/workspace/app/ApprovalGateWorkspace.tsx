@@ -1,6 +1,7 @@
 import { CheckIcon, LockIcon } from 'lucide-react';
 import ApprovalIllustration from '@/assets/illustration/approval-illustration.png';
 import { ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
+import { getSession } from '@/lib/auth';
 
 const tickets = [
   {
@@ -18,6 +19,7 @@ const tickets = [
 ];
 
 export default function ApprovalGateWorkspace() {
+  const ownerName = getSession()?.user.name || 'Owner';
   return (
     <section className="flex flex-col gap-4 rounded-lg border bg-card p-5 shadow-sm lg:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
@@ -42,7 +44,7 @@ export default function ApprovalGateWorkspace() {
               </span>
             </div>
             <span className="font-sans text-sm text-muted-foreground">
-              Aksi berisiko otomatis ditahan sampai Pak Budi menyetujui.
+              Aksi berisiko otomatis ditahan sampai {ownerName} menyetujui.
             </span>
           </div>
         </div>

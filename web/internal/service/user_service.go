@@ -6,37 +6,36 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/crypto/bcrypt"
+
 	"bisa/internal/model"
 	"bisa/internal/repository"
 )
 
-// Domain errors returned by the user service.
 var (
-	ErrUserNotFound = errors.New("user not found")
-	ErrEmailTaken   = errors.New("email already registered")
+	ErrUserNotFound    = errors.New("user not found")
+	ErrEmailTaken      = errors.New("email already registered for this store")
+	ErrInvalidPassword = errors.New("password must contain between 8 and 72 bytes")
 )
 
-// CreateUserInput is the data needed to create a user.
 type CreateUserInput struct {
-	Name  string
-	Email string
-	Age   int
+	Name     string
+	Email    string
+	Password string
 }
 
-// UpdateUserInput is the data needed to replace a user's profile (PUT).
 type UpdateUserInput struct {
-	Name  string
-	Email string
-	Age   int
+	Name     string
+	Email    string
+	Password string
 }
 
-// UserService is the business-logic contract for users.
 type UserService interface {
-	List(ctx context.Context) ([]model.User, error)
-	Get(ctx context.Context, id string) (model.User, error)
-	Create(ctx context.Context, input CreateUserInput) (model.User, error)
-	Update(ctx context.Context, id string, input UpdateUserInput) (model.User, error)
-	Delete(ctx context.Context, id string) error
+	List(ctx context.Context, storeID string) ([]model.User, error)
+	Get(ctx context.Context, storeID, id string) (model.User, error)
+	Create(ctx context.Context, storeID string, input CreateUserInput) (model.User, error)
+	Update(ctx context.Context, storeID, id string, input UpdateUserInput) (model.User, error)
+	Delete(ctx context.Context, storeID, id string) error
 }
 
 type userService struct {
@@ -44,17 +43,16 @@ type userService struct {
 	clock func() time.Time
 }
 
-// NewUserService wires the business logic to a user repository.
 func NewUserService(repo repository.UserRepository) UserService {
 	return &userService{repo: repo, clock: time.Now}
 }
 
-func (s *userService) List(ctx context.Context) ([]model.User, error) {
-	return s.repo.List(ctx)
+func (s *userService) List(ctx context.Context, storeID string) ([]model.User, error) {
+	return s.repo.List(ctx, storeID)
 }
 
-func (s *userService) Get(ctx context.Context, id string) (model.User, error) {
-	user, ok, err := s.repo.FindByID(ctx, id)
+func (s *userService) Get(ctx context.Context, storeID, id string) (model.User, error) {
+	user, ok, err := s.repo.FindByID(ctx, storeID, id)
 	if err != nil {
 		return model.User{}, err
 	}
@@ -64,10 +62,17 @@ func (s *userService) Get(ctx context.Context, id string) (model.User, error) {
 	return user, nil
 }
 
-func (s *userService) Create(ctx context.Context, input CreateUserInput) (model.User, error) {
-	email := normalizeEmail(input.Email)
+func (s *userService) Create(ctx context.Context, storeID string, input CreateUserInput) (model.User, error) {
+	if storeID == "" {
+		return model.User{}, repository.ErrStoreIDRequired
+	}
+	passwordHash, err := hashPassword(input.Password)
+	if err != nil {
+		return model.User{}, err
+	}
 
-	_, exists, err := s.repo.FindByEmail(ctx, email)
+	email := normalizeEmail(input.Email)
+	_, exists, err := s.repo.FindByEmail(ctx, storeID, email)
 	if err != nil {
 		return model.User{}, err
 	}
@@ -77,27 +82,31 @@ func (s *userService) Create(ctx context.Context, input CreateUserInput) (model.
 
 	now := s.clock()
 	user := model.User{
-		Name:      strings.TrimSpace(input.Name),
-		Email:     email,
-		Age:       input.Age,
-		CreatedAt: now,
-		UpdatedAt: now,
+		StoreID:      storeID,
+		Email:        email,
+		PasswordHash: passwordHash,
+		Name:         strings.TrimSpace(input.Name),
+		Role:         "owner",
+		IsActive:     true,
+		CreatedAt:    now,
+		UpdatedAt:    now,
 	}
-	return s.repo.Create(ctx, user)
+	created, err := s.repo.Create(ctx, storeID, user)
+	if errors.Is(err, repository.ErrDuplicateEmail) {
+		return model.User{}, ErrEmailTaken
+	}
+	return created, err
 }
 
-func (s *userService) Update(ctx context.Context, id string, input UpdateUserInput) (model.User, error) {
-	user, ok, err := s.repo.FindByID(ctx, id)
+func (s *userService) Update(ctx context.Context, storeID, id string, input UpdateUserInput) (model.User, error) {
+	user, err := s.Get(ctx, storeID, id)
 	if err != nil {
 		return model.User{}, err
-	}
-	if !ok {
-		return model.User{}, ErrUserNotFound
 	}
 
 	email := normalizeEmail(input.Email)
 	if !strings.EqualFold(user.Email, email) {
-		existing, exists, err := s.repo.FindByEmail(ctx, email)
+		existing, exists, err := s.repo.FindByEmail(ctx, storeID, email)
 		if err != nil {
 			return model.User{}, err
 		}
@@ -108,20 +117,44 @@ func (s *userService) Update(ctx context.Context, id string, input UpdateUserInp
 
 	user.Name = strings.TrimSpace(input.Name)
 	user.Email = email
-	user.Age = input.Age
+	if input.Password != "" {
+		passwordHash, err := hashPassword(input.Password)
+		if err != nil {
+			return model.User{}, err
+		}
+		user.PasswordHash = passwordHash
+	}
 	user.UpdatedAt = s.clock()
-	return s.repo.Update(ctx, user)
-}
 
-func (s *userService) Delete(ctx context.Context, id string) error {
-	_, ok, err := s.repo.FindByID(ctx, id)
+	updated, ok, err := s.repo.Update(ctx, storeID, user)
+	if errors.Is(err, repository.ErrDuplicateEmail) {
+		return model.User{}, ErrEmailTaken
+	}
 	if err != nil {
-		return err
+		return model.User{}, err
 	}
 	if !ok {
-		return ErrUserNotFound
+		return model.User{}, ErrUserNotFound
 	}
-	return s.repo.Delete(ctx, id)
+	return updated, nil
+}
+
+func (s *userService) Delete(ctx context.Context, storeID, id string) error {
+	if _, err := s.Get(ctx, storeID, id); err != nil {
+		return err
+	}
+	return s.repo.Delete(ctx, storeID, id)
+}
+
+func hashPassword(password string) (string, error) {
+	if len(password) < 8 || len(password) > 72 {
+		return "", ErrInvalidPassword
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return "", err
+	}
+	return string(hash), nil
 }
 
 func normalizeEmail(email string) string {

@@ -8,6 +8,7 @@ import { Logo } from "@/components/icon";
 import { Link } from "@/components/link";
 import { ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
 import { Input } from "@/components/ui/input";
+import { ApiError, register } from "@/lib/auth";
 
 export const Route = createFileRoute("/_auth/register/")({
   component: RouteComponent,
@@ -19,10 +20,39 @@ function RouteComponent() {
   const [email, setEmail] = useState("");
   const [sandi, setSandi] = useState("");
   const [tampilkanSandi, setTampilkanSandi] = useState(false);
+  const [galat, setGalat] = useState<string | null>(null);
+  const [memproses, setMemproses] = useState(false);
 
-  const daftar = (event: FormEvent<HTMLFormElement>) => {
+  const daftar = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    navigate({ to: "/workspace" });
+    setGalat(null);
+
+    if (nama.trim().length < 2) {
+      setGalat("Nama minimal 2 karakter.");
+      return;
+    }
+    if (sandi.length < 8) {
+      setGalat("Kata sandi minimal 8 karakter.");
+      return;
+    }
+
+    setMemproses(true);
+    try {
+      await register({
+        name: nama.trim(),
+        email: email.trim(),
+        password: sandi,
+        role: "owner",
+      });
+      await navigate({ to: "/workspace" });
+    } catch (error) {
+      setMemproses(false);
+      if (error instanceof ApiError) {
+        setGalat(error.details?.[0]?.message ?? error.message);
+        return;
+      }
+      setGalat("Tidak dapat menghubungi server. Pastikan API berjalan.");
+    }
   };
 
   return (
@@ -40,7 +70,7 @@ function RouteComponent() {
         <div className="flex w-full max-w-108 flex-col gap-4 rounded-lg border bg-card p-5 shadow-sm sm:p-6">
           <div className="flex flex-col gap-1.5">
             <h1 className="text-balance font-title text-2xl font-semibold tracking-tight text-foreground">Buat Akun BISA</h1>
-            <p className="text-pretty font-sans text-sm text-muted-foreground">Daftar akun lalu pilih peran Admin, Owner, atau Staff usaha Anda.</p>
+            <p className="text-pretty font-sans text-sm text-muted-foreground">Buat akun dan mulai kelola usaha Anda di BISA.</p>
           </div>
 
           <ButtonSecondary className="w-full gap-2.5 py-2.5" to="/workspace">
@@ -54,17 +84,23 @@ function RouteComponent() {
             <div className="h-px flex-1 bg-border" />
           </div>
 
+          {galat ? (
+            <p className="rounded-sm border border-red-300 bg-red-50 px-3 py-2 font-sans text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300" role="alert">
+              {galat}
+            </p>
+          ) : null}
+
           <form className="flex flex-col gap-3" onSubmit={daftar}>
             {/* biome-ignore lint/a11y/noLabelWithoutControl: label membungkus komponen Input shadcn */}
             <label className="flex flex-col gap-1.5">
               <span className="font-label text-xs text-foreground">Nama Lengkap</span>
-              <Input className="h-11 rounded-sm bg-card px-3.5 font-sans text-sm" onChange={(event) => setNama(event.target.value)} placeholder="Contoh: Budi Santoso" required type="text" value={nama} />
+              <Input className="h-11 rounded-sm bg-card px-3.5 font-sans text-sm" maxLength={100} minLength={2} onChange={(event) => setNama(event.target.value)} placeholder="Contoh: Budi Santoso" required type="text" value={nama} />
             </label>
 
             {/* biome-ignore lint/a11y/noLabelWithoutControl: label membungkus komponen Input shadcn */}
             <label className="flex flex-col gap-1.5">
               <span className="font-label text-xs text-foreground">Email Aktif</span>
-              <Input className="h-11 rounded-sm bg-card px-3.5 font-sans text-sm" onChange={(event) => setEmail(event.target.value)} placeholder="nama@usaha.id" required type="email" value={email} />
+              <Input className="h-11 rounded-sm bg-card px-3.5 font-sans text-sm" maxLength={254} onChange={(event) => setEmail(event.target.value)} placeholder="nama@usaha.id" required type="email" value={email} />
             </label>
 
             <div className="flex flex-col gap-1.5">
@@ -73,17 +109,18 @@ function RouteComponent() {
                 {/* biome-ignore lint/a11y/noLabelWithoutControl: label membungkus komponen Input shadcn */}
                 <label className="block">
                   <span className="sr-only">Kata Sandi</span>
-                  <Input className="h-11 rounded-sm bg-card pr-10 pl-3.5 font-sans text-sm" onChange={(event) => setSandi(event.target.value)} required type={tampilkanSandi ? "text" : "password"} value={sandi} />
+                  <Input className="h-11 rounded-sm bg-card pr-10 pl-3.5 font-sans text-sm" maxLength={72} minLength={8} onChange={(event) => setSandi(event.target.value)} required type={tampilkanSandi ? "text" : "password"} value={sandi} />
                 </label>
                 <button className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground" onClick={() => setTampilkanSandi((prev) => !prev)} type="button">
                   {tampilkanSandi ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
                   <span className="sr-only">{tampilkanSandi ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}</span>
                 </button>
               </div>
+              <span className="font-sans text-xs text-muted-foreground">Minimal 8 karakter.</span>
             </div>
 
-            <ButtonPrimary className="w-full gap-2 py-2.5" type="submit">
-              <span>Buat Akun &amp; Pilih Peran</span>
+            <ButtonPrimary className="w-full gap-2 py-2.5" disabled={memproses} type="submit">
+              <span>{memproses ? "Memproses…" : "Buat Akun"}</span>
               <ArrowRightIcon className="size-4" />
             </ButtonPrimary>
           </form>

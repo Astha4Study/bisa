@@ -6,6 +6,9 @@ import {
 } from 'lucide-react';
 import GerobakFeatures from '@/assets/illustration/gerobak-features.png';
 import PerisaiIllustration from '@/assets/illustration/perisai-illustration.png';
+import { apiRequest, getSession, saveSession } from '@/lib/auth';
+import { Input } from '@/components/ui/input';
+import { useState } from 'react';
 
 const info = [
   {
@@ -29,6 +32,39 @@ const info = [
 ];
 
 export default function WorkspaceIdentity() {
+  const session = getSession();
+  const [storeName, setStoreName] = useState(session?.store.name || '');
+  const [menyimpan, setMenyimpan] = useState(false);
+  const [pesan, setPesan] = useState<string | null>(null);
+  const ownerName = session?.user.name || 'Pak Budi';
+  const storeSlug = session?.store.slug || 'bisa-local-development';
+
+  const simpanNama = async () => {
+    const name = storeName.trim();
+    if (!name) {
+      setPesan('Nama usaha tidak boleh kosong.');
+      return;
+    }
+    setMenyimpan(true);
+    setPesan(null);
+    try {
+      const updated = await apiRequest<{ name: string }>('/api/v1/store', {
+        method: 'PUT',
+        body: JSON.stringify({ name }),
+      });
+      const current = getSession();
+      if (current) {
+        saveSession({ ...current, store: { ...current.store, name: updated.name } });
+      }
+      setStoreName(updated.name);
+      setPesan('Nama usaha tersimpan.');
+    } catch {
+      setPesan('Gagal menyimpan nama usaha.');
+    } finally {
+      setMenyimpan(false);
+    }
+  };
+
   return (
     <section className="overflow-hidden rounded-lg border bg-card shadow-sm">
       <div className="flex flex-col justify-between gap-5 p-5 md:flex-row md:items-center lg:p-6">
@@ -53,15 +89,31 @@ export default function WorkspaceIdentity() {
                 Tanda Usaha Resmi
               </span>
               <span className="font-label text-xs tabular-nums text-muted-foreground">
-                ID #UMKM-042
+                ID #{storeSlug}
               </span>
             </div>
-            <h2 className="font-title text-lg font-semibold tracking-tight text-foreground">
-              Warung Bakso Berkah
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                aria-label="Nama usaha"
+                className="h-8 max-w-64 rounded-sm bg-card px-2 font-title text-base font-semibold"
+                maxLength={255}
+                onChange={(event) => setStoreName(event.target.value)}
+                placeholder="Masukkan nama usaha"
+                value={storeName}
+              />
+              <button
+                className="rounded-sm border bg-card px-2.5 py-1 font-label text-xs text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                disabled={menyimpan}
+                onClick={() => void simpanNama()}
+                type="button"
+              >
+                {menyimpan ? 'Menyimpan…' : 'Simpan'}
+              </button>
+              {pesan ? <span className="font-sans text-xs text-muted-foreground">{pesan}</span> : null}
+            </div>
             <span className="font-sans text-sm text-muted-foreground">
               Pemilik Sah:{' '}
-              <strong className="font-medium text-foreground">Pak Budi</strong>{' '}
+              <strong className="font-medium text-foreground">{ownerName}</strong>{' '}
               • Kuliner &amp; POS Kasir
             </span>
           </div>

@@ -1,12 +1,15 @@
 import {
   createFileRoute,
   Outlet,
+  useNavigate,
   useRouterState,
 } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 import { AppHeader } from '@/components/app-header';
 import { AppSidebar } from '@/components/app-sidebar';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { clearSession, getToken, me, saveSession, getSession } from '@/lib/auth';
 import { grid } from '@/lib/grid';
 import { cn } from '@/lib/utils';
 
@@ -14,6 +17,36 @@ function WorkspaceLayout() {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
+  const navigate = useNavigate();
+  const [siap, setSiap] = useState(false);
+
+  useEffect(() => {
+    if (!getToken()) {
+      void navigate({ to: '/login' });
+      return;
+    }
+
+    const cached = getSession();
+    me()
+      .then((fresh) => {
+        if (cached) {
+          saveSession({ ...cached, user: fresh.user, store: fresh.store, role: fresh.role });
+        }
+        setSiap(true);
+      })
+      .catch(() => {
+        clearSession();
+        void navigate({ to: '/login' });
+      });
+  }, [navigate]);
+
+  if (!siap) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-muted dark:bg-background">
+        <span className="font-label text-xs text-muted-foreground">Memuat workspace…</span>
+      </div>
+    );
+  }
 
   return (
     <TooltipProvider>
