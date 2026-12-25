@@ -23,7 +23,7 @@ gui/
 │   └── icons/
 ├── scripts/screenshots.mjs  # Jalankan UI di Edge headless, simpan tangkapan layar
 ├── screenshots/             # Hasil skrip (tidak di-commit)
-├── vite.config.ts           # Dev server :5173 + Vitest (jsdom)
+├── vite.config.ts           # Dev server :5174 + Vitest (jsdom)
 └── package.json
 ```
 
@@ -34,7 +34,7 @@ Dari folder `gui/`:
 ```bash
 pnpm install
 pnpm tauri dev      # jalankan aplikasi desktop (Vite dev server + window Tauri)
-pnpm dev            # hanya dev server frontend (http://localhost:5173)
+pnpm dev            # hanya dev server frontend (http://localhost:5174)
 ```
 
 ## Verifikasi

@@ -3,7 +3,7 @@
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 
-const URL = process.env.BISA_URL ?? 'http://localhost:5173/';
+const URL = process.env.BISA_URL ?? 'http://localhost:5174/';
 const outDir = 'screenshots';
 await mkdir(outDir, { recursive: true });
 
