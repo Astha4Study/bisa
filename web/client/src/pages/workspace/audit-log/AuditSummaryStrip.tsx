@@ -1,4 +1,4 @@
-import PemilikUmkmDiam from '@/assets/illustration/pemilik-UMKM-diam.png';
+import PerisaiIllustration from '@/assets/illustration/perisai-illustration.png';
 
 const metrics = [
   {
@@ -41,10 +41,10 @@ export default function AuditSummaryStrip() {
 
         <div className="flex items-center gap-3 p-4">
           <img
-            alt="Ilustrasi pixel audit sukses"
+            alt="Ilustrasi perisai dan gembok keamanan BISA"
             className="size-14 shrink-0 object-contain [image-rendering:pixelated]"
             height={56}
-            src={PemilikUmkmDiam}
+            src={PerisaiIllustration}
             width={56}
           />
           <div className="flex flex-col gap-0.5">

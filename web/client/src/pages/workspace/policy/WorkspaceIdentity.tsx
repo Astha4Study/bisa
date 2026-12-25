@@ -5,7 +5,7 @@ import {
   ShieldCheckIcon,
 } from 'lucide-react';
 import GerobakFeatures from '@/assets/illustration/gerobak-features.png';
-import PemilikUmkmDiam from '@/assets/illustration/pemilik-UMKM-diam.png';
+import PerisaiIllustration from '@/assets/illustration/perisai-illustration.png';
 
 const info = [
   {
@@ -73,10 +73,10 @@ export default function WorkspaceIdentity() {
           </span>
           <div className="hidden items-center gap-2.5 rounded-md border bg-muted/40 px-3 py-1.5 sm:flex">
             <img
-              alt="Pak Budi"
-              className="size-7 rounded-full bg-muted object-contain [image-rendering:pixelated]"
+              alt="Ikon perisai dan gembok keamanan BISA"
+              className="size-7 shrink-0 object-contain [image-rendering:pixelated]"
               height={28}
-              src={PemilikUmkmDiam}
+              src={PerisaiIllustration}
               width={28}
             />
             <div className="flex flex-col">
