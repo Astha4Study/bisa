@@ -1,9 +1,9 @@
-import { ShieldCheckIcon } from "lucide-react";
-import { useState } from "react";
-import WarungIllustration from "@/assets/illustration/warung-illustration.png";
-import { ButtonPrimary } from "@/components/pixel-button";
-import { cn } from "@/lib/utils";
-import { getSession } from "@/lib/auth";
+import { ShieldCheckIcon } from 'lucide-react';
+import { useState } from 'react';
+import WarungIllustration from '@/assets/illustration/warung-illustration.png';
+import { ButtonPrimary } from '@/components/pixel-button';
+import { cn } from '@/lib/utils';
+import { getSession } from '@/lib/auth';
 
 const periods = [
   { id: "7d", label: "7 Hari" },

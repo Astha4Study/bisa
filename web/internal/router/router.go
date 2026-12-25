@@ -51,7 +51,7 @@ func New(cfg *config.Config, deps Dependencies) *fiber.App {
 	})
 
 	registerMiddleware(app, cfg)
-	registerAPI(app, deps)
+	registerAPI(app, cfg, deps)
 	registerClient(app, cfg)
 	app.Use(notFound)
 
@@ -94,7 +94,7 @@ func registerMiddleware(app *fiber.App, cfg *config.Config) {
 	}))
 }
 
-func registerAPI(app *fiber.App, deps Dependencies) {
+func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies) {
 	healthHandler := handler.NewHealthHandler()
 	app.Get("/health", healthHandler.Liveness)
 	app.Get("/ready", healthHandler.Readiness)
@@ -104,8 +104,19 @@ func registerAPI(app *fiber.App, deps Dependencies) {
 	userService := service.NewUserService(deps.Users)
 	userHandler := handler.NewUserHandler(userService, v, deps.DefaultStoreID)
 
-	authService := service.NewAuthService(deps.Users, deps.Stores, deps.Roles, deps.Invites, deps.Sessions, deps.SessionTTL)
-	authHandler := handler.NewAuthHandler(authService, v)
+	authService := service.NewAuthService(
+		deps.Users, deps.Stores, deps.Roles, deps.Invites, deps.Sessions, deps.SessionTTL,
+		service.GoogleOAuthConfig{
+			ClientID:     cfg.GoogleClientID,
+			ClientSecret: cfg.GoogleClientSecret,
+			RedirectURL:  cfg.GoogleRedirectURL,
+		},
+	)
+	authHandler := handler.NewAuthHandler(authService, v, handler.GoogleOAuthOptions{
+		ClientID:    cfg.GoogleClientID,
+		RedirectURL: cfg.GoogleRedirectURL,
+		FrontendURL: cfg.FrontendURL,
+	})
 
 	storeService := service.NewStoreService(deps.Stores)
 	storeHandler := handler.NewStoreHandler(storeService, v)
@@ -115,6 +126,8 @@ func registerAPI(app *fiber.App, deps Dependencies) {
 	auth := api.Group("/auth")
 	auth.Post("/register", authHandler.Register)
 	auth.Post("/login", authHandler.Login)
+	auth.Get("/google", authHandler.GoogleLogin)
+	auth.Get("/google/callback", authHandler.GoogleCallback)
 
 	// Protected: a valid bearer token is required for everything below.
 	auth.Get("/me", middleware.Auth(authService), authHandler.Me)

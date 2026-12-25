@@ -111,8 +111,16 @@ func sessionResult(token string, session model.Session, user model.User, store m
 type AuthService interface {
 	Register(ctx context.Context, input RegisterInput) (SessionResult, error)
 	Login(ctx context.Context, input LoginInput) (SessionResult, error)
+	GoogleLogin(ctx context.Context, code string) (SessionResult, error)
 	Authenticate(ctx context.Context, token string) (Principal, error)
 	Logout(ctx context.Context, sessionID string) error
+}
+
+// GoogleOAuthConfig holds Google OAuth client settings.
+type GoogleOAuthConfig struct {
+	ClientID     string
+	ClientSecret string
+	RedirectURL  string
 }
 
 type authService struct {
@@ -122,6 +130,7 @@ type authService struct {
 	invites    repository.InviteRepository
 	sessions   repository.SessionRepository
 	sessionTTL time.Duration
+	google     GoogleOAuthConfig
 	clock      func() time.Time
 }
 
@@ -132,6 +141,7 @@ func NewAuthService(
 	invites repository.InviteRepository,
 	sessions repository.SessionRepository,
 	sessionTTL time.Duration,
+	google GoogleOAuthConfig,
 ) AuthService {
 	if sessionTTL <= 0 {
 		sessionTTL = 7 * 24 * time.Hour
@@ -143,6 +153,7 @@ func NewAuthService(
 		invites:    invites,
 		sessions:   sessions,
 		sessionTTL: sessionTTL,
+		google:     google,
 		clock:      time.Now,
 	}
 }

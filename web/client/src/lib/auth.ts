@@ -156,6 +156,42 @@ export async function me(): Promise<{ user: Session["user"]; store: Session["sto
   return apiRequest("/api/v1/auth/me");
 }
 
+export function googleAuthUrl(): string {
+  return `${API_BASE}/api/v1/auth/google`;
+}
+
+export async function completeGoogleLogin(token: string): Promise<Session> {
+  const response = await fetch(`${API_BASE}/api/v1/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const envelope = (await response.json().catch(() => null)) as {
+    success?: boolean;
+    data?: { user: Session["user"]; store: Session["store"]; role: Session["role"] };
+    error?: ApiFailure;
+  } | null;
+  if (!response.ok || !envelope?.success || !envelope.data) {
+    throw new ApiError(response.status, envelope?.error ?? { code: "GOOGLE_FAILED", message: "Gagal masuk dengan Google." });
+  }
+  const { user, store, role } = envelope.data;
+  const session: Session = {
+    token,
+    expires_at: "",
+    user,
+    store,
+    role,
+    workspace: {
+      id: store.id,
+      name: store.name,
+      slug: store.slug,
+      role_name: role.name,
+      is_system: role.is_system,
+      plan: store.plan,
+    },
+  };
+  saveSession(session);
+  return session;
+}
+
 export function saveSession(session: Session): void {
   localStorage.setItem(TOKEN_KEY, session.token);
   localStorage.setItem(SESSION_KEY, JSON.stringify(session));

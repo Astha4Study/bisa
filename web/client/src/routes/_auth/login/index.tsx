@@ -9,7 +9,7 @@ import { Link } from "@/components/link";
 import { ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { ApiError, login } from "@/lib/auth";
+import { ApiError, googleAuthUrl, login } from "@/lib/auth";
 
 export const Route = createFileRoute("/_auth/login/")({
   component: RouteComponent,
@@ -21,7 +21,11 @@ function RouteComponent() {
   const [sandi, setSandi] = useState("");
   const [tampilkanSandi, setTampilkanSandi] = useState(false);
   const [ingatSaya, setIngatSaya] = useState(true);
-  const [galat, setGalat] = useState<string | null>(null);
+  const [galat, setGalat] = useState<string | null>(() => {
+    const error = new URLSearchParams(window.location.search).get("error");
+    if (!error) return null;
+    return "Masuk dengan Google gagal. Silakan coba lagi.";
+  });
   const [memproses, setMemproses] = useState(false);
 
   const masuk = async (event: FormEvent<HTMLFormElement>) => {
@@ -113,7 +117,12 @@ function RouteComponent() {
             <div className="h-px flex-1 bg-border" />
           </div>
 
-          <ButtonSecondary className="w-full gap-2.5 py-2.5" to="/workspace">
+          <ButtonSecondary
+            className="w-full gap-2.5 py-2.5"
+            onClick={() => {
+              window.location.href = googleAuthUrl();
+            }}
+          >
             <img alt="Logo Google" className="size-4.5 shrink-0" src={GoogleLogo} />
             <span>Masuk dengan Google</span>
           </ButtonSecondary>

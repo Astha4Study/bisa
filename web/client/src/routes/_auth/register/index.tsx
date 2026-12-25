@@ -8,7 +8,7 @@ import { Logo } from "@/components/icon";
 import { Link } from "@/components/link";
 import { ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
 import { Input } from "@/components/ui/input";
-import { ApiError, register } from "@/lib/auth";
+import { ApiError, googleAuthUrl, register } from "@/lib/auth";
 
 export const Route = createFileRoute("/_auth/register/")({
   component: RouteComponent,
@@ -73,7 +73,12 @@ function RouteComponent() {
             <p className="text-pretty font-sans text-sm text-muted-foreground">Buat akun dan mulai kelola usaha Anda di BISA.</p>
           </div>
 
-          <ButtonSecondary className="w-full gap-2.5 py-2.5" to="/workspace">
+          <ButtonSecondary
+            className="w-full gap-2.5 py-2.5"
+            onClick={() => {
+              window.location.href = googleAuthUrl();
+            }}
+          >
             <img alt="Logo Google" className="size-4.5 shrink-0" src={GoogleLogo} />
             <span>Lanjutkan dengan Google</span>
           </ButtonSecondary>
