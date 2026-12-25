@@ -14,6 +14,7 @@ import { Route as PublicRouteRouteImport } from './routes/_public/route'
 import { Route as WorkspaceRouteRouteImport } from './routes/_workspace/route'
 import { Route as AuthGoogleCallbackIndexRouteImport } from './routes/_auth/google-callback/index'
 import { Route as AuthLoginIndexRouteImport } from './routes/_auth/login/index'
+import { Route as AuthOnboardingIndexRouteImport } from './routes/_auth/onboarding/index'
 import { Route as AuthRegisterIndexRouteImport } from './routes/_auth/register/index'
 import { Route as PubliclandingIndexRouteImport } from './routes/_public/(landing)/index'
 import { Route as WorkspaceWorkspaceIndexRouteImport } from './routes/_workspace/workspace/index'
@@ -26,6 +27,7 @@ import { Route as WorkspaceWorkspaceApprovalGateIndexRouteImport } from './route
 import { Route as WorkspaceWorkspaceAuditLogIndexRouteImport } from './routes/_workspace/workspace/audit-log/index'
 import { Route as WorkspaceWorkspaceDesktopSyncIndexRouteImport } from './routes/_workspace/workspace/desktop-sync/index'
 import { Route as WorkspaceWorkspacePolicyIndexRouteImport } from './routes/_workspace/workspace/policy/index'
+import { Route as WorkspaceWorkspaceTasksIndexRouteImport } from './routes/_workspace/workspace/tasks/index'
 
 const AuthRouteRoute = AuthRouteRouteImport.update({
   id: '/_auth',
@@ -47,6 +49,11 @@ const AuthGoogleCallbackIndexRoute = AuthGoogleCallbackIndexRouteImport.update({
 const AuthLoginIndexRoute = AuthLoginIndexRouteImport.update({
   id: '/login/',
   path: '/login/',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthOnboardingIndexRoute = AuthOnboardingIndexRouteImport.update({
+  id: '/onboarding/',
+  path: '/onboarding/',
   getParentRoute: () => AuthRouteRoute,
 } as any)
 const AuthRegisterIndexRoute = AuthRegisterIndexRouteImport.update({
@@ -117,11 +124,18 @@ const WorkspaceWorkspacePolicyIndexRoute =
     path: '/workspace/policy/',
     getParentRoute: () => WorkspaceRouteRoute,
   } as any)
+const WorkspaceWorkspaceTasksIndexRoute =
+  WorkspaceWorkspaceTasksIndexRouteImport.update({
+    id: '/workspace/tasks/',
+    path: '/workspace/tasks/',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof PubliclandingIndexRoute
   '/google-callback/': typeof AuthGoogleCallbackIndexRoute
   '/login/': typeof AuthLoginIndexRoute
+  '/onboarding/': typeof AuthOnboardingIndexRoute
   '/register/': typeof AuthRegisterIndexRoute
   '/workspace/': typeof WorkspaceWorkspaceIndexRoute
   '/demo/': typeof PubliclandingDemoIndexRoute
@@ -133,11 +147,13 @@ export interface FileRoutesByFullPath {
   '/workspace/audit-log/': typeof WorkspaceWorkspaceAuditLogIndexRoute
   '/workspace/desktop-sync/': typeof WorkspaceWorkspaceDesktopSyncIndexRoute
   '/workspace/policy/': typeof WorkspaceWorkspacePolicyIndexRoute
+  '/workspace/tasks/': typeof WorkspaceWorkspaceTasksIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof PubliclandingIndexRoute
   '/google-callback': typeof AuthGoogleCallbackIndexRoute
   '/login': typeof AuthLoginIndexRoute
+  '/onboarding': typeof AuthOnboardingIndexRoute
   '/register': typeof AuthRegisterIndexRoute
   '/workspace': typeof WorkspaceWorkspaceIndexRoute
   '/demo': typeof PubliclandingDemoIndexRoute
@@ -149,6 +165,7 @@ export interface FileRoutesByTo {
   '/workspace/audit-log': typeof WorkspaceWorkspaceAuditLogIndexRoute
   '/workspace/desktop-sync': typeof WorkspaceWorkspaceDesktopSyncIndexRoute
   '/workspace/policy': typeof WorkspaceWorkspacePolicyIndexRoute
+  '/workspace/tasks': typeof WorkspaceWorkspaceTasksIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -157,6 +174,7 @@ export interface FileRoutesById {
   '/_workspace': typeof WorkspaceRouteRouteWithChildren
   '/_auth/google-callback/': typeof AuthGoogleCallbackIndexRoute
   '/_auth/login/': typeof AuthLoginIndexRoute
+  '/_auth/onboarding/': typeof AuthOnboardingIndexRoute
   '/_auth/register/': typeof AuthRegisterIndexRoute
   '/_public/(landing)/': typeof PubliclandingIndexRoute
   '/_workspace/workspace/': typeof WorkspaceWorkspaceIndexRoute
@@ -169,6 +187,7 @@ export interface FileRoutesById {
   '/_workspace/workspace/audit-log/': typeof WorkspaceWorkspaceAuditLogIndexRoute
   '/_workspace/workspace/desktop-sync/': typeof WorkspaceWorkspaceDesktopSyncIndexRoute
   '/_workspace/workspace/policy/': typeof WorkspaceWorkspacePolicyIndexRoute
+  '/_workspace/workspace/tasks/': typeof WorkspaceWorkspaceTasksIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -176,6 +195,7 @@ export interface FileRouteTypes {
     | '/'
     | '/google-callback/'
     | '/login/'
+    | '/onboarding/'
     | '/register/'
     | '/workspace/'
     | '/demo/'
@@ -187,11 +207,13 @@ export interface FileRouteTypes {
     | '/workspace/audit-log/'
     | '/workspace/desktop-sync/'
     | '/workspace/policy/'
+    | '/workspace/tasks/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/google-callback'
     | '/login'
+    | '/onboarding'
     | '/register'
     | '/workspace'
     | '/demo'
@@ -203,6 +225,7 @@ export interface FileRouteTypes {
     | '/workspace/audit-log'
     | '/workspace/desktop-sync'
     | '/workspace/policy'
+    | '/workspace/tasks'
   id:
     | '__root__'
     | '/_auth'
@@ -210,6 +233,7 @@ export interface FileRouteTypes {
     | '/_workspace'
     | '/_auth/google-callback/'
     | '/_auth/login/'
+    | '/_auth/onboarding/'
     | '/_auth/register/'
     | '/_public/(landing)/'
     | '/_workspace/workspace/'
@@ -222,6 +246,7 @@ export interface FileRouteTypes {
     | '/_workspace/workspace/audit-log/'
     | '/_workspace/workspace/desktop-sync/'
     | '/_workspace/workspace/policy/'
+    | '/_workspace/workspace/tasks/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -265,6 +290,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login/'
       preLoaderRoute: typeof AuthLoginIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/_auth/onboarding/': {
+      id: '/_auth/onboarding/'
+      path: '/onboarding'
+      fullPath: '/onboarding/'
+      preLoaderRoute: typeof AuthOnboardingIndexRouteImport
       parentRoute: typeof AuthRouteRoute
     }
     '/_auth/register/': {
@@ -351,18 +383,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceWorkspacePolicyIndexRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
+    '/_workspace/workspace/tasks/': {
+      id: '/_workspace/workspace/tasks/'
+      path: '/workspace/tasks'
+      fullPath: '/workspace/tasks/'
+      preLoaderRoute: typeof WorkspaceWorkspaceTasksIndexRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
   }
 }
 
 interface AuthRouteRouteChildren {
   AuthGoogleCallbackIndexRoute: typeof AuthGoogleCallbackIndexRoute
   AuthLoginIndexRoute: typeof AuthLoginIndexRoute
+  AuthOnboardingIndexRoute: typeof AuthOnboardingIndexRoute
   AuthRegisterIndexRoute: typeof AuthRegisterIndexRoute
 }
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthGoogleCallbackIndexRoute: AuthGoogleCallbackIndexRoute,
   AuthLoginIndexRoute: AuthLoginIndexRoute,
+  AuthOnboardingIndexRoute: AuthOnboardingIndexRoute,
   AuthRegisterIndexRoute: AuthRegisterIndexRoute,
 }
 
@@ -398,6 +439,7 @@ interface WorkspaceRouteRouteChildren {
   WorkspaceWorkspaceAuditLogIndexRoute: typeof WorkspaceWorkspaceAuditLogIndexRoute
   WorkspaceWorkspaceDesktopSyncIndexRoute: typeof WorkspaceWorkspaceDesktopSyncIndexRoute
   WorkspaceWorkspacePolicyIndexRoute: typeof WorkspaceWorkspacePolicyIndexRoute
+  WorkspaceWorkspaceTasksIndexRoute: typeof WorkspaceWorkspaceTasksIndexRoute
 }
 
 const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
@@ -408,6 +450,7 @@ const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceWorkspaceDesktopSyncIndexRoute:
     WorkspaceWorkspaceDesktopSyncIndexRoute,
   WorkspaceWorkspacePolicyIndexRoute: WorkspaceWorkspacePolicyIndexRoute,
+  WorkspaceWorkspaceTasksIndexRoute: WorkspaceWorkspaceTasksIndexRoute,
 }
 
 const WorkspaceRouteRouteWithChildren = WorkspaceRouteRoute._addFileChildren(

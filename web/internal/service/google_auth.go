@@ -33,7 +33,7 @@ type googleTokenResponse struct {
 	ErrorDescription string `json:"error_description"`
 }
 
-func (s *authService) GoogleLogin(ctx context.Context, code string) (SessionResult, error) {
+func (s *authService) GoogleLogin(ctx context.Context, code, inviteCode string) (SessionResult, error) {
 	if code == "" {
 		return SessionResult{}, ErrGoogleAuth
 	}
@@ -50,6 +50,10 @@ func (s *authService) GoogleLogin(ctx context.Context, code string) (SessionResu
 		return SessionResult{}, ErrGoogleAuth
 	}
 
+	if strings.TrimSpace(inviteCode) != "" {
+		return s.registerGoogleStaff(ctx, email, info.Name, inviteCode)
+	}
+
 	matches, err := s.users.FindByEmailGlobal(ctx, email)
 	if err != nil {
 		return SessionResult{}, err
@@ -59,6 +63,70 @@ func (s *authService) GoogleLogin(ctx context.Context, code string) (SessionResu
 	}
 
 	return s.registerGoogleUser(ctx, email, info.Name)
+}
+
+func (s *authService) registerGoogleStaff(ctx context.Context, email, name, inviteCode string) (SessionResult, error) {
+	code := strings.TrimSpace(inviteCode)
+	now := s.clock()
+	invite, found, err := s.invites.FindByCode(ctx, code)
+	if err != nil {
+		return SessionResult{}, err
+	}
+	if !found || !invite.Active(now) {
+		return SessionResult{}, ErrInviteCodeInvalid
+	}
+	if invite.Email != "" && !strings.EqualFold(invite.Email, email) {
+		return SessionResult{}, ErrInviteEmailMismatch
+	}
+	store, found, err := s.stores.FindByID(ctx, invite.StoreID)
+	if err != nil {
+		return SessionResult{}, err
+	}
+	if !found {
+		return SessionResult{}, repository.ErrStoreNotFound
+	}
+	if err := s.roles.EnsureSystemRoles(ctx, store.ID); err != nil {
+		return SessionResult{}, err
+	}
+	roleModel, ok, err := s.roles.FindByName(ctx, store.ID, "staff")
+	if err != nil {
+		return SessionResult{}, err
+	}
+	if !ok {
+		return SessionResult{}, ErrInvalidRole
+	}
+	if name = strings.TrimSpace(name); name == "" {
+		name = strings.Split(email, "@")[0]
+	}
+
+	user, err := s.invites.RedeemStaff(ctx, code, email, model.User{
+		StoreID:      invite.StoreID,
+		Email:        email,
+		PasswordHash: "",
+		Name:         name,
+		Role:         "staff",
+		IsActive:     true,
+		CreatedAt:    now,
+		UpdatedAt:    now,
+	}, roleModel.ID)
+	if errors.Is(err, repository.ErrDuplicateEmail) {
+		return SessionResult{}, ErrEmailTaken
+	}
+	if errors.Is(err, repository.ErrInviteEmailMismatch) {
+		return SessionResult{}, ErrInviteEmailMismatch
+	}
+	if errors.Is(err, repository.ErrInviteInactive) || errors.Is(err, repository.ErrInviteNotFound) {
+		return SessionResult{}, ErrInviteCodeInvalid
+	}
+	if err != nil {
+		return SessionResult{}, err
+	}
+
+	session, err := s.startSession(ctx, user, "google-oauth", "")
+	if err != nil {
+		return SessionResult{}, err
+	}
+	return sessionResult(session.token, session.session, user, store, roleModel), nil
 }
 
 func (s *authService) loginGoogleUser(ctx context.Context, user model.User) (SessionResult, error) {

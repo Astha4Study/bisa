@@ -18,13 +18,14 @@ import (
 )
 
 var (
-	ErrInvalidRole        = errors.New("role must be one of: owner, staff")
-	ErrInvalidPIN         = errors.New("approval pin must contain 4 to 6 digits")
-	ErrInviteCodeNeeded   = errors.New("staff registration requires an invite code")
-	ErrInviteCodeInvalid  = errors.New("invite code is invalid, expired, or already used")
-	ErrInvalidToken       = errors.New("invalid or expired token")
-	ErrInvalidCredentials = errors.New("email or password is incorrect")
-	ErrStoreRequired      = errors.New("email is used in more than one workspace; specify store_slug")
+	ErrInvalidRole         = errors.New("role must be one of: owner, staff")
+	ErrInvalidPIN          = errors.New("approval pin must contain 4 to 6 digits")
+	ErrInviteCodeNeeded    = errors.New("staff registration requires an invite code")
+	ErrInviteCodeInvalid   = errors.New("invite code is invalid, expired, or already used")
+	ErrInviteEmailMismatch = errors.New("email does not match the invitation")
+	ErrInvalidToken        = errors.New("invalid or expired token")
+	ErrInvalidCredentials  = errors.New("email or password is incorrect")
+	ErrStoreRequired       = errors.New("email is used in more than one workspace; specify store_slug")
 )
 
 // RegisterInput is the payload for creating an account and workspace.
@@ -111,7 +112,7 @@ func sessionResult(token string, session model.Session, user model.User, store m
 type AuthService interface {
 	Register(ctx context.Context, input RegisterInput) (SessionResult, error)
 	Login(ctx context.Context, input LoginInput) (SessionResult, error)
-	GoogleLogin(ctx context.Context, code string) (SessionResult, error)
+	GoogleLogin(ctx context.Context, code, inviteCode string) (SessionResult, error)
 	Authenticate(ctx context.Context, token string) (Principal, error)
 	Logout(ctx context.Context, sessionID string) error
 }
@@ -217,13 +218,14 @@ func (s *authService) Register(ctx context.Context, input RegisterInput) (Sessio
 	pinHash := string(pinHashBytes)
 
 	now := s.clock()
-	store := model.Store{Name: strings.TrimSpace(input.BusinessName), Plan: "free"}
+	email := normalizeEmail(input.Email)
 	if role == "staff" {
-		store, err = s.storeFromInvite(ctx, input.InviteCode)
-	} else {
-		store.Slug = s.uniqueSlug(ctx, store.Name)
-		store, err = s.stores.Create(ctx, store)
+		return s.registerStaff(ctx, input, email, passwordHash, pinHash)
 	}
+
+	store := model.Store{Name: strings.TrimSpace(input.BusinessName), Plan: "free"}
+	store.Slug = s.uniqueSlug(ctx, store.Name)
+	store, err = s.stores.Create(ctx, store)
 	if err != nil {
 		return SessionResult{}, err
 	}
@@ -232,7 +234,6 @@ func (s *authService) Register(ctx context.Context, input RegisterInput) (Sessio
 		return SessionResult{}, err
 	}
 
-	email := normalizeEmail(input.Email)
 	if _, exists, err := s.users.FindByEmail(ctx, store.ID, email); err != nil {
 		return SessionResult{}, err
 	} else if exists {
@@ -268,25 +269,78 @@ func (s *authService) Register(ctx context.Context, input RegisterInput) (Sessio
 		return SessionResult{}, err
 	}
 
-	if role == "staff" {
-		invite, found, err := s.invites.FindByCode(ctx, input.InviteCode)
-		if err != nil {
-			return SessionResult{}, err
-		}
-		if !found || !invite.Active(now) {
-			return SessionResult{}, ErrInviteCodeInvalid
-		}
-		if err := s.invites.Consume(ctx, invite.ID); err != nil {
-			return SessionResult{}, ErrInviteCodeInvalid
-		}
-	}
-
 	session, err := s.startSession(ctx, created, input.UserAgent, input.IPAddress)
 	if err != nil {
 		return SessionResult{}, err
 	}
 	result := sessionResult(session.token, session.session, created, store, roleModel)
 	result.ApprovalPIN = pin
+	return result, nil
+}
+
+func (s *authService) registerStaff(ctx context.Context, input RegisterInput, email, passwordHash, pinHash string) (SessionResult, error) {
+	code := strings.TrimSpace(input.InviteCode)
+	if code == "" {
+		return SessionResult{}, ErrInviteCodeNeeded
+	}
+	now := s.clock()
+	invite, found, err := s.invites.FindByCode(ctx, code)
+	if err != nil {
+		return SessionResult{}, err
+	}
+	if !found || !invite.Active(now) {
+		return SessionResult{}, ErrInviteCodeInvalid
+	}
+	if invite.Email != "" && !strings.EqualFold(invite.Email, email) {
+		return SessionResult{}, ErrInviteEmailMismatch
+	}
+	store, found, err := s.stores.FindByID(ctx, invite.StoreID)
+	if err != nil {
+		return SessionResult{}, err
+	}
+	if !found {
+		return SessionResult{}, repository.ErrStoreNotFound
+	}
+	if err := s.roles.EnsureSystemRoles(ctx, store.ID); err != nil {
+		return SessionResult{}, err
+	}
+	roleModel, ok, err := s.roles.FindByName(ctx, store.ID, "staff")
+	if err != nil {
+		return SessionResult{}, err
+	}
+	if !ok {
+		return SessionResult{}, ErrInvalidRole
+	}
+
+	user, err := s.invites.RedeemStaff(ctx, code, email, model.User{
+		StoreID:         invite.StoreID,
+		Email:           email,
+		PasswordHash:    passwordHash,
+		Name:            strings.TrimSpace(input.Name),
+		Role:            "staff",
+		ApprovalPinHash: pinHash,
+		IsActive:        true,
+		CreatedAt:       now,
+		UpdatedAt:       now,
+	}, roleModel.ID)
+	if errors.Is(err, repository.ErrDuplicateEmail) {
+		return SessionResult{}, ErrEmailTaken
+	}
+	if errors.Is(err, repository.ErrInviteEmailMismatch) {
+		return SessionResult{}, ErrInviteEmailMismatch
+	}
+	if errors.Is(err, repository.ErrInviteInactive) || errors.Is(err, repository.ErrInviteNotFound) {
+		return SessionResult{}, ErrInviteCodeInvalid
+	}
+	if err != nil {
+		return SessionResult{}, err
+	}
+
+	session, err := s.startSession(ctx, user, input.UserAgent, input.IPAddress)
+	if err != nil {
+		return SessionResult{}, err
+	}
+	result := sessionResult(session.token, session.session, user, store, roleModel)
 	return result, nil
 }
 

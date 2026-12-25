@@ -25,6 +25,8 @@ export type Session = {
     id: string;
     name: string;
     slug: string;
+    type?: string;
+    address?: string;
     plan: string;
   };
   role: {
@@ -156,8 +158,58 @@ export async function me(): Promise<{ user: Session["user"]; store: Session["sto
   return apiRequest("/api/v1/auth/me");
 }
 
-export function googleAuthUrl(): string {
-  return `${API_BASE}/api/v1/auth/google`;
+export function googleAuthUrl(desktop = false, invite?: string): string {
+  const params = new URLSearchParams();
+  if (desktop) params.set("desktop", "1");
+  if (invite) params.set("invite", invite);
+  const query = params.toString();
+  return `${API_BASE}/api/v1/auth/google${query ? `?${query}` : ""}`;
+}
+
+export type Invitation = {
+  id: string;
+  email: string;
+  permissions: string[];
+  expires_at: string;
+  link?: string;
+};
+
+export async function updateStoreProfile(input: { name: string; type: string; address: string }): Promise<Session["store"]> {
+  return apiRequest<Session["store"]>("/api/v1/store", {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+}
+
+export function landingPathFor(session: Pick<Session, "role" | "store">): string {
+  const roleName = session.role?.name;
+  if (roleName === "staff") {
+    return "/workspace/tasks";
+  }
+  if (roleName === "owner" || roleName === "admin") {
+    if (!session.store?.type || !session.store?.address) {
+      return "/onboarding";
+    }
+    return "/workspace";
+  }
+  return "/workspace";
+}
+
+export async function createInvitation(input: { email: string; permissions: string[] }): Promise<Invitation> {
+  return apiRequest<Invitation>("/api/v1/invitations", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function listInvitations(): Promise<Invitation[]> {
+  return apiRequest<Invitation[]>("/api/v1/invitations");
+}
+
+// desktopAuthUrl builds the custom-scheme URL that hands the session token to
+// the BISA Desktop (Tauri) app.
+export function desktopAuthUrl(token: string): string {
+  return `bisa://auth?token=${encodeURIComponent(token)}`;
 }
 
 export async function completeGoogleLogin(token: string): Promise<Session> {

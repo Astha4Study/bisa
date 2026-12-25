@@ -8,7 +8,7 @@ import { Logo } from "@/components/icon";
 import { Link } from "@/components/link";
 import { ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
 import { Input } from "@/components/ui/input";
-import { ApiError, googleAuthUrl, register } from "@/lib/auth";
+import { ApiError, googleAuthUrl, landingPathFor, register } from "@/lib/auth";
 
 export const Route = createFileRoute("/_auth/register/")({
   component: RouteComponent,
@@ -16,8 +16,11 @@ export const Route = createFileRoute("/_auth/register/")({
 
 function RouteComponent() {
   const navigate = useNavigate();
+  const inviteToken = new URLSearchParams(window.location.search).get("invite") ?? "";
+  const inviteEmail = new URLSearchParams(window.location.search).get("email") ?? "";
+  const isInvite = inviteToken.length > 0;
   const [nama, setNama] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(inviteEmail);
   const [sandi, setSandi] = useState("");
   const [tampilkanSandi, setTampilkanSandi] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
@@ -38,13 +41,14 @@ function RouteComponent() {
 
     setMemproses(true);
     try {
-      await register({
+      const session = await register({
         name: nama.trim(),
         email: email.trim(),
         password: sandi,
-        role: "owner",
+        role: isInvite ? "staff" : "owner",
+        invite_code: isInvite ? inviteToken : undefined,
       });
-      await navigate({ to: "/workspace" });
+      await navigate({ to: landingPathFor(session) });
     } catch (error) {
       setMemproses(false);
       if (error instanceof ApiError) {
@@ -69,14 +73,20 @@ function RouteComponent() {
       <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-6xl items-center justify-center px-4 py-6 sm:px-6 lg:justify-start">
         <div className="flex w-full max-w-108 flex-col gap-4 rounded-lg border bg-card p-5 shadow-sm sm:p-6">
           <div className="flex flex-col gap-1.5">
-            <h1 className="text-balance font-title text-2xl font-semibold tracking-tight text-foreground">Buat Akun BISA</h1>
-            <p className="text-pretty font-sans text-sm text-muted-foreground">Buat akun dan mulai kelola usaha Anda di BISA.</p>
+            <h1 className="text-balance font-title text-2xl font-semibold tracking-tight text-foreground">
+              {isInvite ? "Terima Undangan Staff" : "Buat Akun BISA"}
+            </h1>
+            <p className="text-pretty font-sans text-sm text-muted-foreground">
+              {isInvite
+                ? "Anda diundang bergabung sebagai Staff. Buat akun dengan email yang diundang."
+                : "Buat akun dan mulai kelola usaha Anda di BISA."}
+            </p>
           </div>
 
           <ButtonSecondary
             className="w-full gap-2.5 py-2.5"
             onClick={() => {
-              window.location.href = googleAuthUrl();
+              window.location.href = googleAuthUrl(false, isInvite ? inviteToken : undefined);
             }}
           >
             <img alt="Logo Google" className="size-4.5 shrink-0" src={GoogleLogo} />
@@ -105,7 +115,7 @@ function RouteComponent() {
             {/* biome-ignore lint/a11y/noLabelWithoutControl: label membungkus komponen Input shadcn */}
             <label className="flex flex-col gap-1.5">
               <span className="font-label text-xs text-foreground">Email Aktif</span>
-              <Input className="h-11 rounded-sm bg-card px-3.5 font-sans text-sm" maxLength={254} onChange={(event) => setEmail(event.target.value)} placeholder="nama@usaha.id" required type="email" value={email} />
+              <Input className="h-11 rounded-sm bg-card px-3.5 font-sans text-sm" maxLength={254} onChange={(event) => setEmail(event.target.value)} placeholder="nama@usaha.id" readOnly={isInvite && inviteEmail.length > 0} required type="email" value={email} />
             </label>
 
             <div className="flex flex-col gap-1.5">

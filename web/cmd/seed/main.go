@@ -9,10 +9,9 @@ import (
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
-	"golang.org/x/crypto/bcrypt"
 
+	"bisa/cmd/seed/seeders"
 	"bisa/internal/config"
-	"bisa/internal/model"
 	"bisa/internal/repository"
 )
 
@@ -25,12 +24,21 @@ func main() {
 		log.Fatal("DATABASE_URL is required")
 	}
 
-	email := strings.ToLower(strings.TrimSpace(getEnv("SEED_EMAIL", "user@example.com")))
 	password := getEnv("SEED_PASSWORD", "password")
-	name := getEnv("SEED_NAME", "Local User")
-	roleName := strings.ToLower(strings.TrimSpace(getEnv("SEED_ROLE", "owner")))
 	storeName := getEnv("SEED_STORE_NAME", "BISA Local Development")
 	storeSlug := getEnv("SEED_STORE_SLUG", "bisa-local-development")
+
+	accounts := []seeders.Account{
+		{Email: "owner@example.com", Name: "Owner", Role: "owner"},
+		{Email: "staff@example.com", Name: "Staff", Role: "staff"},
+	}
+	if customEmail := strings.ToLower(strings.TrimSpace(os.Getenv("SEED_EMAIL"))); customEmail != "" {
+		accounts = []seeders.Account{{
+			Email: customEmail,
+			Name:  getEnv("SEED_NAME", "Local User"),
+			Role:  strings.ToLower(strings.TrimSpace(getEnv("SEED_ROLE", "owner"))),
+		}}
+	}
 
 	db, err := sql.Open("pgx", cfg.DatabaseURL)
 	if err != nil {
@@ -54,60 +62,18 @@ func main() {
 		log.Fatalf("ensure store: %v", err)
 	}
 
-	if err := roles.EnsureSystemRoles(ctx, store.ID); err != nil {
-		log.Fatalf("ensure system roles: %v", err)
+	if err := seeders.SeedRoles(ctx, roles, store.ID); err != nil {
+		log.Fatalf("seed roles: %v", err)
 	}
 
-	passwordHash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	seeded, err := seeders.SeedUsers(ctx, users, roles, store.ID, password, accounts)
 	if err != nil {
-		log.Fatalf("hash password: %v", err)
+		log.Fatalf("seed users: %v", err)
 	}
 
-	var user model.User
-	existing, found, err := users.FindByEmail(ctx, store.ID, email)
-	if err != nil {
-		log.Fatalf("find user: %v", err)
+	for _, user := range seeded {
+		log.Printf("seeded user: email=%s password=%s store=%s role=%s", user.Email, password, store.Slug, user.Role)
 	}
-	if found {
-		existing.PasswordHash = string(passwordHash)
-		existing.Name = name
-		existing.Role = roleName
-		existing.IsActive = true
-		updated, ok, err := users.Update(ctx, store.ID, existing)
-		if err != nil {
-			log.Fatalf("update user: %v", err)
-		}
-		if !ok {
-			log.Fatalf("update user: user %s not found", email)
-		}
-		user = updated
-	} else {
-		created, err := users.Create(ctx, store.ID, model.User{
-			StoreID:      store.ID,
-			Email:        email,
-			PasswordHash: string(passwordHash),
-			Name:         name,
-			Role:         roleName,
-			IsActive:     true,
-		})
-		if err != nil {
-			log.Fatalf("create user: %v", err)
-		}
-		user = created
-	}
-
-	role, ok, err := roles.FindByName(ctx, store.ID, roleName)
-	if err != nil {
-		log.Fatalf("find role %s: %v", roleName, err)
-	}
-	if !ok {
-		log.Fatalf("role %q not found in store %s", roleName, store.Slug)
-	}
-	if err := roles.Assign(ctx, store.ID, user.ID, role.ID, user.ID); err != nil {
-		log.Fatalf("assign role: %v", err)
-	}
-
-	log.Printf("seeded user: email=%s password=%s store=%s role=%s", email, password, store.Slug, role.Name)
 }
 
 func getEnv(key, fallback string) string {

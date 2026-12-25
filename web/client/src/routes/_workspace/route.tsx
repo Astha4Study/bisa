@@ -9,7 +9,7 @@ import { AppHeader } from '@/components/app-header';
 import { AppSidebar } from '@/components/app-sidebar';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { clearSession, getToken, me, saveSession, getSession } from '@/lib/auth';
+import { clearSession, getToken, landingPathFor, me, saveSession, getSession } from '@/lib/auth';
 import { grid } from '@/lib/grid';
 import { cn } from '@/lib/utils';
 
@@ -31,6 +31,10 @@ function WorkspaceLayout() {
       .then((fresh) => {
         if (cached) {
           saveSession({ ...cached, user: fresh.user, store: fresh.store, role: fresh.role });
+        }
+        if (landingPathFor({ role: fresh.role, store: fresh.store }) === '/onboarding') {
+          void navigate({ to: '/onboarding' });
+          return;
         }
         setSiap(true);
       })

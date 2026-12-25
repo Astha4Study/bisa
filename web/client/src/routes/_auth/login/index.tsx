@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ArrowRightIcon, EyeIcon, EyeOffIcon, UserPlusIcon } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import LoginIllustration from "@/assets/illustration/login-illustration.png";
 import LoginIllustrationMobile from "@/assets/illustration/login-illustration-mobile.png";
 import GoogleLogo from "@/assets/svg/google.svg";
@@ -9,7 +9,7 @@ import { Link } from "@/components/link";
 import { ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { ApiError, googleAuthUrl, login } from "@/lib/auth";
+import { ApiError, desktopAuthUrl, getToken, googleAuthUrl, landingPathFor, login } from "@/lib/auth";
 
 export const Route = createFileRoute("/_auth/login/")({
   component: RouteComponent,
@@ -27,14 +27,24 @@ function RouteComponent() {
     return "Masuk dengan Google gagal. Silakan coba lagi.";
   });
   const [memproses, setMemproses] = useState(false);
+  const [sesiTerkirim, setSesiTerkirim] = useState(false);
+  const desktop = new URLSearchParams(window.location.search).get("desktop") === "1";
+
+  useEffect(() => {
+    if (!desktop) return;
+    const token = getToken();
+    if (!token) return;
+    setSesiTerkirim(true);
+    window.location.href = desktopAuthUrl(token);
+  }, [desktop]);
 
   const masuk = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setGalat(null);
     setMemproses(true);
     try {
-      await login({ email: email.trim(), password: sandi });
-      await navigate({ to: "/workspace" });
+      const session = await login({ email: email.trim(), password: sandi });
+      await navigate({ to: landingPathFor(session) });
     } catch (error) {
       setMemproses(false);
       if (error instanceof ApiError) {
@@ -44,6 +54,19 @@ function RouteComponent() {
       setGalat("Tidak dapat menghubungi server. Pastikan API berjalan.");
     }
   };
+
+  if (sesiTerkirim) {
+    return (
+      <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden px-4">
+        <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-lg border bg-card p-6 text-center shadow-sm">
+          <h1 className="font-title text-lg font-semibold text-foreground">Berhasil login</h1>
+          <p className="font-sans text-sm text-muted-foreground">
+            Sesi sudah dikirim ke BISA Desktop. Anda boleh menutup tab ini.
+          </p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="relative min-h-screen w-full overflow-hidden">
@@ -120,7 +143,7 @@ function RouteComponent() {
           <ButtonSecondary
             className="w-full gap-2.5 py-2.5"
             onClick={() => {
-              window.location.href = googleAuthUrl();
+              window.location.href = googleAuthUrl(desktop);
             }}
           >
             <img alt="Logo Google" className="size-4.5 shrink-0" src={GoogleLogo} />

@@ -23,7 +23,7 @@ type StoreRepository interface {
 	FindByID(ctx context.Context, id string) (model.Store, bool, error)
 	FindBySlug(ctx context.Context, slug string) (model.Store, bool, error)
 	EnsureBySlug(ctx context.Context, name, slug string) (model.Store, error)
-	UpdateName(ctx context.Context, id, name string) (model.Store, bool, error)
+	UpdateProfile(ctx context.Context, id, name, storeType, address string) (model.Store, bool, error)
 }
 
 // InMemoryStoreRepository is an in-memory StoreRepository used by tests.
@@ -93,7 +93,7 @@ func (r *InMemoryStoreRepository) EnsureBySlug(ctx context.Context, name, slug s
 	return r.Create(ctx, model.Store{Name: name, Slug: slug})
 }
 
-func (r *InMemoryStoreRepository) UpdateName(_ context.Context, id, name string) (model.Store, bool, error) {
+func (r *InMemoryStoreRepository) UpdateProfile(_ context.Context, id, name, storeType, address string) (model.Store, bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -102,6 +102,8 @@ func (r *InMemoryStoreRepository) UpdateName(_ context.Context, id, name string)
 		return model.Store{}, false, nil
 	}
 	store.Name = name
+	store.Type = storeType
+	store.Address = address
 	store.UpdatedAt = time.Now().UTC()
 	r.stores[id] = store
 	return store, true, nil
@@ -124,6 +126,8 @@ const storeColumns = `
 	id::text,
 	name,
 	slug,
+	COALESCE(type, ''),
+	COALESCE(address, ''),
 	COALESCE(plan, 'free'),
 	COALESCE(created_at, now()),
 	COALESCE(updated_at, now())`
@@ -134,6 +138,8 @@ func scanStore(row rowScanner) (model.Store, error) {
 		&store.ID,
 		&store.Name,
 		&store.Slug,
+		&store.Type,
+		&store.Address,
 		&store.Plan,
 		&store.CreatedAt,
 		&store.UpdatedAt,
@@ -147,11 +153,13 @@ func (r *PostgresStoreRepository) Create(ctx context.Context, store model.Store)
 	}
 
 	created, err := scanStore(r.db.QueryRowContext(ctx, `
-		INSERT INTO stores (name, slug, plan)
-		VALUES ($1, $2, $3)
+		INSERT INTO stores (name, slug, type, address, plan)
+		VALUES ($1, $2, NULLIF($3, ''), NULLIF($4, ''), $5)
 		RETURNING `+storeColumns,
 		store.Name,
 		store.Slug,
+		store.Type,
+		store.Address,
 		store.Plan,
 	))
 	if err != nil {
@@ -203,17 +211,18 @@ func (r *PostgresStoreRepository) EnsureBySlug(ctx context.Context, name, slug s
 	return store, nil
 }
 
-func (r *PostgresStoreRepository) UpdateName(ctx context.Context, id, name string) (model.Store, bool, error) {
+func (r *PostgresStoreRepository) UpdateProfile(ctx context.Context, id, name, storeType, address string) (model.Store, bool, error) {
 	store, err := scanStore(r.db.QueryRowContext(ctx, `
 		UPDATE stores
-		SET name = $2, updated_at = now()
+		SET name = $2, type = NULLIF($3, ''), address = NULLIF($4, ''), updated_at = now()
 		WHERE id = $1
-		RETURNING `+storeColumns, id, name))
+		RETURNING `+storeColumns,
+		id, name, storeType, address))
 	if errors.Is(err, sql.ErrNoRows) {
 		return model.Store{}, false, nil
 	}
 	if err != nil {
-		return model.Store{}, false, fmt.Errorf("update store name: %w", err)
+		return model.Store{}, false, fmt.Errorf("update store profile: %w", err)
 	}
 	return store, true, nil
 }

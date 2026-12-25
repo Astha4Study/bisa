@@ -21,7 +21,9 @@ func NewStoreHandler(svc service.StoreService, v *validator.Validator) *StoreHan
 }
 
 type updateStoreRequest struct {
-	Name string `json:"name" validate:"required,min=2,max=255"`
+	Name    string `json:"name" validate:"required,min=2,max=255"`
+	Type    string `json:"type" validate:"required,oneof=ritel jasa"`
+	Address string `json:"address" validate:"required,min=3,max=500"`
 }
 
 // Update changes the authenticated store's profile (currently the name).
@@ -39,10 +41,16 @@ func (h *StoreHandler) Update(c *fiber.Ctx) error {
 		return response.Fail(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "validation failed", details...)
 	}
 
-	store, err := h.service.UpdateName(c.UserContext(), principal.Store.ID, req.Name)
+	store, err := h.service.UpdateProfile(c.UserContext(), principal.Store.ID, req.Name, req.Type, req.Address)
 	if err != nil {
 		if errors.Is(err, service.ErrStoreNameRequired) {
 			return response.Fail(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "store name is required")
+		}
+		if errors.Is(err, service.ErrStoreTypeInvalid) {
+			return response.Fail(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "store type must be ritel or jasa")
+		}
+		if errors.Is(err, service.ErrStoreAddressRequired) {
+			return response.Fail(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "store address is required")
 		}
 		return err
 	}

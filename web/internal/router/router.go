@@ -136,6 +136,11 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies) {
 	store := api.Group("/store", middleware.Auth(authService), middleware.RequirePermission("workspace.manage"))
 	store.Put("", storeHandler.Update)
 
+	invitations := api.Group("/invitations", middleware.Auth(authService), middleware.RequirePermission("invite.manage"))
+	invitationHandler := handler.NewInvitationHandler(deps.Invites, v, cfg.FrontendURL)
+	invitations.Post("", invitationHandler.Create)
+	invitations.Get("", invitationHandler.List)
+
 	users := api.Group("/users", middleware.Auth(authService), middleware.RequirePermission("user.manage"))
 	users.Get("", userHandler.List)
 	users.Post("", userHandler.Create)

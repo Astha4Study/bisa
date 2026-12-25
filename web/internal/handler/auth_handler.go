@@ -58,6 +58,26 @@ func (h *AuthHandler) GoogleLogin(c *fiber.Ctx) error {
 		SameSite: "Lax",
 		MaxAge:   600,
 	})
+	desktopValue := ""
+	if c.Query("desktop") == "1" {
+		desktopValue = "1"
+	}
+	c.Cookie(&fiber.Cookie{
+		Name:     "google_oauth_desktop",
+		Value:    desktopValue,
+		Path:     "/",
+		HTTPOnly: true,
+		SameSite: "Lax",
+		MaxAge:   600,
+	})
+	c.Cookie(&fiber.Cookie{
+		Name:     "google_oauth_invite",
+		Value:    strings.TrimSpace(c.Query("invite")),
+		Path:     "/",
+		HTTPOnly: true,
+		SameSite: "Lax",
+		MaxAge:   600,
+	})
 
 	query := url.Values{}
 	query.Set("client_id", h.google.ClientID)
@@ -94,16 +114,40 @@ func (h *AuthHandler) GoogleCallback(c *fiber.Ctx) error {
 		HTTPOnly: true,
 		SameSite: "Lax",
 	})
+	desktop := c.Cookies("google_oauth_desktop") == "1"
+	c.Cookie(&fiber.Cookie{
+		Name:     "google_oauth_desktop",
+		Value:    "",
+		Path:     "/",
+		Expires:  time.Now().Add(-time.Hour),
+		MaxAge:   -1,
+		HTTPOnly: true,
+		SameSite: "Lax",
+	})
+	inviteCode := c.Cookies("google_oauth_invite")
+	c.Cookie(&fiber.Cookie{
+		Name:     "google_oauth_invite",
+		Value:    "",
+		Path:     "/",
+		Expires:  time.Now().Add(-time.Hour),
+		MaxAge:   -1,
+		HTTPOnly: true,
+		SameSite: "Lax",
+	})
 
 	code := c.Query("code")
 	if code == "" {
 		return fail("google_missing_code")
 	}
-	result, err := h.service.GoogleLogin(c.UserContext(), code)
+	result, err := h.service.GoogleLogin(c.UserContext(), code, inviteCode)
 	if err != nil {
 		return fail("google_failed")
 	}
-	return c.Redirect(frontend+"/google-callback?token="+url.QueryEscape(result.Token), fiber.StatusFound)
+	redirect := frontend + "/google-callback?token=" + url.QueryEscape(result.Token)
+	if desktop {
+		redirect += "&desktop=1"
+	}
+	return c.Redirect(redirect, fiber.StatusFound)
 }
 
 type registerRequest struct {
@@ -207,6 +251,8 @@ func handleAuthError(c *fiber.Ctx, err error) error {
 		return response.Fail(c, fiber.StatusUnprocessableEntity, "INVITE_CODE_REQUIRED", "staff registration requires an invite code")
 	case errors.Is(err, service.ErrInviteCodeInvalid):
 		return response.Fail(c, fiber.StatusUnauthorized, "INVITE_CODE_INVALID", "invite code is invalid, expired, or already used")
+	case errors.Is(err, service.ErrInviteEmailMismatch):
+		return response.Fail(c, fiber.StatusUnprocessableEntity, "INVITE_EMAIL_MISMATCH", "email does not match the invitation")
 	case errors.Is(err, service.ErrInvalidCredentials):
 		return response.Fail(c, fiber.StatusUnauthorized, "INVALID_CREDENTIALS", "email or password is incorrect")
 	case errors.Is(err, service.ErrStoreRequired):

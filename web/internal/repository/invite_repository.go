@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -17,9 +18,10 @@ import (
 )
 
 var (
-	ErrInviteNotFound = errors.New("invite not found")
-	ErrInviteInactive = errors.New("invite is expired, revoked, or exhausted")
-	ErrInviteExists   = errors.New("invite code already exists")
+	ErrInviteNotFound      = errors.New("invite not found")
+	ErrInviteInactive      = errors.New("invite is expired, revoked, or exhausted")
+	ErrInviteExists        = errors.New("invite code already exists")
+	ErrInviteEmailMismatch = errors.New("invite email does not match")
 )
 
 // InviteRepository defines store-scoped invite persistence. Codes are stored
@@ -28,6 +30,9 @@ type InviteRepository interface {
 	Create(ctx context.Context, invite model.StoreInvite, code string) (model.StoreInvite, error)
 	FindByCode(ctx context.Context, code string) (model.StoreInvite, bool, error)
 	Consume(ctx context.Context, inviteID string) error
+	// RedeemStaff consumes the invite and creates the staff user with the given
+	// role atomically in one transaction.
+	RedeemStaff(ctx context.Context, code, email string, user model.User, roleID string) (model.User, error)
 	List(ctx context.Context, storeID string) ([]model.StoreInvite, error)
 	Revoke(ctx context.Context, storeID, inviteID string) (model.StoreInvite, bool, error)
 }
@@ -103,6 +108,33 @@ func (r *InMemoryInviteRepository) Consume(_ context.Context, inviteID string) e
 	return nil
 }
 
+func (r *InMemoryInviteRepository) RedeemStaff(_ context.Context, code, email string, user model.User, _ string) (model.User, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	id, ok := r.hashes[HashInviteCode(code)]
+	if !ok {
+		return model.User{}, ErrInviteNotFound
+	}
+	invite, ok := r.invites[id]
+	if !ok {
+		return model.User{}, ErrInviteNotFound
+	}
+	if !invite.Active(time.Now().UTC()) {
+		return model.User{}, ErrInviteInactive
+	}
+	if invite.Email != "" && !strings.EqualFold(invite.Email, email) {
+		return model.User{}, ErrInviteEmailMismatch
+	}
+	invite.UsesCount++
+	r.invites[invite.ID] = invite
+	if user.ID == "" {
+		user.ID = uuid.NewString()
+	}
+	user.StoreID = invite.StoreID
+	return user, nil
+}
+
 func (r *InMemoryInviteRepository) List(_ context.Context, storeID string) ([]model.StoreInvite, error) {
 	if storeID == "" {
 		return nil, ErrStoreIDRequired
@@ -151,6 +183,8 @@ const inviteColumns = `
 	id::text,
 	store_id::text,
 	created_by::text,
+	COALESCE(email, ''),
+	COALESCE(permissions, '[]'::jsonb),
 	expires_at,
 	max_uses,
 	uses_count,
@@ -159,16 +193,25 @@ const inviteColumns = `
 
 func scanInvite(row rowScanner) (model.StoreInvite, error) {
 	var invite model.StoreInvite
+	var permissionsRaw []byte
 	err := row.Scan(
 		&invite.ID,
 		&invite.StoreID,
 		&invite.CreatedBy,
+		&invite.Email,
+		&permissionsRaw,
 		&invite.ExpiresAt,
 		&invite.MaxUses,
 		&invite.UsesCount,
 		&invite.RevokedAt,
 		&invite.CreatedAt,
 	)
+	if err == nil && len(permissionsRaw) > 0 {
+		_ = json.Unmarshal(permissionsRaw, &invite.Permissions)
+	}
+	if invite.Permissions == nil {
+		invite.Permissions = []string{}
+	}
 	return invite, err
 }
 
@@ -177,13 +220,24 @@ func (r *PostgresInviteRepository) Create(ctx context.Context, invite model.Stor
 		invite.MaxUses = 1
 	}
 
+	permissions := invite.Permissions
+	if permissions == nil {
+		permissions = []string{}
+	}
+	permissionsJSON, err := json.Marshal(permissions)
+	if err != nil {
+		return model.StoreInvite{}, fmt.Errorf("marshal invite permissions: %w", err)
+	}
+
 	created, err := scanInvite(r.db.QueryRowContext(ctx, `
-		INSERT INTO store_invites (store_id, code_hash, created_by, expires_at, max_uses)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO store_invites (store_id, code_hash, created_by, email, permissions, expires_at, max_uses)
+		VALUES ($1, $2, $3, NULLIF($4, ''), $5, $6, $7)
 		RETURNING `+inviteColumns,
 		invite.StoreID,
 		[]byte(HashInviteCode(code)),
 		invite.CreatedBy,
+		invite.Email,
+		permissionsJSON,
 		invite.ExpiresAt,
 		invite.MaxUses,
 	))
@@ -226,6 +280,94 @@ func (r *PostgresInviteRepository) Consume(ctx context.Context, inviteID string)
 		return ErrInviteInactive
 	}
 	return nil
+}
+
+func (r *PostgresInviteRepository) RedeemStaff(ctx context.Context, code, email string, user model.User, roleID string) (model.User, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return model.User{}, fmt.Errorf("begin redeem invite tx: %w", err)
+	}
+	defer tx.Rollback()
+
+	var invite model.StoreInvite
+	var permissionsRaw []byte
+	err = tx.QueryRowContext(ctx, `
+		SELECT `+inviteColumns+`
+		FROM store_invites
+		WHERE code_hash = $1
+		FOR UPDATE`, []byte(HashInviteCode(code))).Scan(
+		&invite.ID,
+		&invite.StoreID,
+		&invite.CreatedBy,
+		&invite.Email,
+		&permissionsRaw,
+		&invite.ExpiresAt,
+		&invite.MaxUses,
+		&invite.UsesCount,
+		&invite.RevokedAt,
+		&invite.CreatedAt,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return model.User{}, ErrInviteNotFound
+	}
+	if err != nil {
+		return model.User{}, fmt.Errorf("find invite for redeem: %w", err)
+	}
+	if !invite.Active(time.Now().UTC()) {
+		return model.User{}, ErrInviteInactive
+	}
+	if invite.Email != "" && !strings.EqualFold(invite.Email, email) {
+		return model.User{}, ErrInviteEmailMismatch
+	}
+
+	user.StoreID = invite.StoreID
+	if user.Role == "" {
+		user.Role = "staff"
+	}
+	created, err := scanUser(tx.QueryRowContext(ctx, `
+		INSERT INTO users (store_id, email, password_hash, name, role, approval_pin_hash, is_active)
+		VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7)
+		RETURNING `+userColumns,
+		user.StoreID,
+		user.Email,
+		user.PasswordHash,
+		user.Name,
+		user.Role,
+		user.ApprovalPinHash,
+		user.IsActive,
+	))
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return model.User{}, ErrDuplicateEmail
+		}
+		return model.User{}, fmt.Errorf("create staff user: %w", err)
+	}
+
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO store_user_roles (store_id, user_id, role_id, assigned_by)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (store_id, user_id) DO UPDATE
+		SET role_id = EXCLUDED.role_id, assigned_by = EXCLUDED.assigned_by, assigned_at = now()`,
+		invite.StoreID, created.ID, roleID, invite.CreatedBy); err != nil {
+		return model.User{}, fmt.Errorf("assign staff role: %w", err)
+	}
+
+	tag, err := tx.ExecContext(ctx, `
+		UPDATE store_invites
+		SET uses_count = uses_count + 1
+		WHERE id = $1 AND revoked_at IS NULL AND expires_at > now() AND uses_count < max_uses`, invite.ID)
+	if err != nil {
+		return model.User{}, fmt.Errorf("consume invite: %w", err)
+	}
+	if affected, err := tag.RowsAffected(); err == nil && affected == 0 {
+		return model.User{}, ErrInviteInactive
+	}
+
+	if err := tx.Commit(); err != nil {
+		return model.User{}, fmt.Errorf("commit redeem invite: %w", err)
+	}
+	return created, nil
 }
 
 func (r *PostgresInviteRepository) List(ctx context.Context, storeID string) ([]model.StoreInvite, error) {
