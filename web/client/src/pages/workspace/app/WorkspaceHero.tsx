@@ -1,8 +1,8 @@
 import { ShieldCheckIcon } from 'lucide-react';
+import { useState } from 'react';
 import WarungIllustration from '@/assets/illustration/warung-illustration.png';
 import { ButtonPrimary } from '@/components/pixel-button';
 import { cn } from '@/lib/utils';
-import { useState } from 'react';
 
 const periods = [
   { id: '7d', label: '7 Hari' },
@@ -32,7 +32,7 @@ export function WorkspaceHero() {
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <h2 className="text-balance font-title text-lg font-extrabold tracking-tight text-foreground lg:text-xl">
+            <h2 className="text-balance font-title text-lg font-semibold tracking-tight text-foreground lg:text-xl">
               Pemantauan Agen &amp; Biaya AI Warung Bakso Berkah
             </h2>
             <p className="max-w-xl text-pretty font-sans text-sm leading-relaxed text-muted-foreground">
