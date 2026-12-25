@@ -9,8 +9,12 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as PublicRouteRouteImport } from './routes/_public/route'
 import { Route as WorkspaceRouteRouteImport } from './routes/_workspace/route'
+import { Route as AuthLoginIndexRouteImport } from './routes/_auth/login/index'
+import { Route as AuthRegisterIndexRouteImport } from './routes/_auth/register/index'
+import { Route as AuthSelectRoleIndexRouteImport } from './routes/_auth/select-role/index'
 import { Route as PubliclandingIndexRouteImport } from './routes/_public/(landing)/index'
 import { Route as WorkspaceWorkspaceIndexRouteImport } from './routes/_workspace/workspace/index'
 import { Route as PubliclandingDemoIndexRouteImport } from './routes/_public/(landing)/demo/index'
@@ -23,6 +27,10 @@ import { Route as WorkspaceWorkspaceAuditLogIndexRouteImport } from './routes/_w
 import { Route as WorkspaceWorkspaceDesktopSyncIndexRouteImport } from './routes/_workspace/workspace/desktop-sync/index'
 import { Route as WorkspaceWorkspacePolicyIndexRouteImport } from './routes/_workspace/workspace/policy/index'
 
+const AuthRouteRoute = AuthRouteRouteImport.update({
+  id: '/_auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PublicRouteRoute = PublicRouteRouteImport.update({
   id: '/_public',
   getParentRoute: () => rootRouteImport,
@@ -30,6 +38,21 @@ const PublicRouteRoute = PublicRouteRouteImport.update({
 const WorkspaceRouteRoute = WorkspaceRouteRouteImport.update({
   id: '/_workspace',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthLoginIndexRoute = AuthLoginIndexRouteImport.update({
+  id: '/login/',
+  path: '/login/',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthRegisterIndexRoute = AuthRegisterIndexRouteImport.update({
+  id: '/register/',
+  path: '/register/',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthSelectRoleIndexRoute = AuthSelectRoleIndexRouteImport.update({
+  id: '/select-role/',
+  path: '/select-role/',
+  getParentRoute: () => AuthRouteRoute,
 } as any)
 const PubliclandingIndexRoute = PubliclandingIndexRouteImport.update({
   id: '/(landing)/',
@@ -97,6 +120,9 @@ const WorkspaceWorkspacePolicyIndexRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof PubliclandingIndexRoute
+  '/login/': typeof AuthLoginIndexRoute
+  '/register/': typeof AuthRegisterIndexRoute
+  '/select-role/': typeof AuthSelectRoleIndexRoute
   '/workspace/': typeof WorkspaceWorkspaceIndexRoute
   '/demo/': typeof PubliclandingDemoIndexRoute
   '/download/': typeof PubliclandingDownloadIndexRoute
@@ -110,6 +136,9 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof PubliclandingIndexRoute
+  '/login': typeof AuthLoginIndexRoute
+  '/register': typeof AuthRegisterIndexRoute
+  '/select-role': typeof AuthSelectRoleIndexRoute
   '/workspace': typeof WorkspaceWorkspaceIndexRoute
   '/demo': typeof PubliclandingDemoIndexRoute
   '/download': typeof PubliclandingDownloadIndexRoute
@@ -123,8 +152,12 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/_auth': typeof AuthRouteRouteWithChildren
   '/_public': typeof PublicRouteRouteWithChildren
   '/_workspace': typeof WorkspaceRouteRouteWithChildren
+  '/_auth/login/': typeof AuthLoginIndexRoute
+  '/_auth/register/': typeof AuthRegisterIndexRoute
+  '/_auth/select-role/': typeof AuthSelectRoleIndexRoute
   '/_public/(landing)/': typeof PubliclandingIndexRoute
   '/_workspace/workspace/': typeof WorkspaceWorkspaceIndexRoute
   '/_public/(landing)/demo/': typeof PubliclandingDemoIndexRoute
@@ -141,6 +174,9 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/login/'
+    | '/register/'
+    | '/select-role/'
     | '/workspace/'
     | '/demo/'
     | '/download/'
@@ -154,6 +190,9 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/login'
+    | '/register'
+    | '/select-role'
     | '/workspace'
     | '/demo'
     | '/download'
@@ -166,8 +205,12 @@ export interface FileRouteTypes {
     | '/workspace/policy'
   id:
     | '__root__'
+    | '/_auth'
     | '/_public'
     | '/_workspace'
+    | '/_auth/login/'
+    | '/_auth/register/'
+    | '/_auth/select-role/'
     | '/_public/(landing)/'
     | '/_workspace/workspace/'
     | '/_public/(landing)/demo/'
@@ -182,12 +225,20 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  AuthRouteRoute: typeof AuthRouteRouteWithChildren
   PublicRouteRoute: typeof PublicRouteRouteWithChildren
   WorkspaceRouteRoute: typeof WorkspaceRouteRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/_auth': {
+      id: '/_auth'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_public': {
       id: '/_public'
       path: ''
@@ -201,6 +252,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof WorkspaceRouteRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_auth/login/': {
+      id: '/_auth/login/'
+      path: '/login'
+      fullPath: '/login/'
+      preLoaderRoute: typeof AuthLoginIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/_auth/register/': {
+      id: '/_auth/register/'
+      path: '/register'
+      fullPath: '/register/'
+      preLoaderRoute: typeof AuthRegisterIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/_auth/select-role/': {
+      id: '/_auth/select-role/'
+      path: '/select-role'
+      fullPath: '/select-role/'
+      preLoaderRoute: typeof AuthSelectRoleIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
     }
     '/_public/(landing)/': {
       id: '/_public/(landing)/'
@@ -282,6 +354,22 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthRouteRouteChildren {
+  AuthLoginIndexRoute: typeof AuthLoginIndexRoute
+  AuthRegisterIndexRoute: typeof AuthRegisterIndexRoute
+  AuthSelectRoleIndexRoute: typeof AuthSelectRoleIndexRoute
+}
+
+const AuthRouteRouteChildren: AuthRouteRouteChildren = {
+  AuthLoginIndexRoute: AuthLoginIndexRoute,
+  AuthRegisterIndexRoute: AuthRegisterIndexRoute,
+  AuthSelectRoleIndexRoute: AuthSelectRoleIndexRoute,
+}
+
+const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(
+  AuthRouteRouteChildren,
+)
+
 interface PublicRouteRouteChildren {
   PubliclandingIndexRoute: typeof PubliclandingIndexRoute
   PubliclandingDemoIndexRoute: typeof PubliclandingDemoIndexRoute
@@ -327,6 +415,7 @@ const WorkspaceRouteRouteWithChildren = WorkspaceRouteRoute._addFileChildren(
 )
 
 const rootRouteChildren: RootRouteChildren = {
+  AuthRouteRoute: AuthRouteRouteWithChildren,
   PublicRouteRoute: PublicRouteRouteWithChildren,
   WorkspaceRouteRoute: WorkspaceRouteRouteWithChildren,
 }

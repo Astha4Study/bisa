@@ -1,0 +1,101 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { ArrowRightIcon, EyeIcon, EyeOffIcon } from "lucide-react";
+import { type FormEvent, useState } from "react";
+import RegisterIllustration from "@/assets/illustration/register-illustration.png";
+import RegisterIllustrationMobile from "@/assets/illustration/register-illustration-mobile.png";
+import GoogleLogo from "@/assets/svg/google.svg";
+import { Logo } from "@/components/icon";
+import { Link } from "@/components/link";
+import { ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
+import { Input } from "@/components/ui/input";
+
+export const Route = createFileRoute("/_auth/register/")({
+  component: RouteComponent,
+});
+
+function RouteComponent() {
+  const navigate = useNavigate();
+  const [nama, setNama] = useState("");
+  const [email, setEmail] = useState("");
+  const [sandi, setSandi] = useState("");
+  const [tampilkanSandi, setTampilkanSandi] = useState(false);
+
+  const daftar = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    navigate({ to: "/workspace" });
+  };
+
+  return (
+    <main className="relative min-h-screen w-full overflow-hidden">
+      <Link className="absolute top-4 right-4 z-20 inline-flex items-center sm:top-6 sm:right-6" to="/">
+        <Logo className="h-7" />
+      </Link>
+
+      <picture>
+        <source media="(max-width: 767px)" srcSet={RegisterIllustrationMobile} />
+        <img alt="Ilustrasi pixel register BISA" className="pointer-events-none absolute right-0 bottom-0 h-auto w-full max-w-5xl object-contain object-bottom-right select-none md:w-[88%] [image-rendering:pixelated]" src={RegisterIllustration} />
+      </picture>
+
+      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-6xl items-center justify-center px-4 py-6 sm:px-6 lg:justify-start">
+        <div className="flex w-full max-w-108 flex-col gap-4 rounded-lg border bg-card p-5 shadow-sm sm:p-6">
+          <div className="flex flex-col gap-1.5">
+            <h1 className="text-balance font-title text-2xl font-semibold tracking-tight text-foreground">Buat Akun BISA</h1>
+            <p className="text-pretty font-sans text-sm text-muted-foreground">Daftar akun lalu pilih peran Admin, Owner, atau Staff usaha Anda.</p>
+          </div>
+
+          <ButtonSecondary className="w-full gap-2.5 py-2.5" to="/workspace">
+            <img alt="Logo Google" className="size-4.5 shrink-0" src={GoogleLogo} />
+            <span>Lanjutkan dengan Google</span>
+          </ButtonSecondary>
+
+          <div className="flex items-center gap-2">
+            <div className="h-px flex-1 bg-border" />
+            <span className="font-label text-xs text-muted-foreground">atau daftar dengan email</span>
+            <div className="h-px flex-1 bg-border" />
+          </div>
+
+          <form className="flex flex-col gap-3" onSubmit={daftar}>
+            {/* biome-ignore lint/a11y/noLabelWithoutControl: label membungkus komponen Input shadcn */}
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-xs text-foreground">Nama Lengkap</span>
+              <Input className="h-11 rounded-sm bg-card px-3.5 font-sans text-sm" onChange={(event) => setNama(event.target.value)} placeholder="Contoh: Budi Santoso" required type="text" value={nama} />
+            </label>
+
+            {/* biome-ignore lint/a11y/noLabelWithoutControl: label membungkus komponen Input shadcn */}
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-xs text-foreground">Email Aktif</span>
+              <Input className="h-11 rounded-sm bg-card px-3.5 font-sans text-sm" onChange={(event) => setEmail(event.target.value)} placeholder="nama@usaha.id" required type="email" value={email} />
+            </label>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="font-label text-xs text-foreground">Kata Sandi</span>
+              <div className="relative">
+                {/* biome-ignore lint/a11y/noLabelWithoutControl: label membungkus komponen Input shadcn */}
+                <label className="block">
+                  <span className="sr-only">Kata Sandi</span>
+                  <Input className="h-11 rounded-sm bg-card pr-10 pl-3.5 font-sans text-sm" onChange={(event) => setSandi(event.target.value)} required type={tampilkanSandi ? "text" : "password"} value={sandi} />
+                </label>
+                <button className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground" onClick={() => setTampilkanSandi((prev) => !prev)} type="button">
+                  {tampilkanSandi ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
+                  <span className="sr-only">{tampilkanSandi ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}</span>
+                </button>
+              </div>
+            </div>
+
+            <ButtonPrimary className="w-full gap-2 py-2.5" type="submit">
+              <span>Buat Akun &amp; Pilih Peran</span>
+              <ArrowRightIcon className="size-4" />
+            </ButtonPrimary>
+          </form>
+
+          <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/40 p-3.5">
+            <span className="font-sans text-sm text-muted-foreground">Sudah punya akun BISA?</span>
+            <ButtonSecondary className="shrink-0" to="/login">
+              Masuk
+            </ButtonSecondary>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}

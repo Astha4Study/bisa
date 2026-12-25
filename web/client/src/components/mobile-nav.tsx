@@ -76,7 +76,12 @@ export function MobileNav() {
               </Button>
               <Button
                 className="w-full justify-center border-2 border-slate-900 bg-blue-600 text-white shadow-[2px_2px_0_#0f172a] hover:bg-blue-700"
-                render={<Link to="/" onClick={close} />}
+                render={
+                  <Link
+                    to={isLoggedIn ? '/workspace' : '/login'}
+                    onClick={close}
+                  />
+                }
                 nativeButton={false}
               >
                 {isLoggedIn ? 'Dashboard' : 'Login'}

@@ -77,7 +77,7 @@ export function Header() {
         <div className="flex flex-1 items-center justify-end gap-2">
           <div className="hidden items-center gap-2 md:flex">
             <ButtonSecondary to="/demo">Lihat demo</ButtonSecondary>
-            <ButtonPrimary to="/">
+            <ButtonPrimary to={isLoggedIn ? '/workspace' : '/login'}>
               {isLoggedIn ? 'Dashboard' : 'Login'}
             </ButtonPrimary>
           </div>
