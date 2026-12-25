@@ -19,13 +19,8 @@ import {
   ToolCallingPreview,
 } from '@/components/feature-previews';
 import { useCardReveal } from '@/hooks/use-feature-animations';
+import { grid } from '@/lib/grid';
 import { cn } from '@/lib/utils';
-
-const grid = {
-  backgroundImage:
-    'linear-gradient(#eef1f6 1px, transparent 1px), linear-gradient(90deg, #eef1f6 1px, transparent 1px)',
-  backgroundSize: '22px 22px',
-};
 
 type Feature = {
   id?: string;

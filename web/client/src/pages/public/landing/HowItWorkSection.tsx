@@ -14,13 +14,8 @@ import {
   PlannerPreview,
   PromptPreview,
 } from '@/components/workflow-previews';
+import { grid } from '@/lib/grid';
 import { cn } from '@/lib/utils';
-
-const grid = {
-  backgroundImage:
-    'linear-gradient(#eef1f6 1px, transparent 1px), linear-gradient(90deg, #eef1f6 1px, transparent 1px)',
-  backgroundSize: '22px 22px',
-};
 
 type WorkflowStep = {
   id: string;
@@ -139,11 +134,7 @@ export default function HowItWorkSection() {
         </div>
 
         <div className="flex flex-col gap-6">
-          <div
-            role="tablist"
-            aria-label="Alur kerja BISA"
-            className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          >
+          <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {steps.map((step, index) => {
               const isActive = activeStep === index;
               const Icon = step.icon;
@@ -152,10 +143,6 @@ export default function HowItWorkSection() {
                 <button
                   key={step.id}
                   type="button"
-                  role="tab"
-                  id={`tab-${step.id}`}
-                  aria-selected={isActive}
-                  aria-controls={`panel-${step.id}`}
                   tabIndex={isActive ? 0 : -1}
                   onClick={() => setActiveStep(index)}
                   onKeyDown={(event) => handleKeyDown(event, index)}
@@ -201,9 +188,6 @@ export default function HowItWorkSection() {
             {steps.map((step, index) => (
               <div
                 key={step.id}
-                role="tabpanel"
-                id={`panel-${step.id}`}
-                aria-labelledby={`tab-${step.id}`}
                 hidden={activeStep !== index}
                 className={cn(
                   'grid-cols-1 items-center gap-6 lg:grid-cols-12',

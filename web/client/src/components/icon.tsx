@@ -1,6 +1,6 @@
-import { cn } from '@/lib/utils';
 import darkLogo from '@/assets/logo/darkmode-logo.png';
 import lightLogo from '@/assets/logo/lightmode-logo.png';
+import { cn } from '@/lib/utils';
 
 export function Logo({ className }: { className?: string }) {
   return (

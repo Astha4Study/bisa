@@ -2,8 +2,12 @@
 import { Logo } from '@/components/icon';
 import { Link } from '@/components/link';
 import { MobileNav } from '@/components/mobile-nav';
+import { ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
 import { useScroll } from '@/hooks/use-scroll';
 import { cn } from '@/lib/utils';
+
+// shortcut: auth belum ada, semua dianggap belum login. Ganti dengan state session saat auth siap.
+export const isLoggedIn = false;
 
 export const navLinks: {
   label: string;
@@ -72,18 +76,10 @@ export function Header() {
         </div>
         <div className="flex flex-1 items-center justify-end gap-2">
           <div className="hidden items-center gap-2 md:flex">
-            <Link
-              className="inline-flex items-center gap-1.5 rounded border-2 border-slate-900 bg-white px-3 py-1.5 font-sans text-sm font-normal text-slate-900 shadow-[2px_2px_0_#0f172a] transition hover:translate-x-px hover:translate-y-px hover:shadow-[1px_1px_0_#0f172a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
-              to="/demo"
-            >
-              Lihat demo
-            </Link>
-            <Link
-              className="inline-flex items-center gap-1.5 rounded border-2 border-slate-900 bg-blue-600 px-3 py-1.5 font-sans text-sm font-normal text-white shadow-[2px_2px_0_#0f172a] transition hover:translate-x-px hover:translate-y-px hover:shadow-[1px_1px_0_#0f172a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
-              to="/"
-            >
-              Dashboard
-            </Link>
+            <ButtonSecondary to="/demo">Lihat demo</ButtonSecondary>
+            <ButtonPrimary to="/">
+              {isLoggedIn ? 'Dashboard' : 'Login'}
+            </ButtonPrimary>
           </div>
           <MobileNav />
         </div>

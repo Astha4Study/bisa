@@ -1,10 +1,5 @@
 import { FlaskConical } from 'lucide-react';
-
-const grid = {
-  backgroundImage:
-    'linear-gradient(#eef1f6 1px, transparent 1px), linear-gradient(90deg, #eef1f6 1px, transparent 1px)',
-  backgroundSize: '22px 22px',
-};
+import { grid } from '@/lib/grid';
 
 export default function DemoHeroSection() {
   return (

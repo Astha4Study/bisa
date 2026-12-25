@@ -92,17 +92,17 @@ UI SDK needs no `TooltipProvider` and no `DirectionProvider`. Neither is exporte
 **Incorrect:**
 
 ```tsx
-import { TooltipProvider } from "@/components/ui/tooltip"
+import { TooltipProvider } from '@/components/ui/tooltip';
 
-;<TooltipProvider>
+<TooltipProvider>
   <App />
-</TooltipProvider>
+</TooltipProvider>;
 ```
 
 **Correct:**
 
 ```tsx
-<App />
+<App />;
 ```
 
 ---
@@ -142,7 +142,7 @@ Pass an array, even for one thumb. The shadcn `Slider` renders one thumb per arr
 **Incorrect:**
 
 ```tsx
-<Slider defaultValue={50} />
+<Slider defaultValue={50} />;
 ```
 
 **Correct:**
@@ -171,15 +171,15 @@ Same as Base UI: no `type` prop, `multiple` for more than one, and `defaultValue
 ```tsx
 <Accordion defaultValue={[0]}>
   <AccordionItem value={0}>...</AccordionItem>
-</Accordion>
+</Accordion>;
 ```
 
 **Correct:**
 
 ```tsx
-<Accordion defaultValue={["0"]}>
+<Accordion defaultValue={['0']}>
   <AccordionItem value="0">...</AccordionItem>
-</Accordion>
+</Accordion>;
 ```
 
 UI SDK adds two props: `collapsible={false}` keeps the open accordion item open, and `deselectable={false}` stops a single toggle group from clearing.
@@ -195,13 +195,13 @@ There is no `indeterminate` prop. Pass `"indeterminate"` as `checked`, as a sele
 **Incorrect:**
 
 ```tsx
-<Checkbox checked={allChecked} indeterminate={someChecked} />
+<Checkbox checked={allChecked} indeterminate={someChecked} />;
 ```
 
 **Correct:**
 
 ```tsx
-<Checkbox checked={someChecked ? "indeterminate" : allChecked} />
+<Checkbox checked={someChecked ? 'indeterminate' : allChecked} />;
 ```
 
 ---
@@ -242,7 +242,7 @@ const [date, setDate] = React.useState<CalendarValue>(todayDate())
       {value}
     </ComboboxChip>
   ))}
-</ComboboxChips>
+</ComboboxChips>;
 ```
 
 ---
@@ -254,28 +254,27 @@ Render `Toaster` once near the root and call `toast()` from the `toast` componen
 **Incorrect:**
 
 ```tsx
-import { toast } from "sonner"
+import { toast } from 'sonner';
 
-toast.add({ title: "Changes saved." })
+toast.add({ title: 'Changes saved.' });
 ```
 
 **Correct:**
 
 ```tsx
-import { toast, Toaster } from "@/components/ui/toast"
+import { toast, Toaster } from '@/components/ui/toast';
 
 // Once, in the app root.
-
-;<Toaster>
+<Toaster>
   <App />
-</Toaster>
+</Toaster>;
 
-toast("Event created", { description: "Friday at 10:00 AM" })
-toast.success("Changes saved.")
-toast.error("Couldn't save changes.")
-toast("Message archived", {
-  action: { label: "Undo", onAction: () => restore() },
-})
+toast('Event created', { description: 'Friday at 10:00 AM' });
+toast.success('Changes saved.');
+toast.error("Couldn't save changes.");
+toast('Message archived', {
+  action: { label: 'Undo', onAction: () => restore() },
+});
 ```
 
 ---
@@ -304,13 +303,13 @@ UI SDK's boolean state attributes are empty strings, like `data-selected=""`. sh
 **Incorrect:**
 
 ```tsx
-<div className="data-selected:bg-accent" />
+<div className="data-selected:bg-accent" />;
 ```
 
 **Correct:**
 
 ```tsx
-<div className="data-[selected]:bg-accent" />
+<div className="data-[selected]:bg-accent" />;
 ```
 
 `data-open:`, `data-closed:`, `data-checked:` and `data-unchecked:` already match empty values.

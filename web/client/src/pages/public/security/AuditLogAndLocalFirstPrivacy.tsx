@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -9,13 +8,9 @@ import {
   Shield,
   WifiOff,
 } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from '@/components/link';
-
-const grid = {
-  backgroundImage:
-    'linear-gradient(#eef1f6 1px, transparent 1px), linear-gradient(90deg, #eef1f6 1px, transparent 1px)',
-  backgroundSize: '22px 22px',
-};
+import { grid } from '@/lib/grid';
 
 const guarantees = [
   { icon: KeyRound, text: 'Kunci dekripsi hanya milik Owner' },
@@ -90,7 +85,8 @@ const entries: LogEntry[] = [
 
 const card =
   'flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm';
-const pill = 'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-label text-xs';
+const pill =
+  'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-label text-xs';
 const labelSm = 'font-label text-xs text-slate-600 tabular-nums';
 
 export default function AuditLogAndLocalFirstPrivacy() {
@@ -119,10 +115,11 @@ export default function AuditLogAndLocalFirstPrivacy() {
           <div className={`${card} justify-between gap-4 p-5 lg:col-span-5`}>
             <div className="flex flex-col gap-3.5">
               <div className="flex items-center justify-between gap-2">
-                <span
-                  className={`${pill} bg-emerald-50 text-emerald-700`}
-                >
-                  <LockKeyhole className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className={`${pill} bg-emerald-50 text-emerald-700`}>
+                  <LockKeyhole
+                    className="size-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
                   AES-256-GCM
                 </span>
                 <span className={labelSm}>Offline-Ready</span>
@@ -254,7 +251,10 @@ export default function AuditLogAndLocalFirstPrivacy() {
                     <span
                       className={`${pill} shrink-0 self-start sm:self-center ${entry.badgeTone}`}
                     >
-                      <BadgeIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                      <BadgeIcon
+                        className="size-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
                       {entry.badgeLabel}
                     </span>
                   </div>

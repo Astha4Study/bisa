@@ -10,21 +10,36 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as PublicRouteRouteImport } from './routes/_public/route'
+import { Route as WorkspaceRouteRouteImport } from './routes/_workspace/route'
 import { Route as PubliclandingIndexRouteImport } from './routes/_public/(landing)/index'
+import { Route as WorkspaceWorkspaceIndexRouteImport } from './routes/_workspace/workspace/index'
 import { Route as PubliclandingDemoIndexRouteImport } from './routes/_public/(landing)/demo/index'
 import { Route as PubliclandingDownloadIndexRouteImport } from './routes/_public/(landing)/download/index'
 import { Route as PubliclandingFeaturesIndexRouteImport } from './routes/_public/(landing)/features/index'
 import { Route as PubliclandingHowItWorksIndexRouteImport } from './routes/_public/(landing)/how-it-works/index'
 import { Route as PubliclandingSecurityIndexRouteImport } from './routes/_public/(landing)/security/index'
+import { Route as WorkspaceWorkspaceApprovalGateIndexRouteImport } from './routes/_workspace/workspace/approval-gate/index'
+import { Route as WorkspaceWorkspaceAuditLogIndexRouteImport } from './routes/_workspace/workspace/audit-log/index'
+import { Route as WorkspaceWorkspaceDesktopSyncIndexRouteImport } from './routes/_workspace/workspace/desktop-sync/index'
+import { Route as WorkspaceWorkspacePolicyIndexRouteImport } from './routes/_workspace/workspace/policy/index'
 
 const PublicRouteRoute = PublicRouteRouteImport.update({
   id: '/_public',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkspaceRouteRoute = WorkspaceRouteRouteImport.update({
+  id: '/_workspace',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PubliclandingIndexRoute = PubliclandingIndexRouteImport.update({
   id: '/(landing)/',
   path: '/',
   getParentRoute: () => PublicRouteRoute,
+} as any)
+const WorkspaceWorkspaceIndexRoute = WorkspaceWorkspaceIndexRouteImport.update({
+  id: '/workspace/',
+  path: '/workspace/',
+  getParentRoute: () => WorkspaceRouteRoute,
 } as any)
 const PubliclandingDemoIndexRoute = PubliclandingDemoIndexRouteImport.update({
   id: '/(landing)/demo/',
@@ -55,57 +70,120 @@ const PubliclandingSecurityIndexRoute =
     path: '/security/',
     getParentRoute: () => PublicRouteRoute,
   } as any)
+const WorkspaceWorkspaceApprovalGateIndexRoute =
+  WorkspaceWorkspaceApprovalGateIndexRouteImport.update({
+    id: '/workspace/approval-gate/',
+    path: '/workspace/approval-gate/',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
+const WorkspaceWorkspaceAuditLogIndexRoute =
+  WorkspaceWorkspaceAuditLogIndexRouteImport.update({
+    id: '/workspace/audit-log/',
+    path: '/workspace/audit-log/',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
+const WorkspaceWorkspaceDesktopSyncIndexRoute =
+  WorkspaceWorkspaceDesktopSyncIndexRouteImport.update({
+    id: '/workspace/desktop-sync/',
+    path: '/workspace/desktop-sync/',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
+const WorkspaceWorkspacePolicyIndexRoute =
+  WorkspaceWorkspacePolicyIndexRouteImport.update({
+    id: '/workspace/policy/',
+    path: '/workspace/policy/',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof PubliclandingIndexRoute
+  '/workspace/': typeof WorkspaceWorkspaceIndexRoute
   '/demo/': typeof PubliclandingDemoIndexRoute
   '/download/': typeof PubliclandingDownloadIndexRoute
   '/features/': typeof PubliclandingFeaturesIndexRoute
   '/how-it-works/': typeof PubliclandingHowItWorksIndexRoute
   '/security/': typeof PubliclandingSecurityIndexRoute
+  '/workspace/approval-gate/': typeof WorkspaceWorkspaceApprovalGateIndexRoute
+  '/workspace/audit-log/': typeof WorkspaceWorkspaceAuditLogIndexRoute
+  '/workspace/desktop-sync/': typeof WorkspaceWorkspaceDesktopSyncIndexRoute
+  '/workspace/policy/': typeof WorkspaceWorkspacePolicyIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof PubliclandingIndexRoute
+  '/workspace': typeof WorkspaceWorkspaceIndexRoute
   '/demo': typeof PubliclandingDemoIndexRoute
   '/download': typeof PubliclandingDownloadIndexRoute
   '/features': typeof PubliclandingFeaturesIndexRoute
   '/how-it-works': typeof PubliclandingHowItWorksIndexRoute
   '/security': typeof PubliclandingSecurityIndexRoute
+  '/workspace/approval-gate': typeof WorkspaceWorkspaceApprovalGateIndexRoute
+  '/workspace/audit-log': typeof WorkspaceWorkspaceAuditLogIndexRoute
+  '/workspace/desktop-sync': typeof WorkspaceWorkspaceDesktopSyncIndexRoute
+  '/workspace/policy': typeof WorkspaceWorkspacePolicyIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_public': typeof PublicRouteRouteWithChildren
+  '/_workspace': typeof WorkspaceRouteRouteWithChildren
   '/_public/(landing)/': typeof PubliclandingIndexRoute
+  '/_workspace/workspace/': typeof WorkspaceWorkspaceIndexRoute
   '/_public/(landing)/demo/': typeof PubliclandingDemoIndexRoute
   '/_public/(landing)/download/': typeof PubliclandingDownloadIndexRoute
   '/_public/(landing)/features/': typeof PubliclandingFeaturesIndexRoute
   '/_public/(landing)/how-it-works/': typeof PubliclandingHowItWorksIndexRoute
   '/_public/(landing)/security/': typeof PubliclandingSecurityIndexRoute
+  '/_workspace/workspace/approval-gate/': typeof WorkspaceWorkspaceApprovalGateIndexRoute
+  '/_workspace/workspace/audit-log/': typeof WorkspaceWorkspaceAuditLogIndexRoute
+  '/_workspace/workspace/desktop-sync/': typeof WorkspaceWorkspaceDesktopSyncIndexRoute
+  '/_workspace/workspace/policy/': typeof WorkspaceWorkspacePolicyIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/workspace/'
     | '/demo/'
     | '/download/'
     | '/features/'
     | '/how-it-works/'
     | '/security/'
+    | '/workspace/approval-gate/'
+    | '/workspace/audit-log/'
+    | '/workspace/desktop-sync/'
+    | '/workspace/policy/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/demo' | '/download' | '/features' | '/how-it-works' | '/security'
+  to:
+    | '/'
+    | '/workspace'
+    | '/demo'
+    | '/download'
+    | '/features'
+    | '/how-it-works'
+    | '/security'
+    | '/workspace/approval-gate'
+    | '/workspace/audit-log'
+    | '/workspace/desktop-sync'
+    | '/workspace/policy'
   id:
     | '__root__'
     | '/_public'
+    | '/_workspace'
     | '/_public/(landing)/'
+    | '/_workspace/workspace/'
     | '/_public/(landing)/demo/'
     | '/_public/(landing)/download/'
     | '/_public/(landing)/features/'
     | '/_public/(landing)/how-it-works/'
     | '/_public/(landing)/security/'
+    | '/_workspace/workspace/approval-gate/'
+    | '/_workspace/workspace/audit-log/'
+    | '/_workspace/workspace/desktop-sync/'
+    | '/_workspace/workspace/policy/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   PublicRouteRoute: typeof PublicRouteRouteWithChildren
+  WorkspaceRouteRoute: typeof WorkspaceRouteRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -117,12 +195,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_workspace': {
+      id: '/_workspace'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof WorkspaceRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_public/(landing)/': {
       id: '/_public/(landing)/'
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof PubliclandingIndexRouteImport
       parentRoute: typeof PublicRouteRoute
+    }
+    '/_workspace/workspace/': {
+      id: '/_workspace/workspace/'
+      path: '/workspace'
+      fullPath: '/workspace/'
+      preLoaderRoute: typeof WorkspaceWorkspaceIndexRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
     }
     '/_public/(landing)/demo/': {
       id: '/_public/(landing)/demo/'
@@ -159,6 +251,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PubliclandingSecurityIndexRouteImport
       parentRoute: typeof PublicRouteRoute
     }
+    '/_workspace/workspace/approval-gate/': {
+      id: '/_workspace/workspace/approval-gate/'
+      path: '/workspace/approval-gate'
+      fullPath: '/workspace/approval-gate/'
+      preLoaderRoute: typeof WorkspaceWorkspaceApprovalGateIndexRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
+    '/_workspace/workspace/audit-log/': {
+      id: '/_workspace/workspace/audit-log/'
+      path: '/workspace/audit-log'
+      fullPath: '/workspace/audit-log/'
+      preLoaderRoute: typeof WorkspaceWorkspaceAuditLogIndexRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
+    '/_workspace/workspace/desktop-sync/': {
+      id: '/_workspace/workspace/desktop-sync/'
+      path: '/workspace/desktop-sync'
+      fullPath: '/workspace/desktop-sync/'
+      preLoaderRoute: typeof WorkspaceWorkspaceDesktopSyncIndexRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
+    '/_workspace/workspace/policy/': {
+      id: '/_workspace/workspace/policy/'
+      path: '/workspace/policy'
+      fullPath: '/workspace/policy/'
+      preLoaderRoute: typeof WorkspaceWorkspacePolicyIndexRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
   }
 }
 
@@ -184,8 +304,31 @@ const PublicRouteRouteWithChildren = PublicRouteRoute._addFileChildren(
   PublicRouteRouteChildren,
 )
 
+interface WorkspaceRouteRouteChildren {
+  WorkspaceWorkspaceIndexRoute: typeof WorkspaceWorkspaceIndexRoute
+  WorkspaceWorkspaceApprovalGateIndexRoute: typeof WorkspaceWorkspaceApprovalGateIndexRoute
+  WorkspaceWorkspaceAuditLogIndexRoute: typeof WorkspaceWorkspaceAuditLogIndexRoute
+  WorkspaceWorkspaceDesktopSyncIndexRoute: typeof WorkspaceWorkspaceDesktopSyncIndexRoute
+  WorkspaceWorkspacePolicyIndexRoute: typeof WorkspaceWorkspacePolicyIndexRoute
+}
+
+const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
+  WorkspaceWorkspaceIndexRoute: WorkspaceWorkspaceIndexRoute,
+  WorkspaceWorkspaceApprovalGateIndexRoute:
+    WorkspaceWorkspaceApprovalGateIndexRoute,
+  WorkspaceWorkspaceAuditLogIndexRoute: WorkspaceWorkspaceAuditLogIndexRoute,
+  WorkspaceWorkspaceDesktopSyncIndexRoute:
+    WorkspaceWorkspaceDesktopSyncIndexRoute,
+  WorkspaceWorkspacePolicyIndexRoute: WorkspaceWorkspacePolicyIndexRoute,
+}
+
+const WorkspaceRouteRouteWithChildren = WorkspaceRouteRoute._addFileChildren(
+  WorkspaceRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   PublicRouteRoute: PublicRouteRouteWithChildren,
+  WorkspaceRouteRoute: WorkspaceRouteRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

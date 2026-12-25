@@ -1,12 +1,8 @@
+import { ArrowRight, Bookmark, BookOpen, CornerDownRight } from 'lucide-react';
 import { useState } from 'react';
-import {
-  ArrowRight,
-  Bookmark,
-  BookOpen,
-  CornerDownRight,
-} from 'lucide-react';
 import GerobakFeatures from '@/assets/illustration/gerobak-features.png';
 import { Link } from '@/components/link';
+import { grid } from '@/lib/grid';
 
 type ChapterId = 'warung' | 'grosir' | 'kafe';
 
@@ -68,21 +64,12 @@ const chapters: {
   },
 ];
 
-const grid = {
-  backgroundImage:
-    'linear-gradient(#eef1f6 1px, transparent 1px), linear-gradient(90deg, #eef1f6 1px, transparent 1px)',
-  backgroundSize: '22px 22px',
-};
-
 export default function PlayBookSection() {
   const [activeId, setActiveId] = useState<ChapterId>('warung');
   const active = chapters.find((c) => c.id === activeId) ?? chapters[0]!;
 
   return (
-    <section
-      style={grid}
-      className="scroll-mt-16 bg-white pb-20"
-    >
+    <section style={grid} className="scroll-mt-16 bg-white pb-20">
       <div className="mx-auto max-w-6xl px-5 lg:px-6">
         {/* Hardcover Book Frame */}
         <div className="rounded-lg bg-slate-900 p-3 shadow-[3px_3px_0_#0f172a] sm:p-4 lg:p-5">
@@ -152,9 +139,7 @@ export default function PlayBookSection() {
                             <div className="flex min-w-0 flex-col">
                               <span
                                 className={`font-label text-xs ${
-                                  isActive
-                                    ? 'text-blue-600'
-                                    : 'text-slate-600'
+                                  isActive ? 'text-blue-600' : 'text-slate-600'
                                 }`}
                               >
                                 {chapter.category}

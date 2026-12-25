@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import type { ReactNode } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import {
+  Award,
   BadgeCheck,
   CheckCircle2,
   Cpu,
@@ -12,15 +12,10 @@ import {
   Receipt,
   ShieldCheck,
   Timer,
-  Award,
 } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
-
-const grid = {
-  backgroundImage:
-    'linear-gradient(#eef1f6 1px, transparent 1px), linear-gradient(90deg, #eef1f6 1px, transparent 1px)',
-  backgroundSize: '22px 22px',
-};
+import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { grid } from '@/lib/grid';
 
 type StepId = 1 | 2 | 3;
 

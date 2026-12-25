@@ -1,23 +1,24 @@
-import { Download, ShieldCheck } from "lucide-react";
-import { Logo } from "@/components/icon";
-import { Link } from "@/components/link";
+import { Download, ShieldCheck } from 'lucide-react';
+import { Logo } from '@/components/icon';
+import { Link } from '@/components/link';
+import { ButtonPrimary } from '@/components/pixel-button';
 
 const navGroups = [
   {
-    title: "Produk",
-    label: "Tautan produk",
+    title: 'Produk',
+    label: 'Tautan produk',
     links: [
-      { label: "Fitur", to: "/features" as const },
-      { label: "Cara kerja", to: "/how-it-works" as const },
-      { label: "Keamanan", to: "/security" as const },
+      { label: 'Fitur', to: '/features' as const },
+      { label: 'Cara kerja', to: '/how-it-works' as const },
+      { label: 'Keamanan', to: '/security' as const },
     ],
   },
   {
-    title: "Keamanan",
-    label: "Tautan keamanan",
+    title: 'Keamanan',
+    label: 'Tautan keamanan',
     links: [
-      { label: "Keamanan", to: "/security" as const },
-      { label: "Unduh installer", to: "/download" as const },
+      { label: 'Keamanan', to: '/security' as const },
+      { label: 'Unduh installer', to: '/download' as const },
     ],
   },
 ];
@@ -28,25 +29,43 @@ export default function Footer() {
       <div className="mx-auto max-w-7xl px-5 py-12 lg:px-6 lg:py-14">
         <div className="grid grid-cols-1 gap-8 border-b border-slate-200 pb-10 md:grid-cols-12 lg:gap-10">
           <div className="flex flex-col items-start gap-3.5 md:col-span-5">
-            <Link to="/" className="flex items-center gap-2.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+            <Link
+              to="/"
+              className="flex items-center gap-2.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            >
               <Logo />
             </Link>
 
-            <p className="max-w-sm text-pretty font-sans text-sm leading-relaxed text-slate-600">Platform multi-agent AI adaptif untuk otomasi penjualan, kasir POS, dan operasional harian UMKM dengan kendali penuh di tangan pemilik.</p>
+            <p className="max-w-sm text-pretty font-sans text-sm leading-relaxed text-slate-600">
+              Platform multi-agent AI adaptif untuk otomasi penjualan, kasir
+              POS, dan operasional harian UMKM dengan kendali penuh di tangan
+              pemilik.
+            </p>
 
             <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5">
-              <span className="inline-block size-2 rounded-full bg-emerald-500" aria-hidden="true" />
-              <span className="font-label text-xs text-slate-600 tabular-nums">v1.0 Desktop • Windows 10/11 (64-bit)</span>
+              <span
+                className="inline-block size-2 rounded-full bg-emerald-500"
+                aria-hidden="true"
+              />
+              <span className="font-label text-xs text-slate-600 tabular-nums">
+                v1.0 Desktop • Windows 10/11 (64-bit)
+              </span>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-6 md:col-span-4">
             {navGroups.map((group) => (
               <div key={group.title} className="flex flex-col gap-3">
-                <span className="font-label text-xs tracking-wide text-slate-900">{group.title}</span>
+                <span className="font-label text-xs tracking-wide text-slate-900">
+                  {group.title}
+                </span>
                 <nav aria-label={group.label} className="flex flex-col gap-2.5">
                   {group.links.map((link) => (
-                    <Link key={link.label} to={link.to} className="font-sans text-sm text-slate-600 transition-colors hover:text-blue-600">
+                    <Link
+                      key={link.label}
+                      to={link.to}
+                      className="font-sans text-sm text-slate-600 transition-colors hover:text-blue-600"
+                    >
                       {link.label}
                     </Link>
                   ))}
@@ -59,26 +78,37 @@ export default function Footer() {
             <div className="flex w-full flex-col gap-1.5 rounded-md border border-slate-200 bg-slate-50 p-4 md:text-right">
               <div className="flex items-center gap-1.5 text-blue-600 md:justify-end">
                 <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
-                <span className="font-label text-sm font-medium">100% kendali owner</span>
+                <span className="font-label text-sm font-medium">
+                  100% kendali owner
+                </span>
               </div>
-              <p className="text-pretty font-sans text-sm text-slate-600 tabular-nums">Ukuran ringan 48 MB • Gratis untuk UMKM tanpa langganan awal.</p>
+              <p className="text-pretty font-sans text-sm text-slate-600 tabular-nums">
+                Ukuran ringan 48 MB • Gratis untuk UMKM tanpa langganan awal.
+              </p>
             </div>
           </div>
         </div>
 
         <div className="flex flex-col items-start justify-between gap-4 pt-6 sm:flex-row sm:items-center">
           <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-            <span className="font-sans text-sm text-slate-600 tabular-nums">© 2026 BISA — Business intelligence &amp; smart automation.</span>
-            <span className="hidden text-slate-300 sm:inline" aria-hidden="true">
+            <span className="font-sans text-sm text-slate-600 tabular-nums">
+              © 2026 BISA — Business intelligence &amp; smart automation.
+            </span>
+            <span
+              className="hidden text-slate-300 sm:inline"
+              aria-hidden="true"
+            >
               •
             </span>
-            <span className="font-sans text-sm text-slate-600">Dibangun untuk ekonomi digital UMKM.</span>
+            <span className="font-sans text-sm text-slate-600">
+              Dibangun untuk ekonomi digital UMKM.
+            </span>
           </div>
 
-          <Link to="/download" className="inline-flex shrink-0 items-center justify-center gap-2 rounded border-2 border-slate-900 bg-blue-600 px-5 py-2.5 font-label text-sm font-bold text-white shadow-[3px_3px_0_#0f172a] transition hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_#0f172a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600">
+          <ButtonPrimary className="shrink-0 gap-2" to="/download">
             <Download className="size-4 shrink-0" aria-hidden="true" />
             <span className="whitespace-nowrap">Download BISA (.exe)</span>
-          </Link>
+          </ButtonPrimary>
         </div>
       </div>
     </footer>

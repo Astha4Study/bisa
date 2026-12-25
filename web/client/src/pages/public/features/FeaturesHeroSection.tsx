@@ -1,12 +1,7 @@
 import { Network, Play } from 'lucide-react';
 import GerobakFeatures from '@/assets/illustration/gerobak-features.png';
-import { Link } from '@/components/link';
-
-const grid = {
-  backgroundImage:
-    'linear-gradient(#eef1f6 1px, transparent 1px), linear-gradient(90deg, #eef1f6 1px, transparent 1px)',
-  backgroundSize: '22px 22px',
-};
+import { ButtonSecondary } from '@/components/pixel-button';
+import { grid } from '@/lib/grid';
 
 export function FeaturesHeroSection() {
   return (
@@ -18,7 +13,10 @@ export function FeaturesHeroSection() {
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="flex max-w-2xl flex-col items-start gap-3">
             <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 font-label text-xs text-slate-700 shadow-sm">
-              <Network className="size-3.5 shrink-0 text-blue-600" aria-hidden="true" />
+              <Network
+                className="size-3.5 shrink-0 text-blue-600"
+                aria-hidden="true"
+              />
               Arsitektur multi-agent BISA
             </span>
             <h1 className="text-balance font-title text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
@@ -37,16 +35,13 @@ export function FeaturesHeroSection() {
               height={2048}
               className="h-16 w-16 object-contain [image-rendering:pixelated]"
             />
-            <Link
-              to="/demo"
-              className="inline-flex items-center gap-2 rounded border border-slate-200 bg-white px-4 py-2.5 font-label text-sm text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
-            >
+            <ButtonSecondary className="gap-2" to="/demo">
               <Play
                 className="size-4 shrink-0 fill-current text-blue-600"
                 aria-hidden="true"
               />
               <span className="whitespace-nowrap">Coba Demo Agen</span>
-            </Link>
+            </ButtonSecondary>
           </div>
         </div>
       </div>

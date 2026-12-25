@@ -1,11 +1,6 @@
 import { Play, RefreshCw } from 'lucide-react';
-import { Link } from '@/components/link';
-
-const grid = {
-  backgroundImage:
-    'linear-gradient(#eef1f6 1px, transparent 1px), linear-gradient(90deg, #eef1f6 1px, transparent 1px)',
-  backgroundSize: '22px 22px',
-};
+import { ButtonPrimary } from '@/components/pixel-button';
+import { grid } from '@/lib/grid';
 
 export function HowItWorksHeroSection() {
   return (
@@ -32,13 +27,13 @@ export function HowItWorksHeroSection() {
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-3 self-start lg:self-auto">
-            <Link
-              className="inline-flex items-center gap-2 rounded border-2 border-slate-900 bg-blue-600 px-5 py-3 font-label text-sm text-white shadow-[3px_3px_0_#0f172a] transition hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_#0f172a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
-              to="/demo"
-            >
-              <Play className="size-4 shrink-0 fill-current" aria-hidden="true" />
+            <ButtonPrimary className="gap-2" to="/demo">
+              <Play
+                className="size-4 shrink-0 fill-current"
+                aria-hidden="true"
+              />
               <span className="whitespace-nowrap">Coba Simulasi Langsung</span>
-            </Link>
+            </ButtonPrimary>
           </div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { useRouterState } from '@tanstack/react-router';
 import { MenuIcon, XIcon } from 'lucide-react';
 import React from 'react';
-import { navLinks } from '@/components/header';
+import { isLoggedIn, navLinks } from '@/components/header';
 import { Link } from '@/components/link';
 import { Portal, PortalBackdrop } from '@/components/portal';
 import { Button } from '@/components/ui/button';
@@ -29,7 +29,7 @@ export function MobileNav() {
         aria-controls="mobile-menu"
         aria-expanded={open}
         aria-label="Toggle menu"
-        className="md:hidden"
+        className="size-9 rounded border-2 border-slate-900 bg-blue-600 text-white shadow-[2px_2px_0_#0f172a] transition hover:translate-x-px hover:translate-y-px hover:bg-blue-700 hover:text-white hover:shadow-[1px_1px_0_#0f172a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 md:hidden dark:border-slate-900 dark:bg-blue-600 dark:text-white [&_svg]:[image-rendering:pixelated] [&_svg]:[shape-rendering:crispEdges]"
         onClick={() => setOpen(!open)}
         size="icon"
         variant="outline"
@@ -79,7 +79,7 @@ export function MobileNav() {
                 render={<Link to="/" onClick={close} />}
                 nativeButton={false}
               >
-                Dashboard
+                {isLoggedIn ? 'Dashboard' : 'Login'}
               </Button>
             </div>
           </div>

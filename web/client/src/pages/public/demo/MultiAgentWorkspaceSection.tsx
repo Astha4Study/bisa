@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import {
   CheckCircle2,
   FileCheck2,
@@ -12,16 +12,12 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { useState } from 'react';
 import CharKasir from '@/assets/illustration/kasir-diam.png';
 import CharOwner from '@/assets/illustration/pemilik-UMKM-diam.png';
 import CharPenjual from '@/assets/illustration/penjual-diam.png';
-
-const grid = {
-  backgroundImage:
-    'linear-gradient(#eef1f6 1px, transparent 1px), linear-gradient(90deg, #eef1f6 1px, transparent 1px)',
-  backgroundSize: '22px 22px',
-};
+import { ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
+import { grid } from '@/lib/grid';
 
 type Scenario = {
   id: number;
@@ -201,7 +197,8 @@ const decisionCopy: Record<
 
 const card =
   'flex flex-col gap-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm';
-const pill = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-label text-xs';
+const pill =
+  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-label text-xs';
 const labelMd = 'font-label text-sm text-slate-900';
 
 export default function MultiAgentWorkspaceSection() {
@@ -297,14 +294,19 @@ export default function MultiAgentWorkspaceSection() {
                       </span>
                     ))}
                   </div>
-                  <button
-                    type="button"
+                  <ButtonPrimary
+                    className="shrink-0 gap-1.5"
                     onClick={() => setDecision('waiting')}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border-2 border-slate-900 bg-blue-600 px-3.5 py-2 font-label text-sm text-white shadow-[2px_2px_0_#0f172a] transition hover:translate-x-px hover:translate-y-px hover:shadow-[1px_1px_0_#0f172a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                    type="button"
                   >
-                    <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span className="whitespace-nowrap">Jalankan Ulang Agen</span>
-                  </button>
+                    <RotateCcw
+                      className="size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="whitespace-nowrap">
+                      Jalankan Ulang Agen
+                    </span>
+                  </ButtonPrimary>
                 </div>
               </div>
             </div>
@@ -396,26 +398,28 @@ export default function MultiAgentWorkspaceSection() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <button
+                <ButtonPrimary
+                  className="flex-1 gap-2"
                   type="button"
                   onClick={() => setDecision('approved')}
                   aria-pressed={isApproved}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-sm border-2 border-slate-900 bg-blue-600 px-4 py-3 font-label text-sm text-white shadow-[2px_2px_0_#0f172a] transition hover:translate-x-px hover:translate-y-px hover:shadow-[1px_1px_0_#0f172a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                 >
-                  <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="whitespace-nowrap">Setujui &amp; Eksekusi</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDecision('revision')}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-sm border border-slate-200 bg-white px-4 py-3 font-label text-sm text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-                >
-                  <PencilLine
-                    className="size-4 shrink-0 text-slate-600"
+                  <CheckCircle2
+                    className="size-4 shrink-0"
                     aria-hidden="true"
                   />
+                  <span className="whitespace-nowrap">
+                    Setujui &amp; Eksekusi
+                  </span>
+                </ButtonPrimary>
+                <ButtonSecondary
+                  className="gap-1.5"
+                  type="button"
+                  onClick={() => setDecision('revision')}
+                >
+                  <PencilLine className="size-4 shrink-0" aria-hidden="true" />
                   <span className="whitespace-nowrap">Revisi</span>
-                </button>
+                </ButtonSecondary>
               </div>
 
               <div className="flex items-center gap-4 border-t border-slate-200 pt-4">
