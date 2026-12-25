@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as PublicRouteRouteImport } from './routes/_public/route'
 import { Route as WorkspaceRouteRouteImport } from './routes/_workspace/route'
+import { Route as AuthGoogleCallbackIndexRouteImport } from './routes/_auth/google-callback/index'
 import { Route as AuthLoginIndexRouteImport } from './routes/_auth/login/index'
 import { Route as AuthRegisterIndexRouteImport } from './routes/_auth/register/index'
 import { Route as PubliclandingIndexRouteImport } from './routes/_public/(landing)/index'
@@ -37,6 +38,11 @@ const PublicRouteRoute = PublicRouteRouteImport.update({
 const WorkspaceRouteRoute = WorkspaceRouteRouteImport.update({
   id: '/_workspace',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthGoogleCallbackIndexRoute = AuthGoogleCallbackIndexRouteImport.update({
+  id: '/google-callback/',
+  path: '/google-callback/',
+  getParentRoute: () => AuthRouteRoute,
 } as any)
 const AuthLoginIndexRoute = AuthLoginIndexRouteImport.update({
   id: '/login/',
@@ -114,6 +120,7 @@ const WorkspaceWorkspacePolicyIndexRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof PubliclandingIndexRoute
+  '/google-callback/': typeof AuthGoogleCallbackIndexRoute
   '/login/': typeof AuthLoginIndexRoute
   '/register/': typeof AuthRegisterIndexRoute
   '/workspace/': typeof WorkspaceWorkspaceIndexRoute
@@ -129,6 +136,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof PubliclandingIndexRoute
+  '/google-callback': typeof AuthGoogleCallbackIndexRoute
   '/login': typeof AuthLoginIndexRoute
   '/register': typeof AuthRegisterIndexRoute
   '/workspace': typeof WorkspaceWorkspaceIndexRoute
@@ -147,6 +155,7 @@ export interface FileRoutesById {
   '/_auth': typeof AuthRouteRouteWithChildren
   '/_public': typeof PublicRouteRouteWithChildren
   '/_workspace': typeof WorkspaceRouteRouteWithChildren
+  '/_auth/google-callback/': typeof AuthGoogleCallbackIndexRoute
   '/_auth/login/': typeof AuthLoginIndexRoute
   '/_auth/register/': typeof AuthRegisterIndexRoute
   '/_public/(landing)/': typeof PubliclandingIndexRoute
@@ -165,6 +174,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/google-callback/'
     | '/login/'
     | '/register/'
     | '/workspace/'
@@ -180,6 +190,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/google-callback'
     | '/login'
     | '/register'
     | '/workspace'
@@ -197,6 +208,7 @@ export interface FileRouteTypes {
     | '/_auth'
     | '/_public'
     | '/_workspace'
+    | '/_auth/google-callback/'
     | '/_auth/login/'
     | '/_auth/register/'
     | '/_public/(landing)/'
@@ -240,6 +252,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof WorkspaceRouteRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_auth/google-callback/': {
+      id: '/_auth/google-callback/'
+      path: '/google-callback'
+      fullPath: '/google-callback/'
+      preLoaderRoute: typeof AuthGoogleCallbackIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
     }
     '/_auth/login/': {
       id: '/_auth/login/'
@@ -336,11 +355,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthRouteRouteChildren {
+  AuthGoogleCallbackIndexRoute: typeof AuthGoogleCallbackIndexRoute
   AuthLoginIndexRoute: typeof AuthLoginIndexRoute
   AuthRegisterIndexRoute: typeof AuthRegisterIndexRoute
 }
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
+  AuthGoogleCallbackIndexRoute: AuthGoogleCallbackIndexRoute,
   AuthLoginIndexRoute: AuthLoginIndexRoute,
   AuthRegisterIndexRoute: AuthRegisterIndexRoute,
 }

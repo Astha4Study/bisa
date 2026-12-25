@@ -1,7 +1,12 @@
 package handler
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
+	"net/url"
+	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 
@@ -12,14 +17,93 @@ import (
 	"bisa/pkg/validator"
 )
 
+// GoogleOAuthOptions holds the values needed to start and finish the Google
+// OAuth redirect flow.
+type GoogleOAuthOptions struct {
+	ClientID    string
+	RedirectURL string
+	FrontendURL string
+}
+
 // AuthHandler exposes registration, login, session and profile endpoints.
 type AuthHandler struct {
 	service   service.AuthService
 	validator *validator.Validator
+	google    GoogleOAuthOptions
 }
 
-func NewAuthHandler(svc service.AuthService, v *validator.Validator) *AuthHandler {
-	return &AuthHandler{service: svc, validator: v}
+func NewAuthHandler(svc service.AuthService, v *validator.Validator, google GoogleOAuthOptions) *AuthHandler {
+	if google.FrontendURL == "" {
+		google.FrontendURL = "http://localhost:3000"
+	}
+	return &AuthHandler{service: svc, validator: v, google: google}
+}
+
+// GoogleLogin redirects the browser to Google's OAuth consent screen.
+func (h *AuthHandler) GoogleLogin(c *fiber.Ctx) error {
+	if h.google.ClientID == "" || h.google.RedirectURL == "" {
+		return response.Fail(c, fiber.StatusServiceUnavailable, "GOOGLE_NOT_CONFIGURED", "google login is not configured")
+	}
+
+	buf := make([]byte, 24)
+	if _, err := rand.Read(buf); err != nil {
+		return err
+	}
+	state := base64.RawURLEncoding.EncodeToString(buf)
+	c.Cookie(&fiber.Cookie{
+		Name:     "google_oauth_state",
+		Value:    state,
+		Path:     "/",
+		HTTPOnly: true,
+		SameSite: "Lax",
+		MaxAge:   600,
+	})
+
+	query := url.Values{}
+	query.Set("client_id", h.google.ClientID)
+	query.Set("redirect_uri", h.google.RedirectURL)
+	query.Set("response_type", "code")
+	query.Set("scope", "openid email profile")
+	query.Set("state", state)
+	query.Set("prompt", "select_account")
+	return c.Redirect("https://accounts.google.com/o/oauth2/v2/auth?"+query.Encode(), fiber.StatusFound)
+}
+
+// GoogleCallback exchanges the OAuth code, signs the user in, and redirects to
+// the frontend with an opaque session token.
+func (h *AuthHandler) GoogleCallback(c *fiber.Ctx) error {
+	frontend := strings.TrimRight(h.google.FrontendURL, "/")
+	fail := func(code string) error {
+		return c.Redirect(frontend+"/login?error="+url.QueryEscape(code), fiber.StatusFound)
+	}
+
+	if c.Query("error") != "" {
+		return fail("google_denied")
+	}
+	state := c.Query("state")
+	cookieState := c.Cookies("google_oauth_state")
+	if state == "" || cookieState == "" || state != cookieState {
+		return fail("google_state_invalid")
+	}
+	c.Cookie(&fiber.Cookie{
+		Name:     "google_oauth_state",
+		Value:    "",
+		Path:     "/",
+		Expires:  time.Now().Add(-time.Hour),
+		MaxAge:   -1,
+		HTTPOnly: true,
+		SameSite: "Lax",
+	})
+
+	code := c.Query("code")
+	if code == "" {
+		return fail("google_missing_code")
+	}
+	result, err := h.service.GoogleLogin(c.UserContext(), code)
+	if err != nil {
+		return fail("google_failed")
+	}
+	return c.Redirect(frontend+"/google-callback?token="+url.QueryEscape(result.Token), fiber.StatusFound)
 }
 
 type registerRequest struct {

@@ -13,22 +13,26 @@ import (
 
 // Config holds every environment-driven setting of the server.
 type Config struct {
-	AppName          string
-	Env              string
-	Host             string
-	Port             string
-	DatabaseURL      string
-	ReadTimeout      time.Duration
-	WriteTimeout     time.Duration
-	IdleTimeout      time.Duration
-	ShutdownTimeout  time.Duration
-	BodyLimit        int
-	CORSAllowOrigins string
-	RateLimitMax     int
-	RateLimitWindow  time.Duration
-	ClientDist       string
-	ServeClient      bool
-	SessionTTL       time.Duration
+	AppName            string
+	Env                string
+	Host               string
+	Port               string
+	DatabaseURL        string
+	ReadTimeout        time.Duration
+	WriteTimeout       time.Duration
+	IdleTimeout        time.Duration
+	ShutdownTimeout    time.Duration
+	BodyLimit          int
+	CORSAllowOrigins   string
+	RateLimitMax       int
+	RateLimitWindow    time.Duration
+	ClientDist         string
+	ServeClient        bool
+	SessionTTL         time.Duration
+	GoogleClientID     string
+	GoogleClientSecret string
+	GoogleRedirectURL  string
+	FrontendURL        string
 }
 
 // Load reads .env (optional) and the process environment into a Config.
@@ -37,22 +41,26 @@ func Load() (*Config, error) {
 	_ = godotenv.Load(".env", "../.env")
 
 	cfg := &Config{
-		AppName:          getEnv("APP_NAME", "bisa-api"),
-		Env:              getEnv("APP_ENV", "development"),
-		Host:             getEnv("HOST", "127.0.0.1"),
-		Port:             getEnv("PORT", "8080"),
-		DatabaseURL:      getEnv("DATABASE_URL", ""),
-		ReadTimeout:      getDuration("READ_TIMEOUT", 10*time.Second),
-		WriteTimeout:     getDuration("WRITE_TIMEOUT", 15*time.Second),
-		IdleTimeout:      getDuration("IDLE_TIMEOUT", 60*time.Second),
-		ShutdownTimeout:  getDuration("SHUTDOWN_TIMEOUT", 10*time.Second),
-		BodyLimit:        getInt("BODY_LIMIT_MB", 4) * 1024 * 1024,
-		CORSAllowOrigins: getEnv("CORS_ALLOW_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"),
-		RateLimitMax:     getInt("RATE_LIMIT_MAX", 100),
-		RateLimitWindow:  getDuration("RATE_LIMIT_WINDOW", time.Minute),
-		ClientDist:       getEnv("CLIENT_DIST", "./client/dist"),
-		ServeClient:      getBool("SERVE_CLIENT", true),
-		SessionTTL:       getDuration("SESSION_TTL", 7*24*time.Hour),
+		AppName:            getEnv("APP_NAME", "bisa-api"),
+		Env:                getEnv("APP_ENV", "development"),
+		Host:               getEnv("HOST", "127.0.0.1"),
+		Port:               getEnv("PORT", "8080"),
+		DatabaseURL:        getEnv("DATABASE_URL", ""),
+		ReadTimeout:        getDuration("READ_TIMEOUT", 10*time.Second),
+		WriteTimeout:       getDuration("WRITE_TIMEOUT", 15*time.Second),
+		IdleTimeout:        getDuration("IDLE_TIMEOUT", 60*time.Second),
+		ShutdownTimeout:    getDuration("SHUTDOWN_TIMEOUT", 10*time.Second),
+		BodyLimit:          getInt("BODY_LIMIT_MB", 4) * 1024 * 1024,
+		CORSAllowOrigins:   getEnv("CORS_ALLOW_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"),
+		RateLimitMax:       getInt("RATE_LIMIT_MAX", 100),
+		RateLimitWindow:    getDuration("RATE_LIMIT_WINDOW", time.Minute),
+		ClientDist:         getEnv("CLIENT_DIST", "./client/dist"),
+		ServeClient:        getBool("SERVE_CLIENT", true),
+		SessionTTL:         getDuration("SESSION_TTL", 7*24*time.Hour),
+		GoogleClientID:     getEnv("GOOGLE_CLIENT_ID", ""),
+		GoogleClientSecret: getEnv("GOOGLE_CLIENT_SECRET", ""),
+		GoogleRedirectURL:  getEnv("GOOGLE_REDIRECT_URL", "http://localhost:8080/api/v1/auth/google/callback"),
+		FrontendURL:        strings.TrimRight(getEnv("FRONTEND_URL", "http://localhost:3000"), "/"),
 	}
 
 	if _, err := strconv.Atoi(cfg.Port); err != nil {
