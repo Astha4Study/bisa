@@ -1,13 +1,67 @@
 # bisa — gui
 
-Aplikasi desktop Rust (Cargo binary) — starter dari `cargo init`.
+Aplikasi desktop **BISA Desktop** (Tauri v2 + React 19 + Tailwind CSS v4).
+UI mengikuti sistem desain `web/client` (token shadcn, font lokal, latar grid
+arsitektural, tombol pixel, ilustrasi pixel art lokal) dan mencakup alur:
+
+`Login` → `Pilih Peran / Pairing` → `Workspace` (`Overview & Usage`,
+`Desktop Sync (.exe)`, `Approval Gate`, `Audit Log`, `Pengaturan Policy`).
+
+## Struktur
+
+```
+gui/
+├── src/                     # Frontend React (Vite)
+│   ├── screens/             # Login, SelectRole, Workspace + halaman workspace
+│   ├── components/          # Tombol pixel, Logo, ThemeSwitcher, primitif shadcn
+│   ├── lib/                 # Logika murni: RBAC, validasi auth, gate, nav, tema
+│   └── assets/              # Logo & ilustrasi pixel lokal (tanpa URL eksternal)
+├── src-tauri/               # Shell Rust Tauri v2
+│   ├── src/main.rs
+│   ├── tauri.conf.json
+│   ├── Cargo.toml
+│   └── icons/
+├── scripts/screenshots.mjs  # Jalankan UI di Edge headless, simpan tangkapan layar
+├── screenshots/             # Hasil skrip (tidak di-commit)
+├── vite.config.ts           # Dev server :5173 + Vitest (jsdom)
+└── package.json
+```
 
 ## Menjalankan
 
 Dari folder `gui/`:
 
 ```bash
-cargo run       # jalankan
-cargo build     # build debug (target/debug)
-cargo test      # jalankan test
+pnpm install
+pnpm tauri dev      # jalankan aplikasi desktop (Vite dev server + window Tauri)
+pnpm dev            # hanya dev server frontend (http://localhost:5173)
 ```
+
+## Verifikasi
+
+```bash
+pnpm test                 # Vitest + Testing Library (TDD, 41 test)
+pnpm exec tsc --noEmit    # typecheck
+pnpm run build            # build frontend ke dist/
+node scripts/screenshots.mjs   # tangkapan layar tiap modul ke screenshots/
+```
+
+Untuk Rust (dari `src-tauri/`):
+
+```bash
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo build
+```
+
+## Catatan status
+
+- **UI masih prototype**: data di tiap halaman statis; belum ada REST API /
+  WebSocket ke Backend & Governance. `/login`, pairing perangkat, dan guard
+  peran masih state lokal.
+- Validasi role di UI hanya pengalaman pengguna. Penegakan RBAC tetap wajib di
+  backend.
+- Pembatasan RBAC yang sudah tampil di UI: staff tidak dapat memutuskan
+  Approval Gate, mengubah Policy, menautkan sumber lokal, dan hanya melihat
+  Audit Log miliknya sendiri.
