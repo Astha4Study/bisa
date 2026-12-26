@@ -31,3 +31,7 @@
 - Persetujuan massal memakai alert dialog untuk memasukkan PIN Owner (Enter untuk konfirmasi).
 - Sesi PIN kedaluwarsa 5 menit: semua kartu kembali ke antrean dan PIN dikosongkan.
 - Tiket Approval Gate masih data lokal di web dan GUI; endpoint backend belum ada.
+- Kartu aturan gate di web hanya-baca dengan bahasa awam dan penanda "perlu dicek" atau "Aman".
+- Kartu jembatan desktop menampilkan "Belum terhubung" bila desktop belum dipasangkan, tanpa data palsu.
+- Setelah tombol Unduh .exe di workspace diklik, tombol itu hilang dan status unduh disimpan di browser.
+- Jumlah sumber kasir lokal dihitung dari data sumber; tampil "Belum ada sumber" bila kosong.

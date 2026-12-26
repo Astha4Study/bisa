@@ -1,14 +1,20 @@
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ChevronRightIcon, DownloadIcon, LockIcon, NetworkIcon, RefreshCwIcon } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import GerobakFeatures from "@/assets/illustration/gerobak-features.png";
 import { ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
+import { hasDownloadedDesktop, isDeviceConnected, markDesktopDownloaded } from "@/lib/auth";
 
 gsap.registerPlugin(useGSAP);
 
+// shortcut: daftar sumber lokal belum dikirim desktop lewat API; isi saat endpoint telemetri tersedia.
+const sumberKasir: string[] = [];
+
 export default function DesktopAgentBridge() {
   const ref = useRef<HTMLElement>(null);
+  const terhubung = isDeviceConnected();
+  const [terunduh, setTerunduh] = useState(hasDownloadedDesktop);
 
   useGSAP(
     () => {
@@ -48,15 +54,34 @@ export default function DesktopAgentBridge() {
     <section ref={ref} className="overflow-hidden rounded-lg border bg-card shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-5 py-3 lg:px-6">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-            <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-emerald-500 motion-reduce:animate-none" />
-            <span className="font-label text-xs">BISA_Desktop_v1.0.2.exe</span>
+          <span
+            className={
+              terhubung
+                ? "inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                : "inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-700 dark:bg-amber-900 dark:text-amber-200"
+            }
+          >
+            <span
+              aria-hidden="true"
+              className={`size-2 rounded-full ${terhubung ? "animate-pulse bg-emerald-500 motion-reduce:animate-none" : "bg-amber-500"}`}
+            />
+            <span className="font-label text-xs">
+              {terhubung ? "BISA_Desktop_v1.0.2.exe" : "Belum terhubung"}
+            </span>
           </span>
-          <span className="font-label text-xs text-muted-foreground">LAPTOP-KASIR-01 • Windows 11 64-bit</span>
+          <span className="font-label text-xs text-muted-foreground">
+            {terhubung ? "LAPTOP-KASIR-01 • Windows 11 64-bit" : "Hubungkan aplikasi desktop untuk memantau perangkat"}
+          </span>
         </div>
         <div className="flex items-center gap-3">
-          <span className="font-label text-xs tabular-nums text-muted-foreground">Latensi Lokal: 14 ms</span>
-          <span className="font-label text-xs tabular-nums text-emerald-700 dark:text-emerald-300">Terakhir sinkron: 2 menit lalu</span>
+          {terhubung ? (
+            <>
+              <span className="font-label text-xs tabular-nums text-muted-foreground">Latensi Lokal: 14 ms</span>
+              <span className="font-label text-xs tabular-nums text-emerald-700 dark:text-emerald-300">Terakhir sinkron: 2 menit lalu</span>
+            </>
+          ) : (
+            <span className="font-label text-xs text-muted-foreground">Belum ada data sinkronisasi</span>
+          )}
         </div>
       </div>
 
@@ -66,7 +91,9 @@ export default function DesktopAgentBridge() {
             <img alt="Ilustrasi pixel art Gerobak Bakso BISA Desktop" className="size-11 shrink-0 object-contain [image-rendering:pixelated]" height={88} src={GerobakFeatures} width={88} />
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="font-label text-xs text-muted-foreground">Sumber Kasir Lokal</span>
-              <span className="truncate font-title text-sm font-semibold text-foreground">3 File Read-Only</span>
+              <span className="truncate font-title text-sm font-semibold text-foreground">
+                {sumberKasir.length > 0 ? `${sumberKasir.length} File Read-Only` : "Belum ada sumber"}
+              </span>
             </div>
           </div>
 
@@ -108,10 +135,19 @@ export default function DesktopAgentBridge() {
             <RefreshCwIcon aria-hidden="true" className="size-4" />
             <span className="whitespace-nowrap">Sinkronkan Sekarang</span>
           </ButtonPrimary>
-          <ButtonSecondary className="gap-2" to="/download">
-            <DownloadIcon aria-hidden="true" className="size-4" />
-            <span className="whitespace-nowrap">Unduh .exe</span>
-          </ButtonSecondary>
+          {terunduh ? null : (
+            <ButtonSecondary
+              className="gap-2"
+              onClick={() => {
+                markDesktopDownloaded();
+                setTerunduh(true);
+              }}
+              to="/download"
+            >
+              <DownloadIcon aria-hidden="true" className="size-4" />
+              <span className="whitespace-nowrap">Unduh .exe</span>
+            </ButtonSecondary>
+          )}
         </div>
       </div>
     </section>

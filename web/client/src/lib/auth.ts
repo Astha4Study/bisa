@@ -56,6 +56,7 @@ const TOKEN_KEY = 'bisa.session.token';
 const DRAFT_KEY = 'bisa.register.draft';
 const SESSION_KEY = 'bisa.session';
 const DEVICE_KEY = 'bisa.desktop.connected';
+const DOWNLOAD_KEY = 'bisa.desktop.downloaded';
 
 // API base URL: same origin by default (Go serves the build), overridable at
 // build time via VITE_API_URL / PUBLIC_API_URL for the Rsbuild dev server.
@@ -307,6 +308,15 @@ export function clearSession(): void {
 // shortcut: pairing desktop belum diverifikasi server; ganti ke status dari API saat endpoint device tersedia.
 export function isDeviceConnected(): boolean {
   return localStorage.getItem(DEVICE_KEY) === '1';
+}
+
+// shortcut: status unduh hanya catatan lokal browser; ganti ke endpoint unduhan saat tersedia.
+export function hasDownloadedDesktop(): boolean {
+  return localStorage.getItem(DOWNLOAD_KEY) === '1';
+}
+
+export function markDesktopDownloaded(): void {
+  localStorage.setItem(DOWNLOAD_KEY, '1');
 }
 
 export function saveRegisterDraft(draft: RegisterDraft): void {
