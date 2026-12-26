@@ -4,15 +4,16 @@
 - Login dan registrasi via Google OAuth.
 - Login Google dari Tauri lewat browser lalu sesi dikirim ke desktop via deep link bisa://.
 - Registrasi mandiri hanya untuk pemilik usaha; usaha & workspace baru dibuat otomatis.
-- Staf hanya bisa mendaftar lewat link undangan pemilik usaha dengan email yang cocok.
+- Staf mendaftar lewat undangan email yang cocok dan menunggu persetujuan owner sebelum akses workspace.
 - Email yang sudah terdaftar tidak dapat diundang atau dipakai mendaftar sebagai staf.
 - Halaman register undangan menampilkan form staf dengan email terkunci.
 - Staf dinonaktifkan langsung kehilangan akses, termasuk sesi yang masih aktif.
 - RBAC bawaan: role owner dan staff dengan permission tersimpan di database.
 - Owner membuat undangan staff berisi email dan izin (stok/transaksi/tagihan).
 - Token undangan disimpan sebagai hash, berlaku 24 jam, dan sekali pakai.
-- Link undangan bisa disalin dari halaman Undangan Staff.
-- Halaman Tugas Saya sebagai tujuan awal staf setelah mendaftar atau masuk.
+- Link undangan berlaku 24 jam dan bisa dibagikan manual; email otomatis belum terpasang.
+- Permintaan bergabung dari undangan masuk antrean owner untuk disetujui atau ditolak.
+- Staf yang disetujui diarahkan ke Tugas Saya; permintaan tertunda diarahkan ke halaman status gabung.
 - Owner dengan profil usaha belum lengkap diarahkan ke Onboarding (nama & jenis wajib, alamat opsional).
 - Jenis usaha bisa dipilih dari daftar atau ditulis sendiri (maks 100 karakter).
 - Owner dengan profil lengkap masuk ke Beranda Owner setelah login.
@@ -31,3 +32,4 @@
 - Persetujuan massal memakai alert dialog untuk memasukkan PIN Owner (Enter untuk konfirmasi).
 - Sesi PIN kedaluwarsa 5 menit: semua kartu kembali ke antrean dan PIN dikosongkan.
 - Tiket Approval Gate masih data lokal di web dan GUI; endpoint backend belum ada.
+- Owner GUI dapat melihat, menyetujui, atau menolak antrean staf yang meminta bergabung.

@@ -13,6 +13,7 @@ import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as PublicRouteRouteImport } from './routes/_public/route'
 import { Route as WorkspaceRouteRouteImport } from './routes/_workspace/route'
 import { Route as AuthGoogleCallbackIndexRouteImport } from './routes/_auth/google-callback/index'
+import { Route as AuthJoinPendingIndexRouteImport } from './routes/_auth/join-pending/index'
 import { Route as AuthLoginIndexRouteImport } from './routes/_auth/login/index'
 import { Route as AuthOnboardingIndexRouteImport } from './routes/_auth/onboarding/index'
 import { Route as AuthRegisterIndexRouteImport } from './routes/_auth/register/index'
@@ -44,6 +45,11 @@ const WorkspaceRouteRoute = WorkspaceRouteRouteImport.update({
 const AuthGoogleCallbackIndexRoute = AuthGoogleCallbackIndexRouteImport.update({
   id: '/google-callback/',
   path: '/google-callback/',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthJoinPendingIndexRoute = AuthJoinPendingIndexRouteImport.update({
+  id: '/join-pending/',
+  path: '/join-pending/',
   getParentRoute: () => AuthRouteRoute,
 } as any)
 const AuthLoginIndexRoute = AuthLoginIndexRouteImport.update({
@@ -134,6 +140,7 @@ const WorkspaceWorkspaceTasksIndexRoute =
 export interface FileRoutesByFullPath {
   '/': typeof PubliclandingIndexRoute
   '/google-callback/': typeof AuthGoogleCallbackIndexRoute
+  '/join-pending/': typeof AuthJoinPendingIndexRoute
   '/login/': typeof AuthLoginIndexRoute
   '/onboarding/': typeof AuthOnboardingIndexRoute
   '/register/': typeof AuthRegisterIndexRoute
@@ -152,6 +159,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof PubliclandingIndexRoute
   '/google-callback': typeof AuthGoogleCallbackIndexRoute
+  '/join-pending': typeof AuthJoinPendingIndexRoute
   '/login': typeof AuthLoginIndexRoute
   '/onboarding': typeof AuthOnboardingIndexRoute
   '/register': typeof AuthRegisterIndexRoute
@@ -173,6 +181,7 @@ export interface FileRoutesById {
   '/_public': typeof PublicRouteRouteWithChildren
   '/_workspace': typeof WorkspaceRouteRouteWithChildren
   '/_auth/google-callback/': typeof AuthGoogleCallbackIndexRoute
+  '/_auth/join-pending/': typeof AuthJoinPendingIndexRoute
   '/_auth/login/': typeof AuthLoginIndexRoute
   '/_auth/onboarding/': typeof AuthOnboardingIndexRoute
   '/_auth/register/': typeof AuthRegisterIndexRoute
@@ -194,6 +203,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/google-callback/'
+    | '/join-pending/'
     | '/login/'
     | '/onboarding/'
     | '/register/'
@@ -212,6 +222,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/google-callback'
+    | '/join-pending'
     | '/login'
     | '/onboarding'
     | '/register'
@@ -232,6 +243,7 @@ export interface FileRouteTypes {
     | '/_public'
     | '/_workspace'
     | '/_auth/google-callback/'
+    | '/_auth/join-pending/'
     | '/_auth/login/'
     | '/_auth/onboarding/'
     | '/_auth/register/'
@@ -283,6 +295,13 @@ declare module '@tanstack/react-router' {
       path: '/google-callback'
       fullPath: '/google-callback/'
       preLoaderRoute: typeof AuthGoogleCallbackIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/_auth/join-pending/': {
+      id: '/_auth/join-pending/'
+      path: '/join-pending'
+      fullPath: '/join-pending/'
+      preLoaderRoute: typeof AuthJoinPendingIndexRouteImport
       parentRoute: typeof AuthRouteRoute
     }
     '/_auth/login/': {
@@ -395,6 +414,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthRouteRouteChildren {
   AuthGoogleCallbackIndexRoute: typeof AuthGoogleCallbackIndexRoute
+  AuthJoinPendingIndexRoute: typeof AuthJoinPendingIndexRoute
   AuthLoginIndexRoute: typeof AuthLoginIndexRoute
   AuthOnboardingIndexRoute: typeof AuthOnboardingIndexRoute
   AuthRegisterIndexRoute: typeof AuthRegisterIndexRoute
@@ -402,6 +422,7 @@ interface AuthRouteRouteChildren {
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthGoogleCallbackIndexRoute: AuthGoogleCallbackIndexRoute,
+  AuthJoinPendingIndexRoute: AuthJoinPendingIndexRoute,
   AuthLoginIndexRoute: AuthLoginIndexRoute,
   AuthOnboardingIndexRoute: AuthOnboardingIndexRoute,
   AuthRegisterIndexRoute: AuthRegisterIndexRoute,

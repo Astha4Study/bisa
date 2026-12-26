@@ -220,10 +220,15 @@ func (h *AuthHandler) Me(c *fiber.Ctx) error {
 	if !ok {
 		return response.Fail(c, fiber.StatusUnauthorized, "UNAUTHENTICATED", "authentication is required")
 	}
+	joinStatus, err := h.service.JoinRequestStatus(c.UserContext(), principal.Store.ID, principal.User.ID)
+	if err != nil {
+		return err
+	}
 	return response.OK(c, fiber.Map{
-		"user":  principal.User,
-		"store": principal.Store,
-		"role":  principal.Role,
+		"user":        principal.User,
+		"store":       principal.Store,
+		"role":        principal.Role,
+		"join_status": joinStatus,
 	})
 }
 

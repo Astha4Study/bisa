@@ -36,6 +36,7 @@ export type Session = {
     is_system: boolean;
     permissions: string[];
   };
+  join_status?: 'pending' | 'approved' | 'rejected';
   workspace: {
     id: string;
     name: string;
@@ -171,6 +172,7 @@ export async function me(): Promise<{
   user: Session['user'];
   store: Session['store'];
   role: Session['role'];
+  join_status: Session['join_status'];
 }> {
   return apiRequest('/api/v1/auth/me');
 }
@@ -203,8 +205,11 @@ export async function updateStoreProfile(input: {
 }
 
 export function landingPathFor(
-  session: Pick<Session, 'role' | 'store'>,
+  session: Pick<Session, 'role' | 'store' | 'join_status'>,
 ): string {
+  if (session.join_status === 'pending' || session.join_status === 'rejected') {
+    return '/join-pending';
+  }
   const roleName = session.role?.name;
   if (roleName === 'staff') {
     return '/workspace/tasks';
@@ -229,6 +234,41 @@ export async function listInvitations(): Promise<Invitation[]> {
   return apiRequest<Invitation[]>('/api/v1/invitations');
 }
 
+export type JoinRequest = {
+  id: string;
+  user_id: string;
+  invite_id: string;
+  name: string;
+  email: string;
+  status: 'pending' | 'approved' | 'rejected';
+  requested_at: string;
+};
+
+export async function getJoinRequestStatus(): Promise<
+  JoinRequest['status'] | 'none'
+> {
+  const result = await apiRequest<{ status: JoinRequest['status'] | 'none' }>(
+    '/api/v1/auth/join-status',
+  );
+  return result.status;
+}
+
+export async function listJoinRequests(): Promise<JoinRequest[]> {
+  return apiRequest<JoinRequest[]>('/api/v1/invitations/join-requests');
+}
+
+export async function reviewJoinRequest(
+  id: string,
+  decision: 'approve' | 'reject',
+): Promise<JoinRequest> {
+  return apiRequest<JoinRequest>(
+    `/api/v1/invitations/join-requests/${encodeURIComponent(id)}/${decision}`,
+    {
+      method: 'POST',
+    },
+  );
+}
+
 // desktopAuthUrl builds the custom-scheme URL that hands the session token to
 // the BISA Desktop (Tauri) app.
 export function desktopAuthUrl(token: string): string {
@@ -245,6 +285,7 @@ export async function completeGoogleLogin(token: string): Promise<Session> {
       user: Session['user'];
       store: Session['store'];
       role: Session['role'];
+      join_status?: Session['join_status'];
     };
     error?: ApiFailure;
   } | null;
@@ -257,13 +298,14 @@ export async function completeGoogleLogin(token: string): Promise<Session> {
       },
     );
   }
-  const { user, store, role } = envelope.data;
+  const { user, store, role, join_status } = envelope.data;
   const session: Session = {
     token,
     expires_at: '',
     user,
     store,
     role,
+    join_status,
     workspace: {
       id: store.id,
       name: store.name,
