@@ -13,8 +13,6 @@ import { Policy } from './workspace/Policy';
 export interface WorkspaceProps {
   role: PeranAktif;
   namaUsaha: string;
-  onLogin?: () => void;
-  onLogout?: () => void;
 }
 
 interface Percakapan {
@@ -59,12 +57,7 @@ const riwayatAwal: Percakapan[] = [
   },
 ];
 
-export function Workspace({
-  role,
-  namaUsaha,
-  onLogin,
-  onLogout,
-}: WorkspaceProps) {
+export function Workspace({ role, namaUsaha }: WorkspaceProps) {
   const [halaman, setHalaman] = useState<Screen>('chat');
   const [percakapan, setPercakapan] = useState<Percakapan[]>(riwayatAwal);
   const [chatAktif, setChatAktif] = useState<string | null>(null);
@@ -126,8 +119,6 @@ export function Workspace({
       halaman={halaman}
       namaUsaha={namaUsaha}
       onChatBaru={chatBaru}
-      onLogin={onLogin}
-      onLogout={onLogout}
       onNavigate={setHalaman}
       onPilihChat={(id) => {
         setChatAktif(id);
@@ -142,8 +133,8 @@ export function Workspace({
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-6">
           {role === 'guest' ? (
             <div className="rounded-md border border-blue-200 bg-blue-50 px-4 py-2 font-sans text-xs text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
-              Mode tamu — Anda dapat melihat semua halaman. Masuk untuk
-              menjalankan aksi.
+              Mode tamu — Anda dapat melihat semua halaman. Aksi tulis
+              dinonaktifkan pada mode ini.
             </div>
           ) : null}
           {halaman === 'overview' ? (

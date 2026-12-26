@@ -41,8 +41,6 @@ interface AppShellProps {
   namaUsaha: string;
   halaman: Screen;
   onNavigate: (screen: Screen) => void;
-  onLogin?: () => void;
-  onLogout?: () => void;
   onChatBaru?: () => void;
   riwayatChat?: RiwayatChatItem[];
   chatAktif?: string | null;
@@ -76,16 +74,12 @@ export function AppShell({
   namaUsaha,
   halaman,
   onNavigate,
-  onLogin,
-  onLogout,
   onChatBaru,
   riwayatChat = [],
   chatAktif,
   onPilihChat,
   children,
 }: AppShellProps) {
-  const tamu = role === 'guest';
-
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
       {/* Top bar ala Docker Desktop */}
@@ -116,18 +110,6 @@ export function AppShell({
             <SettingsIcon className="size-4" />
           </TombolIkon>
           <ThemeSwitcher />
-          {tamu ? (
-            <ButtonPrimary
-              className="h-8 px-3 py-1 text-xs"
-              onClick={onLogin}
-            >
-              Masuk
-            </ButtonPrimary>
-          ) : (
-            <TombolIkon label="Keluar" onClick={onLogout}>
-              <span className="font-label text-[11px]">Keluar</span>
-            </TombolIkon>
-          )}
         </div>
       </header>
 
