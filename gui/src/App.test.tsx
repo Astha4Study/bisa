@@ -4,10 +4,27 @@ import { describe, expect, it } from 'vitest';
 import { App } from './App';
 
 describe('App flow', () => {
-  it('login → pilih peran → workspace', async () => {
+  it('langsung menampilkan halaman chat sebagai tamu tanpa login', () => {
+    render(<App />);
+
+    expect(
+      screen.getByRole('heading', { name: /ada yang bisa bisa bantu/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: /masuk ke bisa desktop/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('tamu bisa membuka interface lalu masuk lewat tombol Masuk', async () => {
     const user = userEvent.setup();
     render(<App />);
 
+    await user.click(screen.getByRole('button', { name: /approval gate/i }));
+    expect(
+      screen.getByRole('heading', { name: /gerbang otorisasi pin owner/i }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^masuk$/i }));
     expect(
       screen.getByRole('heading', { name: /masuk ke bisa desktop/i }),
     ).toBeInTheDocument();
@@ -25,8 +42,6 @@ describe('App flow', () => {
     await user.type(screen.getByLabelText('PIN Approval Owner'), '4821');
     await user.click(screen.getByRole('button', { name: /lanjut/i }));
 
-    expect(
-      screen.getByRole('heading', { name: /warung bakso berkah/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Owner')).toBeInTheDocument();
   });
 });

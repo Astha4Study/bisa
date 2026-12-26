@@ -43,7 +43,7 @@ const stokBarang = [
   { nama: 'Teh Botol', sisa: '24 botol', status: 'Aman' },
 ];
 
-function KasirHome() {
+export function KasirHome() {
   return (
     <>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

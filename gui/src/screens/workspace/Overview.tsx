@@ -16,11 +16,11 @@ import warungIllustration from '@/assets/illustration/warung-illustration.png';
 import { ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
 import { Badge, Card, CardHeader } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/input';
-import { type Role, roleLabel } from '@/lib/rbac';
+import { type PeranAktif, roleLabel } from '@/lib/rbac';
 
 interface OverviewProps {
   namaUsaha: string;
-  role: Role;
+  role: PeranAktif;
 }
 
 const metrik = [

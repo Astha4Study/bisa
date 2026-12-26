@@ -5,7 +5,7 @@ import { ButtonDanger, ButtonPrimary, ButtonSecondary } from "@/components/pixel
 import { Badge, Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { validateGateDecision } from "@/lib/gate";
-import { permissionsFor, type Role } from "@/lib/rbac";
+import { permissionsFor, type PeranAktif } from "@/lib/rbac";
 
 // 'PIN' = kartu sudah disetujui di antrean dan menunggu PIN Owner.
 type StatusTiket = "Menunggu" | "PIN" | "Setujui" | "Tolak";
@@ -77,7 +77,7 @@ function badgeTone(status: StatusTiket) {
   }
 }
 
-export function ApprovalGate({ role }: { role: Role }) {
+export function ApprovalGate({ role }: { role: PeranAktif }) {
   const izin = permissionsFor(role);
   const [tiket, setTiket] = useState<Tiket[]>(tiketAwal);
   const [langkah, setLangkah] = useState<"antrean" | "pin">("antrean");

@@ -2,7 +2,7 @@ import { HashIcon, SearchIcon, ShieldCheckIcon, WalletIcon } from 'lucide-react'
 import { useMemo, useState } from 'react';
 import { Badge, Card, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { permissionsFor, type Role } from '@/lib/rbac';
+import { permissionsFor, type PeranAktif } from '@/lib/rbac';
 import { cn } from '@/lib/utils';
 
 type StatusAudit = 'Disetujui' | 'Ditahan';
@@ -64,7 +64,7 @@ const ringkasan = [
 
 const filters: ('Semua' | StatusAudit)[] = ['Semua', 'Disetujui', 'Ditahan'];
 
-export function AuditLog({ role }: { role: Role }) {
+export function AuditLog({ role }: { role: PeranAktif }) {
   const izin = permissionsFor(role);
   const [filter, setFilter] = useState<'Semua' | StatusAudit>('Semua');
   const [cari, setCari] = useState('');

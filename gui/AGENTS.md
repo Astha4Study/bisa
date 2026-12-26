@@ -8,7 +8,7 @@
 - Memfasilitasi interaksi pengguna dengan *Agentic AI Core* dalam siklus *Perceive–Reason–Act–Learn*.
 - Menjadi mitra aplikasi dari **Web Dashboard (`web/client`)** dengan modul, istilah, desain, dan aturan peran yang sama, sehingga data lokal yang diproses desktop langsung terlihat di Web Dashboard.
 
-**Implementasi saat ini:** `gui/` adalah aplikasi **Tauri v2** dengan frontend React 19 + Vite + Tailwind CSS v4 di `gui/src` dan shell Rust di `gui/src-tauri`. UI semua modul sudah ada (Login, Pilih Peran, Overview & Usage, Desktop Sync, Approval Gate, Audit Log, Pengaturan Policy) dengan data statis; belum ada REST API / WebSocket ke Backend & Governance. Test UI ada di `gui/src/**/*.test.tsx` (Vitest + Testing Library) dan mengikuti TDD. Tangkapan layar verifikasi ada di `gui/screenshots/`.
+**Implementasi saat ini:** `gui/` adalah aplikasi **Tauri v2** dengan frontend React 19 + Vite + Tailwind CSS v4 di `gui/src` dan shell Rust di `gui/src-tauri`. UI semua modul sudah ada dengan shell ala Docker Desktop (top bar, sidebar berkelompok, status bar) dan halaman utama Chat Agent (gaya Claude new-chat); aplikasi dapat dijelajahi sebagai tamu tanpa login, sedangkan Login + Pilih Peran opsional lewat tombol Masuk (Chat Agent, Overview & Usage, Kasir POS, Desktop Sync, Approval Gate, Audit Log, Pengaturan Policy) dengan data statis; belum ada REST API / WebSocket ke Backend & Governance. Test UI ada di `gui/src/**/*.test.tsx` (Vitest + Testing Library) dan mengikuti TDD. Tangkapan layar verifikasi ada di `gui/screenshots/`.
 
 ## 2. Prinsip Desain & Identitas Visual (Selaras Web Dashboard)
 

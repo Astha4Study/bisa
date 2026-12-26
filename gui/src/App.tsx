@@ -1,14 +1,21 @@
 import { useEffect, useState } from 'react';
+import {
+  type ApiSession,
+  clearSession,
+  getToken as getStoredToken,
+  getStoredSession,
+  isTauriRuntime,
+  meRequest,
+  normaliseRole,
+  storeSession,
+} from '@/lib/api';
+import type { PeranAktif, Role } from '@/lib/rbac';
 import { LoginScreen } from '@/screens/LoginScreen';
 import { SelectRoleScreen } from '@/screens/SelectRoleScreen';
+import { Workspace } from '@/screens/Workspace';
 import type { RoleSetupInput } from '@/lib/auth';
-import { AdminWorkspace } from '@/screens/roles/AdminWorkspace';
-import { KasirWorkspace } from '@/screens/roles/KasirWorkspace';
-import { OwnerWorkspace } from '@/screens/roles/OwnerWorkspace';
-import { type ApiSession, getToken as getStoredToken, getStoredSession, isTauriRuntime, meRequest, normaliseRole, storeSession } from '@/lib/api';
-import type { Role } from '@/lib/rbac';
 
-type Tahap = 'login' | 'select-role' | 'workspace';
+type Tahap = 'app' | 'login' | 'select-role';
 
 const WEB_LOGIN_URL =
   (import.meta.env.VITE_WEB_URL as string | undefined) ??
@@ -31,26 +38,33 @@ function extractToken(urls: string[]): string | null {
 }
 
 export function App() {
-  const [tahap, setTahap] = useState<Tahap>('login');
+  const [tahap, setTahap] = useState<Tahap>('app');
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<Role>('owner');
+  const [peran, setPeran] = useState<PeranAktif>('guest');
   const [namaUsaha, setNamaUsaha] = useState('Warung Bakso Berkah');
 
   function handleLogin(nextEmail: string, session?: ApiSession) {
     setEmail(nextEmail);
     if (session) {
-      setRole(normaliseRole(session.role?.name));
+      setPeran(normaliseRole(session.role?.name));
       if (session.store?.name) setNamaUsaha(session.store.name);
-      setTahap('workspace');
+      setTahap('app');
       return;
     }
     setTahap('select-role');
   }
 
   function handleRole(next: Role, data: RoleSetupInput) {
-    setRole(next);
+    setPeran(next);
     if (data.namaUsaha) setNamaUsaha(data.namaUsaha);
-    setTahap('workspace');
+    setTahap('app');
+  }
+
+  function handleLogout() {
+    clearSession();
+    setPeran('guest');
+    setEmail('');
+    setTahap('app');
   }
 
   async function handleGoogleLogin() {
@@ -70,7 +84,7 @@ export function App() {
       try {
         const fresh = await meRequest();
         setEmail(fresh.user.email);
-        setRole(normaliseRole(fresh.role.name));
+        setPeran(normaliseRole(fresh.role.name));
         if (fresh.store?.name) setNamaUsaha(fresh.store.name);
         storeSession({
           token,
@@ -81,7 +95,7 @@ export function App() {
       } catch {
         // Token tetap disimpan; verifikasi bisa diulang saat request api.
       }
-      setTahap('workspace');
+      setTahap('app');
     }
 
     let disposed = false;
@@ -111,25 +125,32 @@ export function App() {
     const stored = getStoredSession();
     if (stored) {
       setEmail(stored.user?.email ?? '');
-      setRole(normaliseRole(stored.role?.name));
+      setPeran(normaliseRole(stored.role?.name));
       if (stored.store?.name) setNamaUsaha(stored.store.name);
-      setTahap('workspace');
+      setTahap('app');
     }
   }, []);
 
   if (tahap === 'login') {
-    return <LoginScreen onGoogleLogin={handleGoogleLogin} onSuccess={handleLogin} />;
+    return (
+      <LoginScreen
+        onGoogleLogin={handleGoogleLogin}
+        onGuest={() => setTahap('app')}
+        onSuccess={handleLogin}
+      />
+    );
   }
 
   if (tahap === 'select-role') {
     return <SelectRoleScreen email={email} onSuccess={handleRole} />;
   }
 
-  if (role === 'staff') {
-    return <KasirWorkspace namaUsaha={namaUsaha} />;
-  }
-  if (role === 'admin') {
-    return <AdminWorkspace namaUsaha={namaUsaha} />;
-  }
-  return <OwnerWorkspace namaUsaha={namaUsaha} />;
+  return (
+    <Workspace
+      namaUsaha={namaUsaha}
+      onLogin={() => setTahap('login')}
+      onLogout={handleLogout}
+      role={peran}
+    />
+  );
 }

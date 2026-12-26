@@ -11,9 +11,10 @@ import { type ApiSession, isTauriRuntime, loginRequest, storeSession } from '@/l
 interface LoginScreenProps {
   onSuccess: (email: string, session?: ApiSession) => void;
   onGoogleLogin?: () => void;
+  onGuest?: () => void;
 }
 
-export function LoginScreen({ onSuccess, onGoogleLogin }: LoginScreenProps) {
+export function LoginScreen({ onSuccess, onGoogleLogin, onGuest }: LoginScreenProps) {
   const [email, setEmail] = useState('');
   const [sandi, setSandi] = useState('');
   const [tampilkanSandi, setTampilkanSandi] = useState(false);
@@ -186,6 +187,16 @@ export function LoginScreen({ onSuccess, onGoogleLogin }: LoginScreenProps) {
             </svg>
             <span>Masuk dengan Google</span>
           </button>
+
+          {onGuest ? (
+            <button
+              className="font-sans text-xs text-muted-foreground underline-offset-4 transition hover:text-foreground hover:underline"
+              onClick={onGuest}
+              type="button"
+            >
+              Lihat sebagai tamu tanpa masuk
+            </button>
+          ) : null}
 
           <p className="font-sans text-xs text-muted-foreground">
             Sesi, pairing perangkat, dan guard peran aktif setelah terhubung ke

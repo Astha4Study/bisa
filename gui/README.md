@@ -2,10 +2,16 @@
 
 Aplikasi desktop **BISA Desktop** (Tauri v2 + React 19 + Tailwind CSS v4).
 UI mengikuti sistem desain `web/client` (token shadcn, font lokal, latar grid
-arsitektural, tombol pixel, ilustrasi pixel art lokal) dan mencakup alur:
+arsitektural, tombol pixel, ilustrasi pixel art lokal) dengan shell ala Docker
+Desktop (top bar, sidebar berkelompok, status bar "Agen berjalan").
 
-`Login` → `Pilih Peran / Pairing` → `Workspace` (`Overview & Usage`,
-`Desktop Sync (.exe)`, `Approval Gate`, `Audit Log`, `Pengaturan Policy`).
+Alur utama: aplikasi langsung terbuka di **Chat Agent** (halaman chat ala
+Claude: sapaan di tengah + kartu input, `+`, toggle Chat/Agen, label model,
+mic/kirim, riwayat chat di sidebar). Semua interface dapat dibuka **tanpa
+login** (mode tamu, banner "Mode tamu" di halaman); login/pemilihan peran
+bersifat opsional lewat tombol **Masuk** dan hanya dibutuhkan untuk aksi
+tulis. Halaman: `Chat Agent`, `Overview & Usage`, `Kasir POS`,
+`Desktop Sync (.exe)`, `Approval Gate`, `Audit Log`, `Pengaturan Policy`.
 
 ## Struktur
 
@@ -40,7 +46,7 @@ pnpm dev            # hanya dev server frontend (http://localhost:5174)
 ## Verifikasi
 
 ```bash
-pnpm test                 # Vitest + Testing Library (TDD, 41 test)
+pnpm test                 # Vitest + Testing Library (TDD, 50 test)
 pnpm exec tsc --noEmit    # typecheck
 pnpm run build            # build frontend ke dist/
 node scripts/screenshots.mjs   # tangkapan layar tiap modul ke screenshots/
@@ -60,6 +66,9 @@ cargo build
 - **UI masih prototype**: data di tiap halaman statis; belum ada REST API /
   WebSocket ke Backend & Governance. `/login`, pairing perangkat, dan guard
   peran masih state lokal.
+- **Access tamu**: pengguna dapat menjelajah seluruh interface tanpa login;
+  tombol **Masuk** membuka layar login → pilih peran (opsional). Aksi tulis
+  (approve/tolak gate, ubah policy, kelola sumber lokal) tetap dibatasi peran.
 - Validasi role di UI hanya pengalaman pengguna. Penegakan RBAC tetap wajib di
   backend.
 - Pembatasan RBAC yang sudah tampil di UI: staff tidak dapat memutuskan

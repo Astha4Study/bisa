@@ -1,4 +1,5 @@
 export type Role = 'admin' | 'owner' | 'staff';
+export type PeranAktif = Role | 'guest';
 
 export interface Permissions {
   canApproveGate: boolean;
@@ -7,7 +8,7 @@ export interface Permissions {
   auditScope: 'all' | 'own';
 }
 
-export function roleLabel(role: Role): string {
+export function roleLabel(role: PeranAktif): string {
   switch (role) {
     case 'admin':
       return 'Admin';
@@ -15,10 +16,12 @@ export function roleLabel(role: Role): string {
       return 'Owner';
     case 'staff':
       return 'Staff';
+    case 'guest':
+      return 'Tamu';
   }
 }
 
-export function permissionsFor(role: Role): Permissions {
+export function permissionsFor(role: PeranAktif): Permissions {
   switch (role) {
     case 'admin':
       return {
@@ -40,6 +43,13 @@ export function permissionsFor(role: Role): Permissions {
         canEditPolicy: false,
         canManageLocalSources: false,
         auditScope: 'own',
+      };
+    case 'guest':
+      return {
+        canApproveGate: false,
+        canEditPolicy: false,
+        canManageLocalSources: false,
+        auditScope: 'all',
       };
   }
 }

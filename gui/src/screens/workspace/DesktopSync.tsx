@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { ButtonSecondary } from '@/components/pixel-button';
 import { Badge, Card, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { permissionsFor, type Role } from '@/lib/rbac';
+import { permissionsFor, type PeranAktif } from '@/lib/rbac';
 
 interface Sumber {
   name: string;
@@ -83,7 +83,7 @@ const riwayatSync = [
   },
 ];
 
-export function DesktopSync({ role }: { role: Role }) {
+export function DesktopSync({ role }: { role: PeranAktif }) {
   const izin = permissionsFor(role);
   const [aktif, setAktif] = useState<Record<string, boolean>>(
     Object.fromEntries(sumberAwal.map((s) => [s.name, true])),

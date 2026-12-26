@@ -14,10 +14,10 @@ import { ButtonDanger, ButtonSecondary } from '@/components/pixel-button';
 import { Badge, Card, CardHeader } from '@/components/ui/card';
 import { SelectBasic } from '@/components/ui/select-basic';
 import { Switch } from '@/components/ui/switch';
-import { permissionsFor, type Role } from '@/lib/rbac';
+import { permissionsFor, type PeranAktif } from '@/lib/rbac';
 
 interface PolicyProps {
-  role: Role;
+  role: PeranAktif;
 }
 
 const akses = [
