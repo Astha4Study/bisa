@@ -37,3 +37,7 @@
 - Jumlah sumber kasir lokal dihitung dari data sumber; tampil "Belum ada sumber" bila kosong.
 - Tombol Tambah Database membuka dialog MySQL/PostgreSQL/SQLite dengan host, port, dan nama database.
 - Database baru diuji sinkron dulu: berhasil terkunci, gagal dapat diedit dan diuji ulang.
+- Halaman Token AI berisi ringkasan saldo, tab Beli Token, dan tab Tarif GLM & DeepSeek.
+- Beli Token: pilih paket atau nominal sendiri, kode promo UMKMHEMAT, dan ringkasan total sticky.
+- Metode pembayaran dipilih lewat dialog saat menekan Bayar Sekarang, lalu muncul notifikasi berhasil.
+- Tarif AI memuat 7 model DeepSeek dan GLM dengan filter provider dan harga per 1 juta token.
