@@ -48,6 +48,8 @@ type InMemoryInviteRepository struct {
 	mu      sync.RWMutex
 	invites map[string]model.StoreInvite
 	hashes  map[string]string // code hash -> invite ID
+	users   *InMemoryUserRepository
+	roles   *InMemoryRoleRepository
 }
 
 func NewInMemoryInviteRepository() *InMemoryInviteRepository {
@@ -55,6 +57,15 @@ func NewInMemoryInviteRepository() *InMemoryInviteRepository {
 		invites: make(map[string]model.StoreInvite),
 		hashes:  make(map[string]string),
 	}
+}
+
+// NewInMemoryInviteRepositoryWithUsers mirrors the Postgres redeem behavior by
+// persisting the staff user and role assignment into the shared test repos.
+func NewInMemoryInviteRepositoryWithUsers(users *InMemoryUserRepository, roles *InMemoryRoleRepository) *InMemoryInviteRepository {
+	r := NewInMemoryInviteRepository()
+	r.users = users
+	r.roles = roles
+	return r
 }
 
 func (r *InMemoryInviteRepository) Create(_ context.Context, invite model.StoreInvite, code string) (model.StoreInvite, error) {
@@ -108,7 +119,7 @@ func (r *InMemoryInviteRepository) Consume(_ context.Context, inviteID string) e
 	return nil
 }
 
-func (r *InMemoryInviteRepository) RedeemStaff(_ context.Context, code, email string, user model.User, _ string) (model.User, error) {
+func (r *InMemoryInviteRepository) RedeemStaff(ctx context.Context, code, email string, user model.User, roleID string) (model.User, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -126,12 +137,24 @@ func (r *InMemoryInviteRepository) RedeemStaff(_ context.Context, code, email st
 	if invite.Email != "" && !strings.EqualFold(invite.Email, email) {
 		return model.User{}, ErrInviteEmailMismatch
 	}
-	invite.UsesCount++
-	r.invites[invite.ID] = invite
 	if user.ID == "" {
 		user.ID = uuid.NewString()
 	}
 	user.StoreID = invite.StoreID
+	if r.users != nil {
+		created, err := r.users.Create(ctx, invite.StoreID, user)
+		if err != nil {
+			return model.User{}, err
+		}
+		user = created
+		if r.roles != nil && roleID != "" {
+			if err := r.roles.Assign(ctx, invite.StoreID, user.ID, roleID, invite.CreatedBy); err != nil {
+				return model.User{}, err
+			}
+		}
+	}
+	invite.UsesCount++
+	r.invites[invite.ID] = invite
 	return user, nil
 }
 

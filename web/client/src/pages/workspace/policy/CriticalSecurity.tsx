@@ -1,4 +1,4 @@
-import { ButtonDanger, ButtonSecondary } from '@/components/pixel-button';
+import { ButtonDanger } from '@/components/pixel-button';
 
 export default function CriticalSecurity() {
   return (
@@ -12,8 +12,7 @@ export default function CriticalSecurity() {
         </span>
       </div>
       <div className="flex items-center gap-2.5">
-        <ButtonSecondary type="button">Ubah PIN Owner</ButtonSecondary>
-        <ButtonDanger type="button">Putuskan Desktop</ButtonDanger>
+        <ButtonDanger type="button">Akhiri Sesi Desktop</ButtonDanger>
       </div>
     </section>
   );

@@ -9,7 +9,14 @@ import { AppHeader } from '@/components/app-header';
 import { AppSidebar } from '@/components/app-sidebar';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { clearSession, getToken, landingPathFor, me, saveSession, getSession } from '@/lib/auth';
+import {
+  clearSession,
+  getSession,
+  getToken,
+  landingPathFor,
+  me,
+  saveSession,
+} from '@/lib/auth';
 import { grid } from '@/lib/grid';
 import { cn } from '@/lib/utils';
 
@@ -19,9 +26,11 @@ function WorkspaceLayout() {
   });
   const navigate = useNavigate();
   const [siap, setSiap] = useState(false);
+  const [peran, setPeran] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!getToken()) {
+    const token = getToken();
+    if (!token) {
       void navigate({ to: '/login' });
       return;
     }
@@ -29,13 +38,29 @@ function WorkspaceLayout() {
     const cached = getSession();
     me()
       .then((fresh) => {
-        if (cached) {
-          saveSession({ ...cached, user: fresh.user, store: fresh.store, role: fresh.role });
-        }
-        if (landingPathFor({ role: fresh.role, store: fresh.store }) === '/onboarding') {
+        saveSession({
+          token,
+          expires_at: cached?.expires_at ?? '',
+          user: fresh.user,
+          store: fresh.store,
+          role: fresh.role,
+          workspace: cached?.workspace ?? {
+            id: fresh.store.id,
+            name: fresh.store.name,
+            slug: fresh.store.slug,
+            role_name: fresh.role.name,
+            is_system: fresh.role.is_system,
+            plan: fresh.store.plan,
+          },
+        });
+        if (
+          landingPathFor({ role: fresh.role, store: fresh.store }) ===
+          '/onboarding'
+        ) {
           void navigate({ to: '/onboarding' });
           return;
         }
+        setPeran(fresh.role?.name ?? '');
         setSiap(true);
       })
       .catch(() => {
@@ -44,10 +69,26 @@ function WorkspaceLayout() {
       });
   }, [navigate]);
 
-  if (!siap) {
+  useEffect(() => {
+    if (!siap) return;
+    if (peran === 'staff' && pathname !== '/workspace/tasks') {
+      void navigate({ to: '/workspace/tasks' });
+    } else if (peran !== 'staff' && pathname === '/workspace/tasks') {
+      void navigate({ to: '/workspace' });
+    }
+  }, [navigate, pathname, peran, siap]);
+
+  const salahPeran =
+    siap &&
+    ((peran === 'staff' && pathname !== '/workspace/tasks') ||
+      (peran !== 'staff' && pathname === '/workspace/tasks'));
+
+  if (!siap || salahPeran) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-muted dark:bg-background">
-        <span className="font-label text-xs text-muted-foreground">Memuat workspace…</span>
+        <span className="font-label text-xs text-muted-foreground">
+          Memuat workspace…
+        </span>
       </div>
     );
   }

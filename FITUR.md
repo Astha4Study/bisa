@@ -3,18 +3,31 @@
 - Login email & password dengan sesi bearer token dan logout.
 - Login dan registrasi via Google OAuth.
 - Login Google dari Tauri lewat browser lalu sesi dikirim ke desktop via deep link bisa://.
-- Registrasi owner mandiri membuat workspace baru otomatis.
-- Registrasi staff wajib memakai kode undangan dan email yang cocok.
-- Staff dinonaktifkan langsung kehilangan akses, termasuk sesi yang masih aktif.
+- Registrasi mandiri hanya untuk pemilik usaha; usaha & workspace baru dibuat otomatis.
+- Staf hanya bisa mendaftar lewat link undangan pemilik usaha dengan email yang cocok.
+- Email yang sudah terdaftar tidak dapat diundang atau dipakai mendaftar sebagai staf.
+- Halaman register undangan menampilkan form staf dengan email terkunci.
+- Staf dinonaktifkan langsung kehilangan akses, termasuk sesi yang masih aktif.
 - RBAC bawaan: role owner dan staff dengan permission tersimpan di database.
 - Owner membuat undangan staff berisi email dan izin (stok/transaksi/tagihan).
 - Token undangan disimpan sebagai hash, berlaku 24 jam, dan sekali pakai.
 - Link undangan bisa disalin dari halaman Undangan Staff.
-- Halaman register undangan menampilkan form staff dengan email terkunci.
-- Halaman Tugas Saya sebagai tujuan awal staff setelah mendaftar.
-- CRUD user dan update profil usaha untuk owner.
+- Halaman Tugas Saya sebagai tujuan awal staf setelah mendaftar atau masuk.
+- Owner dengan profil usaha belum lengkap diarahkan ke Onboarding (nama & jenis wajib, alamat opsional).
+- Jenis usaha bisa dipilih dari daftar atau ditulis sendiri (maks 100 karakter).
+- Owner dengan profil lengkap masuk ke Beranda Owner setelah login.
+- Staf aktif diarahkan ke halaman Tugas Saya setelah login; staf nonaktif ditolak.
+- Staf tidak melihat menu pemilik dan dialihkan dari halaman owner ke Tugas Saya.
+- Pemilik yang masih masuk saat membuka link undangan diminta keluar dulu sebelum daftar staf.
+- Keluar hanya mengakhiri sesi; pemilik tidak bisa keluar dari usaha atau dikonversi jadi staf.
+- CRUD user dan update profil usaha hanya untuk owner (staf ditolak 403).
 - Seeder membuat akun owner@example.com dan staff@example.com dengan password password.
 - Perintah migrate menjalankan file SQL di folder migrations dan mencatat schema_migrations.
-- Owner dengan profil usaha belum lengkap diarahkan ke Onboarding (nama, jenis, alamat).
-- Owner dengan profil lengkap masuk ke Beranda Owner setelah login.
-- Staff aktif diarahkan ke halaman Tugas Saya setelah login; staff nonaktif ditolak.
+- Tombol Edit di kartu identitas mengubah nama, jenis, dan alamat usaha; status perangkat, agen, enkripsi otomatis.
+- Kartu Hak Akses di web hanya menampilkan staf dan undangan dari server; tambah/undang staf dilakukan di GUI desktop.
+- Approval Gate dua langkah: Setujui memindahkan kartu ke Keputusan PIN Owner, Tolak menolak tiket.
+- Panel PIN terbuka otomatis saat antrean Ditahan habis; Batalkan Semua (danger) mengembalikan kartu.
+- Tiap kartu di langkah PIN punya tombol Batalkan sendiri; langkah kosong terkunci dan tidak bisa dibuka.
+- Persetujuan massal memakai alert dialog untuk memasukkan PIN Owner (Enter untuk konfirmasi).
+- Sesi PIN kedaluwarsa 5 menit: semua kartu kembali ke antrean dan PIN dikosongkan.
+- Tiket Approval Gate masih data lokal di web dan GUI; endpoint backend belum ada.

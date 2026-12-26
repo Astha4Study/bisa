@@ -1,26 +1,29 @@
 import { useRouterState } from '@tanstack/react-router';
 import { MenuIcon, XIcon } from 'lucide-react';
 import React from 'react';
-import { isLoggedIn, navLinks } from '@/components/header';
+import { navLinks } from '@/components/header';
 import { Link } from '@/components/link';
 import { Portal, PortalBackdrop } from '@/components/portal';
 import { Button } from '@/components/ui/button';
+import { getToken } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
 export function MobileNav() {
   const [open, setOpen] = React.useState(false);
+  const isLoggedIn = Boolean(getToken());
   const close = () => setOpen(false);
   const locationHref = useRouterState({
     select: (state) => state.location.href,
   });
 
   React.useEffect(() => {
-    close();
+    if (locationHref) setOpen(false);
   }, [locationHref]);
 
   React.useEffect(() => {
-    window.addEventListener('bisa:close-mobile-nav', close);
-    return () => window.removeEventListener('bisa:close-mobile-nav', close);
+    const tutup = () => setOpen(false);
+    window.addEventListener('bisa:close-mobile-nav', tutup);
+    return () => window.removeEventListener('bisa:close-mobile-nav', tutup);
   }, []);
 
   return (

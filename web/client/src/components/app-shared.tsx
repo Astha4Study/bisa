@@ -1,4 +1,5 @@
 import {
+  ClipboardListIcon,
   LayoutDashboardIcon,
   MonitorDownIcon,
   ScrollTextIcon,
@@ -23,7 +24,11 @@ export const navGroups: SidebarNavGroup[] = [
   {
     label: 'Workspace',
     items: [
-      { title: 'Overview & Usage', path: '/workspace', icon: <LayoutDashboardIcon /> },
+      {
+        title: 'Overview & Usage',
+        path: '/workspace',
+        icon: <LayoutDashboardIcon />,
+      },
     ],
   },
   {
@@ -58,10 +63,33 @@ export const navGroups: SidebarNavGroup[] = [
   },
 ];
 
-export const navLinks: SidebarNavItem[] = [
-  ...navGroups.flatMap((group) =>
+const staffNavGroups: SidebarNavGroup[] = [
+  {
+    label: 'Operasional',
+    items: [
+      {
+        title: 'Tugas Saya',
+        path: '/workspace/tasks',
+        icon: <ClipboardListIcon />,
+      },
+    ],
+  },
+];
+
+export function navGroupsForRole(roleName?: string): SidebarNavGroup[] {
+  return roleName === 'staff' ? staffNavGroups : navGroups;
+}
+
+function flattenNavItems(groups: SidebarNavGroup[]): SidebarNavItem[] {
+  return groups.flatMap((group) =>
     group.items.flatMap((item) =>
       item.subItems?.length ? [item, ...item.subItems] : [item],
     ),
-  ),
-];
+  );
+}
+
+export function navLinksForRole(roleName?: string): SidebarNavItem[] {
+  return flattenNavItems(navGroupsForRole(roleName));
+}
+
+export const navLinks: SidebarNavItem[] = flattenNavItems(navGroups);

@@ -223,6 +223,14 @@ func (s *authService) Register(ctx context.Context, input RegisterInput) (Sessio
 		return s.registerStaff(ctx, input, email, passwordHash, pinHash)
 	}
 
+	registered, err := s.emailRegistered(ctx, email)
+	if err != nil {
+		return SessionResult{}, err
+	}
+	if registered {
+		return SessionResult{}, ErrEmailTaken
+	}
+
 	store := model.Store{Name: strings.TrimSpace(input.BusinessName), Plan: "free"}
 	store.Slug = s.uniqueSlug(ctx, store.Name)
 	store, err = s.stores.Create(ctx, store)
@@ -232,12 +240,6 @@ func (s *authService) Register(ctx context.Context, input RegisterInput) (Sessio
 
 	if err := s.roles.EnsureSystemRoles(ctx, store.ID); err != nil {
 		return SessionResult{}, err
-	}
-
-	if _, exists, err := s.users.FindByEmail(ctx, store.ID, email); err != nil {
-		return SessionResult{}, err
-	} else if exists {
-		return SessionResult{}, ErrEmailTaken
 	}
 
 	created, err := s.users.Create(ctx, store.ID, model.User{
@@ -293,6 +295,13 @@ func (s *authService) registerStaff(ctx context.Context, input RegisterInput, em
 	}
 	if invite.Email != "" && !strings.EqualFold(invite.Email, email) {
 		return SessionResult{}, ErrInviteEmailMismatch
+	}
+	registered, err := s.emailRegistered(ctx, email)
+	if err != nil {
+		return SessionResult{}, err
+	}
+	if registered {
+		return SessionResult{}, ErrEmailTaken
 	}
 	store, found, err := s.stores.FindByID(ctx, invite.StoreID)
 	if err != nil {
@@ -493,6 +502,14 @@ func (s *authService) storeFromInvite(ctx context.Context, code string) (model.S
 }
 
 var slugInvalid = regexp.MustCompile(`[^a-z0-9]+`)
+
+func (s *authService) emailRegistered(ctx context.Context, email string) (bool, error) {
+	matches, err := s.users.FindByEmailGlobal(ctx, email)
+	if err != nil {
+		return false, err
+	}
+	return len(matches) > 0, nil
+}
 
 func (s *authService) uniqueSlug(ctx context.Context, name string) string {
 	base := strings.Trim(slugInvalid.ReplaceAllString(strings.ToLower(name), "-"), "-")

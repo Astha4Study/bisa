@@ -2,7 +2,7 @@
 
 import { SettingsIcon } from 'lucide-react';
 import { AppSearch } from '@/components/app-search';
-import { navGroups } from '@/components/app-shared';
+import { navGroupsForRole } from '@/components/app-shared';
 import { CustomTrigger } from '@/components/custom-trigger';
 import { Logo } from '@/components/icon';
 import { Link } from '@/components/link';
@@ -20,9 +20,13 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from '@/components/ui/sidebar';
+import { getSession } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
 export function AppSidebar({ pathname }: { pathname?: string }) {
+  const roleName = getSession()?.role?.name;
+  const groups = navGroupsForRole(roleName);
+
   return (
     <Sidebar
       className={cn(
@@ -47,7 +51,7 @@ export function AppSidebar({ pathname }: { pathname?: string }) {
         <SidebarGroup>
           <AppSearch />
         </SidebarGroup>
-        {navGroups.map((group) => (
+        {groups.map((group) => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel className="font-label text-xs font-normal tracking-wide group-data-[collapsible=icon]:pointer-events-none">
               {group.label}
@@ -73,15 +77,17 @@ export function AppSidebar({ pathname }: { pathname?: string }) {
       <SidebarFooter className="px-4">
         <div className="flex items-center pt-4 pb-2">
           <ThemeSwitcher />
-          <Button
-            className="text-muted-foreground"
-            nativeButton={false}
-            render={<Link to="/workspace/policy" />}
-            size="icon-sm"
-            variant="ghost"
-          >
-            <SettingsIcon />
-          </Button>
+          {roleName !== 'staff' ? (
+            <Button
+              className="text-muted-foreground"
+              nativeButton={false}
+              render={<Link to="/workspace/policy" />}
+              size="icon-sm"
+              variant="ghost"
+            >
+              <SettingsIcon />
+            </Button>
+          ) : null}
         </div>
       </SidebarFooter>
       <SidebarRail />

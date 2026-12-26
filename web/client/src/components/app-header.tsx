@@ -1,5 +1,5 @@
 import { BellIcon, HelpCircleIcon } from 'lucide-react';
-import { navLinks } from '@/components/app-shared';
+import { navLinksForRole } from '@/components/app-shared';
 import { CustomTrigger } from '@/components/custom-trigger';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -10,9 +10,12 @@ import {
 } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
+import { getSession } from '@/lib/auth';
 
 export function AppHeader({ pathname }: { pathname?: string }) {
-  const activeItem = navLinks.find((item) => item.path === pathname);
+  const activeItem = navLinksForRole(getSession()?.role?.name).find(
+    (item) => item.path === pathname,
+  );
 
   return (
     <header className="sticky top-0 z-50 flex h-(--app-header-height) w-full shrink-0 items-center justify-between gap-2 border-b bg-background px-4 font-sans md:px-6">

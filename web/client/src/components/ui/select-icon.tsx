@@ -29,23 +29,26 @@ export function SelectIcon({
   value,
   onValueChange,
   className,
+  disabled,
 }: {
   items: SelectIconItem[];
   value: string;
   onValueChange: (value: string) => void;
   className?: string;
+  disabled?: boolean;
 }) {
   const selected = items.find((item) => item.value === value) ?? items[0];
 
   return (
     <Select
+      disabled={disabled}
       items={items}
       onValueChange={(next: SelectIconItem | null) => {
         if (next) onValueChange(next.value);
       }}
       value={selected}
     >
-      <SelectTrigger className={className}>
+      <SelectTrigger className={className} disabled={disabled}>
         <SelectValue>
           {(item: SelectIconItem) => (
             <span className="flex items-center gap-2">

@@ -52,13 +52,14 @@ export type ApiFailure = {
   details?: { field?: string; message: string }[];
 };
 
-const TOKEN_KEY = "bisa.session.token";
-const DRAFT_KEY = "bisa.register.draft";
-const SESSION_KEY = "bisa.session";
+const TOKEN_KEY = 'bisa.session.token';
+const DRAFT_KEY = 'bisa.register.draft';
+const SESSION_KEY = 'bisa.session';
+const DEVICE_KEY = 'bisa.desktop.connected';
 
 // API base URL: same origin by default (Go serves the build), overridable at
 // build time via VITE_API_URL / PUBLIC_API_URL for the Rsbuild dev server.
-const API_BASE = (import.meta.env.PUBLIC_API_URL as string | undefined) ?? "";
+const API_BASE = (import.meta.env.PUBLIC_API_URL as string | undefined) ?? '';
 
 export class ApiError extends Error {
   status: number;
@@ -67,7 +68,7 @@ export class ApiError extends Error {
 
   constructor(status: number, failure: ApiFailure) {
     super(failure.message);
-    this.name = "ApiError";
+    this.name = 'ApiError';
     this.status = status;
     this.code = failure.code;
     this.details = failure.details;
@@ -82,19 +83,25 @@ function readEnvelope<T>(status: number, payload: unknown): T {
   };
 
   if (!envelope.success) {
-    throw new ApiError(status, envelope.error ?? { code: "UNKNOWN", message: "Permintaan gagal." });
+    throw new ApiError(
+      status,
+      envelope.error ?? { code: 'UNKNOWN', message: 'Permintaan gagal.' },
+    );
   }
   return envelope.data as T;
 }
 
-export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
   const token = getToken();
   const headers = new Headers(options.headers);
-  if (!headers.has("Content-Type") && options.body) {
-    headers.set("Content-Type", "application/json");
+  if (!headers.has('Content-Type') && options.body) {
+    headers.set('Content-Type', 'application/json');
   }
   if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
+    headers.set('Authorization', `Bearer ${token}`);
   }
 
   const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
@@ -114,7 +121,10 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     if (response.status === 401 && token) {
       clearSession();
     }
-    throw new ApiError(response.status, envelope?.error ?? { code: "UNKNOWN", message: "Permintaan gagal." });
+    throw new ApiError(
+      response.status,
+      envelope?.error ?? { code: 'UNKNOWN', message: 'Permintaan gagal.' },
+    );
   }
   return readEnvelope<T>(response.status, payload);
 }
@@ -123,13 +133,13 @@ export async function register(input: {
   name: string;
   email: string;
   password: string;
-  role: "owner" | "staff";
+  role: 'owner' | 'staff';
   business_name?: string;
   approval_pin?: string;
   invite_code?: string;
 }): Promise<Session> {
-  const session = await apiRequest<Session>("/api/v1/auth/register", {
-    method: "POST",
+  const session = await apiRequest<Session>('/api/v1/auth/register', {
+    method: 'POST',
     body: JSON.stringify(input),
   });
   saveSession(session);
@@ -137,9 +147,12 @@ export async function register(input: {
   return session;
 }
 
-export async function login(input: { email: string; password: string }): Promise<Session> {
-  const session = await apiRequest<Session>("/api/v1/auth/login", {
-    method: "POST",
+export async function login(input: {
+  email: string;
+  password: string;
+}): Promise<Session> {
+  const session = await apiRequest<Session>('/api/v1/auth/login', {
+    method: 'POST',
     body: JSON.stringify(input),
   });
   saveSession(session);
@@ -148,22 +161,26 @@ export async function login(input: { email: string; password: string }): Promise
 
 export async function logout(): Promise<void> {
   try {
-    await apiRequest<void>("/api/v1/auth/logout", { method: "POST" });
+    await apiRequest<void>('/api/v1/auth/logout', { method: 'POST' });
   } finally {
     clearSession();
   }
 }
 
-export async function me(): Promise<{ user: Session["user"]; store: Session["store"]; role: Session["role"] }> {
-  return apiRequest("/api/v1/auth/me");
+export async function me(): Promise<{
+  user: Session['user'];
+  store: Session['store'];
+  role: Session['role'];
+}> {
+  return apiRequest('/api/v1/auth/me');
 }
 
 export function googleAuthUrl(desktop = false, invite?: string): string {
   const params = new URLSearchParams();
-  if (desktop) params.set("desktop", "1");
-  if (invite) params.set("invite", invite);
+  if (desktop) params.set('desktop', '1');
+  if (invite) params.set('invite', invite);
   const query = params.toString();
-  return `${API_BASE}/api/v1/auth/google${query ? `?${query}` : ""}`;
+  return `${API_BASE}/api/v1/auth/google${query ? `?${query}` : ''}`;
 }
 
 export type Invitation = {
@@ -174,36 +191,42 @@ export type Invitation = {
   link?: string;
 };
 
-export async function updateStoreProfile(input: { name: string; type: string; address: string }): Promise<Session["store"]> {
-  return apiRequest<Session["store"]>("/api/v1/store", {
-    method: "PUT",
+export async function updateStoreProfile(input: {
+  name: string;
+  type: string;
+  address: string;
+}): Promise<Session['store']> {
+  return apiRequest<Session['store']>('/api/v1/store', {
+    method: 'PUT',
     body: JSON.stringify(input),
   });
 }
 
-export function landingPathFor(session: Pick<Session, "role" | "store">): string {
+export function landingPathFor(
+  session: Pick<Session, 'role' | 'store'>,
+): string {
   const roleName = session.role?.name;
-  if (roleName === "staff") {
-    return "/workspace/tasks";
+  if (roleName === 'staff') {
+    return '/workspace/tasks';
   }
-  if (roleName === "owner" || roleName === "admin") {
-    if (!session.store?.type || !session.store?.address) {
-      return "/onboarding";
-    }
-    return "/workspace";
+  if (roleName === 'owner' && (!session.store?.name || !session.store?.type)) {
+    return '/onboarding';
   }
-  return "/workspace";
+  return '/workspace';
 }
 
-export async function createInvitation(input: { email: string; permissions: string[] }): Promise<Invitation> {
-  return apiRequest<Invitation>("/api/v1/invitations", {
-    method: "POST",
+export async function createInvitation(input: {
+  email: string;
+  permissions: string[];
+}): Promise<Invitation> {
+  return apiRequest<Invitation>('/api/v1/invitations', {
+    method: 'POST',
     body: JSON.stringify(input),
   });
 }
 
 export async function listInvitations(): Promise<Invitation[]> {
-  return apiRequest<Invitation[]>("/api/v1/invitations");
+  return apiRequest<Invitation[]>('/api/v1/invitations');
 }
 
 // desktopAuthUrl builds the custom-scheme URL that hands the session token to
@@ -218,16 +241,26 @@ export async function completeGoogleLogin(token: string): Promise<Session> {
   });
   const envelope = (await response.json().catch(() => null)) as {
     success?: boolean;
-    data?: { user: Session["user"]; store: Session["store"]; role: Session["role"] };
+    data?: {
+      user: Session['user'];
+      store: Session['store'];
+      role: Session['role'];
+    };
     error?: ApiFailure;
   } | null;
   if (!response.ok || !envelope?.success || !envelope.data) {
-    throw new ApiError(response.status, envelope?.error ?? { code: "GOOGLE_FAILED", message: "Gagal masuk dengan Google." });
+    throw new ApiError(
+      response.status,
+      envelope?.error ?? {
+        code: 'GOOGLE_FAILED',
+        message: 'Gagal masuk dengan Google.',
+      },
+    );
   }
   const { user, store, role } = envelope.data;
   const session: Session = {
     token,
-    expires_at: "",
+    expires_at: '',
     user,
     store,
     role,
@@ -268,6 +301,12 @@ export function getSession(): Session | null {
 export function clearSession(): void {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(DEVICE_KEY);
+}
+
+// shortcut: pairing desktop belum diverifikasi server; ganti ke status dari API saat endpoint device tersedia.
+export function isDeviceConnected(): boolean {
+  return localStorage.getItem(DEVICE_KEY) === '1';
 }
 
 export function saveRegisterDraft(draft: RegisterDraft): void {

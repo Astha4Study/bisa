@@ -141,7 +141,7 @@ func (h *AuthHandler) GoogleCallback(c *fiber.Ctx) error {
 	}
 	result, err := h.service.GoogleLogin(c.UserContext(), code, inviteCode)
 	if err != nil {
-		return fail("google_failed")
+		return fail(googleCallbackErrorCode(err))
 	}
 	redirect := frontend + "/google-callback?token=" + url.QueryEscape(result.Token)
 	if desktop {
@@ -239,28 +239,43 @@ func (h *AuthHandler) Logout(c *fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
+func googleCallbackErrorCode(err error) string {
+	switch {
+	case errors.Is(err, service.ErrEmailTaken):
+		return "email_registered"
+	case errors.Is(err, service.ErrInviteEmailMismatch):
+		return "invite_email_mismatch"
+	case errors.Is(err, service.ErrInviteCodeInvalid), errors.Is(err, service.ErrInviteCodeNeeded), errors.Is(err, repository.ErrStoreNotFound):
+		return "invite_invalid"
+	case errors.Is(err, service.ErrInvalidCredentials):
+		return "account_inactive"
+	default:
+		return "google_failed"
+	}
+}
+
 func handleAuthError(c *fiber.Ctx, err error) error {
 	switch {
 	case errors.Is(err, service.ErrEmailTaken):
-		return response.Fail(c, fiber.StatusConflict, "EMAIL_TAKEN", "email is already registered for this store")
+		return response.Fail(c, fiber.StatusConflict, "EMAIL_TAKEN", "Email ini sudah terdaftar. Gunakan email lain untuk bergabung, atau masuk dengan akun yang ada.")
 	case errors.Is(err, service.ErrInvalidRole):
 		return response.Fail(c, fiber.StatusUnprocessableEntity, "INVALID_ROLE", "role must be one of: owner, staff")
 	case errors.Is(err, service.ErrInvalidPIN):
 		return response.Fail(c, fiber.StatusUnprocessableEntity, "INVALID_PIN", "approval pin must contain 4 to 6 digits")
 	case errors.Is(err, service.ErrInviteCodeNeeded):
-		return response.Fail(c, fiber.StatusUnprocessableEntity, "INVITE_CODE_REQUIRED", "staff registration requires an invite code")
+		return response.Fail(c, fiber.StatusUnprocessableEntity, "INVITE_CODE_REQUIRED", "Pendaftaran staf wajib memakai link undangan dari pemilik usaha.")
 	case errors.Is(err, service.ErrInviteCodeInvalid):
-		return response.Fail(c, fiber.StatusUnauthorized, "INVITE_CODE_INVALID", "invite code is invalid, expired, or already used")
+		return response.Fail(c, fiber.StatusUnauthorized, "INVITE_CODE_INVALID", "Link undangan tidak valid atau sudah kedaluwarsa. Minta link baru dari pemilik usaha.")
 	case errors.Is(err, service.ErrInviteEmailMismatch):
-		return response.Fail(c, fiber.StatusUnprocessableEntity, "INVITE_EMAIL_MISMATCH", "email does not match the invitation")
+		return response.Fail(c, fiber.StatusUnprocessableEntity, "INVITE_EMAIL_MISMATCH", "Email tidak cocok dengan email yang diundang.")
 	case errors.Is(err, service.ErrInvalidCredentials):
-		return response.Fail(c, fiber.StatusUnauthorized, "INVALID_CREDENTIALS", "email or password is incorrect")
+		return response.Fail(c, fiber.StatusUnauthorized, "INVALID_CREDENTIALS", "Email atau kata sandi salah.")
 	case errors.Is(err, service.ErrStoreRequired):
-		return response.Fail(c, fiber.StatusConflict, "STORE_REQUIRED", "email is used in more than one workspace; specify store_slug")
+		return response.Fail(c, fiber.StatusConflict, "STORE_REQUIRED", "Email ini terdaftar di lebih dari satu usaha; tentukan usaha yang ingin dibuka.")
 	case errors.Is(err, service.ErrInvalidPassword):
 		return response.Fail(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "password must contain between 8 and 72 bytes")
 	case errors.Is(err, repository.ErrStoreNotFound):
-		return response.Fail(c, fiber.StatusUnauthorized, "INVITE_CODE_INVALID", "invite code points to a workspace that no longer exists")
+		return response.Fail(c, fiber.StatusUnauthorized, "INVITE_CODE_INVALID", "Link undangan tidak valid atau usaha sudah tidak tersedia.")
 	default:
 		return err
 	}

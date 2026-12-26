@@ -19,13 +19,15 @@ import (
 // InvitationHandler creates and lists staff invitations for the owner.
 type InvitationHandler struct {
 	invites     repository.InviteRepository
+	users       repository.UserRepository
 	validator   *validator.Validator
 	frontendURL string
 }
 
-func NewInvitationHandler(invites repository.InviteRepository, v *validator.Validator, frontendURL string) *InvitationHandler {
+func NewInvitationHandler(invites repository.InviteRepository, users repository.UserRepository, v *validator.Validator, frontendURL string) *InvitationHandler {
 	return &InvitationHandler{
 		invites:     invites,
+		users:       users,
 		validator:   v,
 		frontendURL: strings.TrimRight(frontendURL, "/"),
 	}
@@ -77,6 +79,15 @@ func (h *InvitationHandler) Create(c *fiber.Ctx) error {
 		}
 	}
 
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	registered, err := h.users.FindByEmailGlobal(c.UserContext(), email)
+	if err != nil {
+		return err
+	}
+	if len(registered) > 0 {
+		return response.Fail(c, fiber.StatusConflict, "EMAIL_TAKEN", "Email ini sudah terdaftar. Gunakan email lain untuk bergabung, atau masuk dengan akun yang ada.")
+	}
+
 	buf := make([]byte, 32)
 	if _, err := rand.Read(buf); err != nil {
 		return err
@@ -86,7 +97,7 @@ func (h *InvitationHandler) Create(c *fiber.Ctx) error {
 	invite, err := h.invites.Create(c.UserContext(), model.StoreInvite{
 		StoreID:     principal.Store.ID,
 		CreatedBy:   principal.User.ID,
-		Email:       strings.ToLower(strings.TrimSpace(req.Email)),
+		Email:       email,
 		Permissions: permissions,
 		ExpiresAt:   time.Now().UTC().Add(24 * time.Hour),
 		MaxUses:     1,

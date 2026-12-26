@@ -1,9 +1,8 @@
 'use client';
 
-import { LogOutIcon, SettingsIcon, UserIcon } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
+import { LogOutIcon, SettingsIcon, UserIcon } from 'lucide-react';
 import { Link } from '@/components/link';
-import { getSession, logout } from '@/lib/auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -14,10 +13,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { getSession, logout } from '@/lib/auth';
 
 export function NavUser() {
   const navigate = useNavigate();
   const session = getSession();
+  const roleName = session?.role?.name;
   const user = {
     name: session?.user.name || 'Owner UMKM',
     email: session?.user.email || 'owner@bisa.app',
@@ -25,7 +26,11 @@ export function NavUser() {
   };
 
   const keluar = async () => {
-    await logout();
+    try {
+      await logout();
+    } catch {
+      // Sesi lokal sudah dibersihkan oleh logout().
+    }
     await navigate({ to: '/' });
   };
 
@@ -62,17 +67,21 @@ export function NavUser() {
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem render={<Link to="/workspace" />}>
-            <UserIcon />
-            Akun &amp; Policy
-          </DropdownMenuItem>
-          <DropdownMenuItem render={<Link to="/workspace" />}>
-            <SettingsIcon />
-            Pengaturan
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
+        {roleName !== 'staff' ? (
+          <>
+            <DropdownMenuGroup>
+              <DropdownMenuItem render={<Link to="/workspace" />}>
+                <UserIcon />
+                Akun &amp; Policy
+              </DropdownMenuItem>
+              <DropdownMenuItem render={<Link to="/workspace" />}>
+                <SettingsIcon />
+                Pengaturan
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
         <DropdownMenuGroup>
           <DropdownMenuItem onClick={() => void keluar()}>
             <LogOutIcon />

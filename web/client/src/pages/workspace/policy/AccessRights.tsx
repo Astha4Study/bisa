@@ -1,174 +1,196 @@
-import { ShieldCheckIcon, UserPlusIcon } from "lucide-react";
-import { useState } from "react";
-import { ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
-import { Input } from "@/components/ui/input";
-import { SelectBasic } from "@/components/ui/select-basic";
-import { cn } from "@/lib/utils";
+import { useEffect, useState } from "react";
+import HakAksesIllustration from "@/assets/illustration/hak-akses-illustration.png";
+import { apiRequest, getSession, listInvitations } from "@/lib/auth";
 
-type KunciIzin = "pos" | "approve" | "policy";
-
-type Peran = {
+type Anggota = {
   id: string;
-  nama: string;
-  keterangan: string;
-  terkunci?: boolean;
-  izin: Record<KunciIzin, string>;
+  name: string;
+  email: string;
+  role: string;
+  is_active: boolean;
 };
 
-type Kolom = {
-  kunci: KunciIzin;
-  judul: string;
-  teksTerkunci: string;
-  opsi: { value: string; label: string }[];
+type Undangan = {
+  id: string;
+  email: string;
+  permissions: string[];
+  expires_at: string;
 };
 
-const kolom: Kolom[] = [
-  {
-    kunci: "pos",
-    judul: "Baca POS Lokal",
-    teksTerkunci: "Diizinkan",
-    opsi: [
-      { value: "full", label: "Penuh" },
-      { value: "shift", label: "Terbatas Shift" },
-      { value: "stock", label: "Stok Saja" },
-      { value: "deny", label: "Ditolak" },
-    ],
-  },
-  {
-    kunci: "approve",
-    judul: "Approve Gate & PIN",
-    teksTerkunci: "Penuh (PIN)",
-    opsi: [
-      { value: "pin", label: "Butuh PIN Owner" },
-      { value: "deny", label: "Ditolak" },
-    ],
-  },
-  {
-    kunci: "policy",
-    judul: "Ubah Policy",
-    teksTerkunci: "Diizinkan",
-    opsi: [
-      { value: "allow", label: "Diizinkan" },
-      { value: "deny", label: "Ditolak" },
-    ],
-  },
+const opsiIzin = [
+  { value: "transaksi", label: "Mencatat transaksi" },
+  { value: "stok", label: "Mengelola stok barang" },
+  { value: "tagihan", label: "Mengelola tagihan" },
 ];
 
-const peranAwal: Peran[] = [
-  {
-    id: "owner",
-    nama: "Owner (Pak Budi)",
-    keterangan: "Akses utama terkunci",
-    terkunci: true,
-    izin: { pos: "full", approve: "pin", policy: "allow" },
-  },
-  {
-    id: "kasir",
-    nama: "Kasir Shift",
-    keterangan: "Operasional kasir harian",
-    izin: { pos: "shift", approve: "deny", policy: "deny" },
-  },
-  {
-    id: "gudang",
-    nama: "Admin Gudang",
-    keterangan: "Stok & draf PO pemasok",
-    izin: { pos: "stock", approve: "deny", policy: "deny" },
-  },
-];
+const labelIzin: Record<string, string> = Object.fromEntries(opsiIzin.map((item) => [item.value, item.label]));
+
+function formatBerlaku(value: string): string {
+  return new Date(value).toLocaleString("id-ID", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 export default function AccessRights() {
-  const [daftarPeran, setDaftarPeran] = useState<Peran[]>(peranAwal);
-  const [panelBuka, setPanelBuka] = useState(false);
-  const [namaPeran, setNamaPeran] = useState("");
+  const session = getSession();
+  const [anggota, setAnggota] = useState<Anggota[]>([]);
+  const [undangan, setUndangan] = useState<Undangan[]>([]);
+  const [memuat, setMemuat] = useState(true);
+  const [galat, setGalat] = useState<string | null>(null);
 
-  const ubahIzin = (idPeran: string, kunci: KunciIzin, nilai: string) => {
-    setDaftarPeran((prev) => prev.map((peran) => (peran.id === idPeran ? { ...peran, izin: { ...peran.izin, [kunci]: nilai } } : peran)));
-  };
+  useEffect(() => {
+    let batal = false;
+    Promise.all([apiRequest<Anggota[]>("/api/v1/users"), listInvitations()])
+      .then(([daftarAnggota, daftarUndangan]) => {
+        if (batal) return;
+        setAnggota(daftarAnggota);
+        setUndangan(daftarUndangan);
+      })
+      .catch(() => {
+        if (batal) return;
+        setGalat("Gagal memuat data staf.");
+      })
+      .finally(() => {
+        if (!batal) setMemuat(false);
+      });
+    return () => {
+      batal = true;
+    };
+  }, []);
 
-  const simpanPeran = () => {
-    const nama = namaPeran.trim();
-    if (!nama) return;
-    setDaftarPeran((prev) => [
-      ...prev,
-      {
-        id: `peran-${Date.now()}`,
-        nama,
-        keterangan: "Peran kustom",
-        izin: { pos: "deny", approve: "deny", policy: "deny" },
-      },
-    ]);
-    setNamaPeran("");
-    setPanelBuka(false);
-  };
-
-  const batalPeran = () => {
-    setNamaPeran("");
-    setPanelBuka(false);
-  };
+  const owner =
+    anggota.find((item) => item.role === "owner") ??
+    (session
+      ? {
+          id: session.user.id,
+          name: session.user.name,
+          email: session.user.email,
+          role: "owner",
+          is_active: session.user.is_active,
+        }
+      : null);
+  const staf = anggota.filter((item) => item.role !== "owner");
+  const emailTerdaftar = new Set(anggota.map((item) => item.email.toLowerCase()));
+  const undanganMenunggu = undangan.filter((item) => !emailTerdaftar.has(item.email.toLowerCase()) && new Date(item.expires_at).getTime() > Date.now());
 
   return (
     <section className="flex flex-col rounded-lg border bg-card px-5 pt-5 pb-2 shadow-sm lg:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-        <div className="flex items-center gap-2">
-          <ShieldCheckIcon className="size-4 text-foreground" />
-          <h2 className="font-title text-base font-semibold tracking-tight text-foreground">Hak Akses Peran (RBAC)</h2>
-        </div>
         <div className="flex items-center gap-3">
-          <span className="font-label text-xs tabular-nums text-muted-foreground">{daftarPeran.length} Peran Aktif</span>
-          <ButtonPrimary onClick={() => setPanelBuka(true)} type="button">
-            <UserPlusIcon className="size-4" />
-            Peran Baru
-          </ButtonPrimary>
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-md border bg-muted/40 p-1">
+            <img alt="Ikon perisai hak akses BISA" className="size-full object-contain [image-rendering:pixelated]" height={44} src={HakAksesIllustration} width={44} />
+          </div>
+          <div className="flex flex-col">
+            <h2 className="font-title text-base font-semibold tracking-tight text-foreground">Hak Akses &amp; Peran</h2>
+            <span className="font-sans text-xs text-muted-foreground">Daftar staf dan hak aksesnya. Penambahan staf dilakukan dari aplikasi desktop.</span>
+          </div>
         </div>
       </div>
 
-      {panelBuka && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/40 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Input className="h-8 w-56 rounded-sm font-label text-xs" onChange={(event) => setNamaPeran(event.target.value)} placeholder="Nama peran (mis. Supervisor)" value={namaPeran} />
-            <ButtonPrimary disabled={namaPeran.trim() === ""} onClick={simpanPeran} type="button">
-              Simpan
-            </ButtonPrimary>
-          </div>
-          <ButtonSecondary onClick={batalPeran} type="button">
-            Batal
-          </ButtonSecondary>
-        </div>
-      )}
+      {galat ? (
+        <p className="mt-3 rounded-sm border border-red-300 bg-red-50 px-3 py-2 font-sans text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300" role="alert">
+          {galat}
+        </p>
+      ) : null}
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-160 border-collapse text-left">
           <thead>
             <tr className="border-b">
               <th className="py-3 pr-4" scope="col">
-                <span className="font-label text-xs text-muted-foreground">Peran</span>
+                <span className="font-label text-xs text-muted-foreground">Nama</span>
               </th>
-              {kolom.map((item, index) => (
-                <th className={cn("py-3", index === kolom.length - 1 ? "pl-3" : "px-3")} key={item.kunci} scope="col">
-                  <span className="font-label text-xs text-muted-foreground">{item.judul}</span>
-                </th>
-              ))}
+              <th className="px-3 py-3" scope="col">
+                <span className="font-label text-xs text-muted-foreground">Email</span>
+              </th>
+              <th className="px-3 py-3" scope="col">
+                <span className="font-label text-xs text-muted-foreground">Kedudukan</span>
+              </th>
+              <th className="px-3 py-3" scope="col">
+                <span className="font-label text-xs text-muted-foreground">Status</span>
+              </th>
+              <th className="py-3 pl-3" scope="col">
+                <span className="font-label text-xs text-muted-foreground">Akses</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y">
-            {daftarPeran.map((peran) => (
-              <tr key={peran.id}>
-                <td className="py-3.5 pr-4">
-                  <div className="flex flex-col">
-                    <span className="font-sans text-sm font-medium text-foreground">{peran.nama}</span>
-                    <span className="font-label text-xs text-muted-foreground">{peran.keterangan}</span>
-                  </div>
+            {memuat ? (
+              <tr>
+                <td className="py-4 font-label text-xs text-muted-foreground" colSpan={5}>
+                  Memuat data staf…
                 </td>
-                {kolom.map((item, index) => (
-                  <td className={cn("py-3.5", index === kolom.length - 1 ? "pl-3" : "px-3")} key={item.kunci}>
-                    {peran.terkunci ? <span className="font-label text-xs text-emerald-700 dark:text-emerald-300">{item.teksTerkunci}</span> : <SelectBasic className="h-8 rounded-sm bg-card" items={item.opsi} onValueChange={(nilai) => ubahIzin(peran.id, item.kunci, nilai)} value={peran.izin[item.kunci]} />}
-                  </td>
-                ))}
               </tr>
-            ))}
+            ) : null}
+            {!memuat && owner ? (
+              <tr>
+                <td className="py-3.5 pr-4">
+                  <span className="font-sans text-sm font-medium text-foreground">{owner.name}</span>
+                </td>
+                <td className="px-3 py-3.5">
+                  <span className="font-label text-xs text-muted-foreground">{owner.email}</span>
+                </td>
+                <td className="px-3 py-3.5">
+                  <span className="inline-flex items-center rounded-sm border border-blue-200 bg-blue-50 px-2 py-0.5 font-label text-xs text-blue-700 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-300">Pemilik Usaha</span>
+                </td>
+                <td className="px-3 py-3.5">
+                  <span className="font-label text-xs text-emerald-700 dark:text-emerald-300">{owner.is_active ? "Aktif" : "Nonaktif"}</span>
+                </td>
+                <td className="py-3.5 pl-3">
+                  <span className="font-sans text-sm text-muted-foreground">Akses penuh ke semua pengaturan</span>
+                </td>
+              </tr>
+            ) : null}
+            {!memuat
+              ? staf.map((item) => (
+                  <tr key={item.id}>
+                    <td className="py-3.5 pr-4">
+                      <span className="font-sans text-sm font-medium text-foreground">{item.name}</span>
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <span className="font-label text-xs text-muted-foreground">{item.email}</span>
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <span className="inline-flex items-center rounded-sm border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-label text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">Staf</span>
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <span className={item.is_active ? "font-label text-xs text-emerald-700 dark:text-emerald-300" : "font-label text-xs text-muted-foreground"}>{item.is_active ? "Aktif" : "Nonaktif"}</span>
+                    </td>
+                    <td className="py-3.5 pl-3">
+                      <span className="font-sans text-sm text-muted-foreground">Operasional harian &amp; tugas agen, tanpa kelola pengguna/aturan</span>
+                    </td>
+                  </tr>
+                ))
+              : null}
+            {!memuat && staf.length === 0 ? (
+              <tr>
+                <td className="py-4 font-sans text-sm text-muted-foreground" colSpan={5}>
+                  Belum ada staf yang terdaftar.
+                </td>
+              </tr>
+            ) : null}
           </tbody>
         </table>
       </div>
+
+      {undanganMenunggu.length > 0 ? (
+        <div className="border-t py-3">
+          <p className="font-label text-xs text-muted-foreground">Undangan menunggu diterima</p>
+          <ul className="mt-2 flex flex-col gap-1.5">
+            {undanganMenunggu.map((item) => (
+              <li className="flex flex-wrap items-center gap-x-2 gap-y-1 font-sans text-sm text-foreground" key={item.id}>
+                <span>{item.email}</span>
+                <span className="font-label text-xs text-muted-foreground">
+                  • {item.permissions.length > 0 ? item.permissions.map((kunci) => labelIzin[kunci] ?? kunci).join(", ") : "Akses dasar staf"} • berlaku sampai {formatBerlaku(item.expires_at)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </section>
   );
 }

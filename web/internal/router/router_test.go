@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -50,11 +51,13 @@ type sessionPayload struct {
 
 func newTestApp(t *testing.T) *fiber.App {
 	t.Helper()
+	users := repository.NewInMemoryUserRepository()
+	roles := repository.NewInMemoryRoleRepository()
 	return router.New(testConfig(), router.Dependencies{
-		Users:          repository.NewInMemoryUserRepository(),
+		Users:          users,
 		Stores:         repository.NewInMemoryStoreRepository(),
-		Roles:          repository.NewInMemoryRoleRepository(),
-		Invites:        repository.NewInMemoryInviteRepository(),
+		Roles:          roles,
+		Invites:        repository.NewInMemoryInviteRepositoryWithUsers(users, roles),
 		Sessions:       repository.NewInMemorySessionRepository(),
 		SessionTTL:     time.Hour,
 		DefaultStoreID: "00000000-0000-4000-8000-000000000001",
@@ -414,6 +417,188 @@ func TestDuplicateEmail(t *testing.T) {
 	}
 	if body.Error == nil || body.Error.Code != "EMAIL_TAKEN" {
 		t.Fatalf("duplicate create: want EMAIL_TAKEN, got %+v", body.Error)
+	}
+}
+
+type invitationPayload struct {
+	ID    string `json:"id"`
+	Email string `json:"email"`
+	Link  string `json:"link"`
+}
+
+func createInvite(t *testing.T, app *fiber.App, ownerToken, email string) string {
+	t.Helper()
+
+	resp, body := doAuthRequest(t, app, http.MethodPost, "/api/v1/invitations",
+		`{"email":"`+email+`","permissions":["transaksi"]}`, ownerToken)
+	if resp.StatusCode != fiber.StatusCreated {
+		t.Fatalf("create invite: want 201, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	var invite invitationPayload
+	if err := json.Unmarshal(body.Data, &invite); err != nil {
+		t.Fatalf("decode invite: %v", err)
+	}
+	u, err := url.Parse(invite.Link)
+	if err != nil {
+		t.Fatalf("parse invite link: %v", err)
+	}
+	code := u.Query().Get("invite")
+	if code == "" {
+		t.Fatalf("invite link missing code: %q", invite.Link)
+	}
+	return code
+}
+
+func TestStaffJoinsViaInviteAndCannotManageStore(t *testing.T) {
+	app := newTestApp(t)
+	owner := registerOwner(t, app, "budi@example.com")
+	code := createInvite(t, app, owner.Token, "siti@example.com")
+
+	resp, body := doRequest(t, app, http.MethodPost, "/api/v1/auth/register",
+		`{"name":"Siti","email":"siti@example.com","password":"bisa-test-password","role":"staff","invite_code":"`+code+`"}`)
+	if resp.StatusCode != fiber.StatusCreated {
+		t.Fatalf("register staff: want 201, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	var staff sessionPayload
+	if err := json.Unmarshal(body.Data, &staff); err != nil {
+		t.Fatalf("decode register staff: %v", err)
+	}
+	if staff.Role.Name != "staff" {
+		t.Fatalf("staff role: want staff, got %q", staff.Role.Name)
+	}
+	if staff.Store.ID != owner.Store.ID || staff.Store.Type != "" {
+		t.Fatalf("staff store: want owner store %s, got %+v", owner.Store.ID, staff.Store)
+	}
+
+	resp, body = doAuthRequest(t, app, http.MethodPut, "/api/v1/store",
+		`{"name":"Warung Siti","type":"ritel","address":"Jl. Melati 1"}`, staff.Token)
+	if resp.StatusCode != fiber.StatusForbidden {
+		t.Fatalf("staff update store: want 403, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	if body.Error == nil || body.Error.Code != "FORBIDDEN" {
+		t.Fatalf("staff update store: want FORBIDDEN, got %+v", body.Error)
+	}
+
+	resp, body = doAuthRequest(t, app, http.MethodPost, "/api/v1/invitations",
+		`{"email":"baru@example.com","permissions":["transaksi"]}`, staff.Token)
+	if resp.StatusCode != fiber.StatusForbidden {
+		t.Fatalf("staff create invite: want 403, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+
+	resp, body = doAuthRequest(t, app, http.MethodPut, "/api/v1/store",
+		`{"name":"Warung Bakso Berkah","type":"jasa","address":"Jl. Kenanga 2"}`, owner.Token)
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("owner update store: want 200, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+
+	resp, body = doAuthRequest(t, app, http.MethodGet, "/api/v1/auth/me", "", staff.Token)
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("staff me: want 200, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	var me struct {
+		Store model.Store `json:"store"`
+	}
+	if err := json.Unmarshal(body.Data, &me); err != nil {
+		t.Fatalf("decode staff me: %v", err)
+	}
+	if me.Store.Type != "jasa" || me.Store.Address != "Jl. Kenanga 2" {
+		t.Fatalf("store profile not persisted: %+v", me.Store)
+	}
+}
+
+func TestInviteRejectsRegisteredEmail(t *testing.T) {
+	app := newTestApp(t)
+	owner := registerOwner(t, app, "budi@example.com")
+	registerOwner(t, app, "siti@example.com")
+
+	for _, email := range []string{"budi@example.com", "siti@example.com"} {
+		resp, body := doAuthRequest(t, app, http.MethodPost, "/api/v1/invitations",
+			`{"email":"`+email+`","permissions":["transaksi"]}`, owner.Token)
+		if resp.StatusCode != fiber.StatusConflict {
+			t.Fatalf("invite %s: want 409, got %d (%+v)", email, resp.StatusCode, body.Error)
+		}
+		if body.Error == nil || body.Error.Code != "EMAIL_TAKEN" {
+			t.Fatalf("invite %s: want EMAIL_TAKEN, got %+v", email, body.Error)
+		}
+	}
+}
+
+func TestStaffRegistrationRejectsEmailRegisteredAfterInvite(t *testing.T) {
+	app := newTestApp(t)
+	owner := registerOwner(t, app, "budi@example.com")
+	code := createInvite(t, app, owner.Token, "calon@example.com")
+
+	calon := registerOwner(t, app, "calon@example.com")
+
+	resp, body := doRequest(t, app, http.MethodPost, "/api/v1/auth/register",
+		`{"name":"Calon","email":"calon@example.com","password":"bisa-test-password","role":"staff","invite_code":"`+code+`"}`)
+	if resp.StatusCode != fiber.StatusConflict {
+		t.Fatalf("register staff existing email: want 409, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	if body.Error == nil || body.Error.Code != "EMAIL_TAKEN" {
+		t.Fatalf("register staff existing email: want EMAIL_TAKEN, got %+v", body.Error)
+	}
+
+	resp, body = doRequest(t, app, http.MethodPost, "/api/v1/auth/login",
+		`{"email":"calon@example.com","password":"bisa-test-password"}`)
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("calon login: want 200, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	var logged sessionPayload
+	if err := json.Unmarshal(body.Data, &logged); err != nil {
+		t.Fatalf("decode calon login: %v", err)
+	}
+	if logged.Role.Name != "owner" || logged.Store.ID != calon.Store.ID {
+		t.Fatalf("calon account changed: want owner store %s, got %+v", calon.Store.ID, logged)
+	}
+}
+
+func TestStoreProfileValidationAndOptionalAddress(t *testing.T) {
+	app := newTestApp(t)
+	owner := registerOwner(t, app, "budi@example.com")
+
+	resp, body := doAuthRequest(t, app, http.MethodPut, "/api/v1/store",
+		`{"name":"Bengkel Maju","type":"Bengkel / Otomotif"}`, owner.Token)
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("custom type without address: want 200, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	var store model.Store
+	if err := json.Unmarshal(body.Data, &store); err != nil {
+		t.Fatalf("decode store: %v", err)
+	}
+	if store.Name != "Bengkel Maju" || store.Type != "Bengkel / Otomotif" || store.Address != "" {
+		t.Fatalf("unexpected store profile: %+v", store)
+	}
+
+	invalid := []struct {
+		name string
+		body string
+	}{
+		{name: "empty name", body: `{"name":"   ","type":"ritel"}`},
+		{name: "empty type", body: `{"name":"Bengkel Maju","type":"   "}`},
+		{name: "type too long", body: `{"name":"Bengkel Maju","type":"` + strings.Repeat("a", 101) + `"}`},
+		{name: "address too long", body: `{"name":"Bengkel Maju","type":"ritel","address":"` + strings.Repeat("a", 501) + `"}`},
+	}
+	for _, tc := range invalid {
+		resp, body := doAuthRequest(t, app, http.MethodPut, "/api/v1/store", tc.body, owner.Token)
+		if resp.StatusCode != fiber.StatusUnprocessableEntity {
+			t.Fatalf("%s: want 422, got %d (%+v)", tc.name, resp.StatusCode, body.Error)
+		}
+		if body.Error == nil || body.Error.Code != "VALIDATION_ERROR" {
+			t.Fatalf("%s: want VALIDATION_ERROR, got %+v", tc.name, body.Error)
+		}
+	}
+
+	resp, body = doAuthRequest(t, app, http.MethodPut, "/api/v1/store",
+		`{"name":"Bengkel Maju","type":"ritel","address":"Jl. Melati 1"}`, owner.Token)
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("update with address: want 200, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	if err := json.Unmarshal(body.Data, &store); err != nil {
+		t.Fatalf("decode store with address: %v", err)
+	}
+	if store.Address != "Jl. Melati 1" {
+		t.Fatalf("want address saved, got %+v", store)
 	}
 }
 

@@ -78,6 +78,13 @@ func (s *authService) registerGoogleStaff(ctx context.Context, email, name, invi
 	if invite.Email != "" && !strings.EqualFold(invite.Email, email) {
 		return SessionResult{}, ErrInviteEmailMismatch
 	}
+	registered, err := s.emailRegistered(ctx, email)
+	if err != nil {
+		return SessionResult{}, err
+	}
+	if registered {
+		return SessionResult{}, ErrEmailTaken
+	}
 	store, found, err := s.stores.FindByID(ctx, invite.StoreID)
 	if err != nil {
 		return SessionResult{}, err

@@ -22,11 +22,11 @@ func NewStoreHandler(svc service.StoreService, v *validator.Validator) *StoreHan
 
 type updateStoreRequest struct {
 	Name    string `json:"name" validate:"required,min=2,max=255"`
-	Type    string `json:"type" validate:"required,oneof=ritel jasa"`
-	Address string `json:"address" validate:"required,min=3,max=500"`
+	Type    string `json:"type" validate:"required,max=100"`
+	Address string `json:"address" validate:"omitempty,max=500"`
 }
 
-// Update changes the authenticated store's profile (currently the name).
+// Update changes the authenticated store's profile (name, type, optional address).
 func (h *StoreHandler) Update(c *fiber.Ctx) error {
 	principal, ok := middleware.Principal(c)
 	if !ok {
@@ -44,13 +44,16 @@ func (h *StoreHandler) Update(c *fiber.Ctx) error {
 	store, err := h.service.UpdateProfile(c.UserContext(), principal.Store.ID, req.Name, req.Type, req.Address)
 	if err != nil {
 		if errors.Is(err, service.ErrStoreNameRequired) {
-			return response.Fail(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "store name is required")
+			return response.Fail(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "Nama usaha wajib diisi.")
 		}
-		if errors.Is(err, service.ErrStoreTypeInvalid) {
-			return response.Fail(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "store type must be ritel or jasa")
+		if errors.Is(err, service.ErrStoreTypeRequired) {
+			return response.Fail(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "Jenis usaha wajib diisi.")
 		}
-		if errors.Is(err, service.ErrStoreAddressRequired) {
-			return response.Fail(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "store address is required")
+		if errors.Is(err, service.ErrStoreTypeTooLong) {
+			return response.Fail(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "Jenis usaha maksimal 100 karakter.")
+		}
+		if errors.Is(err, service.ErrStoreAddressTooLong) {
+			return response.Fail(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "Alamat maksimal 500 karakter.")
 		}
 		return err
 	}

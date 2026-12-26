@@ -4,10 +4,8 @@ import { Link } from '@/components/link';
 import { MobileNav } from '@/components/mobile-nav';
 import { ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
 import { useScroll } from '@/hooks/use-scroll';
+import { getToken } from '@/lib/auth';
 import { cn } from '@/lib/utils';
-
-// shortcut: auth belum ada, semua dianggap belum login. Ganti dengan state session saat auth siap.
-export const isLoggedIn = false;
 
 export const navLinks: {
   label: string;
@@ -34,6 +32,7 @@ export const navLinks: {
 
 export function Header() {
   const scrolled = useScroll(10);
+  const isLoggedIn = Boolean(getToken());
 
   return (
     <header

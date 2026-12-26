@@ -1,25 +1,19 @@
-import {
-  HandIcon,
-  LockIcon,
-  PercentIcon,
-  ReceiptTextIcon,
-  ShieldCheckIcon,
-} from 'lucide-react';
-import { useState } from 'react';
-import approvalIllustration from '@/assets/illustration/approval-illustration.png';
-import { ButtonDanger, ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
-import { Badge, Card, CardHeader } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { type GateDecision, validateGateDecision } from '@/lib/gate';
-import { permissionsFor, type Role } from '@/lib/rbac';
+import { ChevronRightIcon, HandIcon, LockIcon, ShieldCheckIcon, XIcon } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import approvalIllustration from "@/assets/illustration/approval-illustration.png";
+import { ButtonDanger, ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
+import { Badge, Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { validateGateDecision } from "@/lib/gate";
+import { permissionsFor, type Role } from "@/lib/rbac";
 
-type StatusTiket = 'Menunggu' | 'Disetujui' | 'Revisi' | 'Ditolak';
+// 'PIN' = kartu sudah disetujui di antrean dan menunggu PIN Owner.
+type StatusTiket = "Menunggu" | "PIN" | "Setujui" | "Tolak";
 
 interface Tiket {
   id: string;
   agent: string;
   waktu: string;
-  token: string;
   pemicu: string;
   title: string;
   primary: { label: string; value: string };
@@ -28,256 +22,316 @@ interface Tiket {
   status: StatusTiket;
 }
 
+// shortcut: tiket masih data lokal; ganti ke GET /approvals saat endpoint backend tersedia.
 const tiketAwal: Tiket[] = [
   {
-    id: 'tkt-892',
-    agent: 'POS & Audit Agent',
-    waktu: '16:15 WIB',
-    token: '890 tok',
-    pemicu: 'Pemicu Gate: Diskon Manual > 20%',
-    title: 'Anomali diskon manual 85% pada struk #TRX-892',
-    primary: { label: 'Dampak Finansial', value: 'Selisih Rp 127.500' },
-    secondary: { label: 'Sumber Shift', value: 'Kasir: Rina (Malam)' },
-    penalaran:
-      'Diskon 85% melampaui ambang 20% per struk. Struk ditahan sebelum diposting ke pembukuan.',
-    status: 'Menunggu',
+    id: "tkt-892",
+    agent: "POS & Audit Agent",
+    waktu: "16:15 WIB",
+    pemicu: "Pemicu Gate: Diskon Manual > 20%",
+    title: "Anomali diskon manual 85% pada struk #TRX-892",
+    primary: { label: "Dampak Finansial", value: "Selisih Rp 127.500" },
+    secondary: { label: "Sumber Shift", value: "Kasir: Rina (Malam)" },
+    penalaran: "Diskon 85% melampaui ambang 20% per struk. Struk ditahan sebelum diposting ke pembukuan.",
+    status: "Menunggu",
   },
   {
-    id: 'tkt-po',
-    agent: 'Inventory Agent',
-    waktu: '14:20 WIB',
-    token: '1.150 tok',
-    pemicu: 'Pemicu Gate: Nilai PO > Rp 500.000',
-    title: 'Ajukan draf PO restock daging sapi (+20 kg) ke Pemasok',
-    primary: { label: 'Estimasi Nilai PO', value: 'Rp 2.400.000' },
-    secondary: { label: 'Status Gudang', value: 'Sisa 3 kg (+20 kg)' },
-    penalaran:
-      'Stok daging sapi di bawah titik pesan ulang. Draf PO 20 kg disusun, menunggu PIN Owner.',
-    status: 'Menunggu',
+    id: "tkt-po",
+    agent: "Inventory Agent",
+    waktu: "14:20 WIB",
+    pemicu: "Pemicu Gate: Nilai PO > Rp 500.000",
+    title: "Ajukan draf PO restock daging sapi (+20 kg) ke Pemasok",
+    primary: { label: "Estimasi Nilai PO", value: "Rp 2.400.000" },
+    secondary: { label: "Status Gudang", value: "Sisa 3 kg (+20 kg)" },
+    penalaran: "Stok daging sapi di bawah titik pesan ulang. Draf PO 20 kg disusun, menunggu PIN Owner.",
+    status: "Menunggu",
   },
 ];
 
-const aturanGate = [
-  {
-    icon: <PercentIcon className="size-4 text-muted-foreground" />,
-    title: 'Diskon Kasir',
-    desc: 'Diskon > 20% per struk → tahan struk & minta PIN Owner.',
-  },
-  {
-    icon: <ReceiptTextIcon className="size-4 text-muted-foreground" />,
-    title: 'Draf PO Pemasok',
-    desc: 'Nilai PO > Rp 500.000 → tahan PO sebelum dikirim ke pemasok.',
-  },
-  {
-    icon: <HandIcon className="size-4 text-muted-foreground" />,
-    title: 'Broadcast WhatsApp',
-    desc: 'Broadcast > 10 kontak → tahan agar tidak terkirim ganda.',
-  },
-];
+// Batas waktu sesi PIN mengikuti best practice step-up auth: 5 menit.
+const PIN_MASA_BERLAKU = 5 * 60;
+
+const labelStatus: Record<StatusTiket, string> = {
+  Menunggu: "Ditahan",
+  PIN: "Menunggu PIN",
+  Setujui: "Disetujui",
+  Tolak: "Ditolak",
+};
+
+function formatSisa(detik: number) {
+  const menit = Math.floor(detik / 60);
+  const sisa = detik % 60;
+  return `${menit}:${String(sisa).padStart(2, "0")}`;
+}
 
 function badgeTone(status: StatusTiket) {
   switch (status) {
-    case 'Disetujui':
-      return 'emerald' as const;
-    case 'Ditolak':
-      return 'red' as const;
-    case 'Revisi':
-      return 'amber' as const;
+    case "Setujui":
+      return "emerald" as const;
+    case "Tolak":
+      return "red" as const;
+    case "PIN":
+      return "blue" as const;
     default:
-      return 'slate' as const;
+      return "amber" as const;
   }
 }
 
 export function ApprovalGate({ role }: { role: Role }) {
   const izin = permissionsFor(role);
   const [tiket, setTiket] = useState<Tiket[]>(tiketAwal);
-  const [pin, setPin] = useState('');
-  const [error, setError] = useState('');
+  const [langkah, setLangkah] = useState<"antrean" | "pin">("antrean");
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState("");
+  const [sisaDetik, setSisaDetik] = useState(PIN_MASA_BERLAKU);
 
-  function putuskan(id: string, keputusan: GateDecision) {
-    const hasil = validateGateDecision(role, pin, keputusan);
+  const menunggu = useMemo(() => tiket.filter((t) => t.status === "Menunggu"), [tiket]);
+  const menungguPin = useMemo(() => tiket.filter((t) => t.status === "PIN"), [tiket]);
+  const riwayat = useMemo(() => tiket.filter((t) => t.status === "Setujui" || t.status === "Tolak"), [tiket]);
+
+  // Hitung mundur hanya berjalan selama ada kartu di langkah PIN.
+  useEffect(() => {
+    if (langkah !== "pin" || menungguPin.length === 0) {
+      setSisaDetik(PIN_MASA_BERLAKU);
+      return;
+    }
+    const timer = setInterval(() => setSisaDetik((sisa) => (sisa > 0 ? sisa - 1 : 0)), 1000);
+    return () => clearInterval(timer);
+  }, [langkah, menungguPin.length]);
+
+  // Sesi PIN kedaluwarsa: semua kartu kembali ke antrean.
+  useEffect(() => {
+    if (langkah !== "pin" || menungguPin.length === 0 || sisaDetik > 0) return;
+    setTiket((prev) => prev.map((t) => (t.status === "PIN" ? { ...t, status: "Menunggu" } : t)));
+    setPin("");
+    setLangkah("antrean");
+    setError("Sesi PIN kedaluwarsa. Kartu dikembalikan ke antrean.");
+  }, [langkah, menungguPin.length, sisaDetik]);
+
+  // Setujui satu kartu: pindah ke langkah PIN, lompat otomatis bila antrean habis.
+  function setujui(id: string) {
+    if (!izin.canApproveGate) {
+      setError("Hanya Owner yang dapat mengambil keputusan");
+      return;
+    }
+    const next = tiket.map((t) => (t.id === id ? { ...t, status: "PIN" as const } : t));
+    setTiket(next);
+    setError("");
+    if (!next.some((t) => t.status === "Menunggu")) setLangkah("pin");
+  }
+
+  function setujuiSemua() {
+    if (!izin.canApproveGate) {
+      setError("Hanya Owner yang dapat mengambil keputusan");
+      return;
+    }
+    setTiket((prev) => prev.map((t) => (t.status === "Menunggu" ? { ...t, status: "PIN" as const } : t)));
+    setError("");
+    setLangkah("pin");
+  }
+
+  // Batal per kartu di langkah PIN: kembali ke antrean.
+  function batalkan(id: string) {
+    const next = tiket.map((t) => (t.id === id ? { ...t, status: "Menunggu" as const } : t));
+    setTiket(next);
+    setError("");
+    if (!next.some((t) => t.status === "PIN")) setLangkah("antrean");
+  }
+
+  function batalkanSemua() {
+    setTiket((prev) => prev.map((t) => (t.status === "PIN" ? { ...t, status: "Menunggu" as const } : t)));
+    setPin("");
+    setError("");
+    setLangkah("antrean");
+  }
+
+  function tolak(id: string) {
+    if (!izin.canApproveGate) {
+      setError("Hanya Owner yang dapat mengambil keputusan");
+      return;
+    }
+    setTiket((prev) => prev.map((t) => (t.id === id ? { ...t, status: "Tolak" as const } : t)));
+    setError("");
+  }
+
+  function konfirmasi() {
+    const hasil = validateGateDecision(role, pin, "Setujui");
     if (!hasil.ok) {
       setError(hasil.error);
       return;
     }
-    setError('');
-    const status: StatusTiket =
-      keputusan === 'Setujui'
-        ? 'Disetujui'
-        : keputusan === 'Tolak'
-          ? 'Ditolak'
-          : 'Revisi';
-    setTiket((daftar) =>
-      daftar.map((t) => (t.id === id ? { ...t, status } : t)),
+    setTiket((prev) => prev.map((t) => (t.status === "PIN" ? { ...t, status: "Setujui" as const } : t)));
+    setPin("");
+    setError("");
+    setLangkah("antrean");
+  }
+
+  const langkahList = [
+    {
+      label: "1. Ditahan di Approval Gate",
+      icon: HandIcon,
+      aktif: langkah === "antrean",
+      kosong: menunggu.length === 0,
+      onClick: () => setLangkah("antrean"),
+    },
+    {
+      label: "2. Keputusan PIN Owner",
+      icon: ShieldCheckIcon,
+      aktif: langkah === "pin",
+      kosong: menungguPin.length === 0,
+      onClick: () => setLangkah("pin"),
+    },
+  ];
+
+  function kartu(t: Tiket, mode: "antrean" | "pin") {
+    return (
+      <article className="flex flex-col gap-4 px-5 py-5" key={t.id}>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 font-label text-xs text-muted-foreground">
+            <span>{t.agent}</span>
+            <span>•</span>
+            <span>{t.waktu}</span>
+          </div>
+          <Badge tone={badgeTone(t.status)}>{labelStatus[t.status]}</Badge>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <span className="font-label text-xs text-amber-700 dark:text-amber-400">{t.pemicu}</span>
+          <h3 className="font-title text-base font-semibold tracking-tight text-foreground">{t.title}</h3>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-md border bg-muted/40 px-3 py-2">
+            <span className="font-label text-xs text-muted-foreground">{t.primary.label}</span>
+            <p className="font-title text-sm font-semibold text-foreground tabular-nums">{t.primary.value}</p>
+          </div>
+          <div className="rounded-md border bg-muted/40 px-3 py-2">
+            <span className="font-label text-xs text-muted-foreground">{t.secondary.label}</span>
+            <p className="font-title text-sm font-semibold text-foreground">{t.secondary.value}</p>
+          </div>
+        </div>
+
+        <div className="rounded-md border bg-muted/40 px-3 py-2">
+          <span className="font-label text-xs text-muted-foreground">Jejak Penalaran</span>
+          <p className="font-mono text-xs text-foreground">{t.penalaran}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {mode === "antrean" ? (
+            <>
+              <ButtonSecondary disabled={!izin.canApproveGate} onClick={() => tolak(t.id)}>
+                <XIcon className="size-4" />
+                Tolak
+              </ButtonSecondary>
+              <ButtonPrimary disabled={!izin.canApproveGate} onClick={() => setujui(t.id)}>
+                <ShieldCheckIcon className="size-4" />
+                Setujui
+              </ButtonPrimary>
+            </>
+          ) : (
+            <ButtonDanger onClick={() => batalkan(t.id)}>
+              <XIcon className="size-4" />
+              Batalkan
+            </ButtonDanger>
+          )}
+        </div>
+      </article>
     );
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <Card>
-        <div className="flex flex-col justify-between gap-4 border-b bg-muted/40 px-5 py-5 lg:flex-row lg:items-center">
-          <div className="flex items-center gap-4">
-            <div className="flex h-14 w-24 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/40">
-              <img
-                alt="Ilustrasi pixel Owner memvalidasi Approval Gate"
-                className="pixelated size-full object-contain"
-                src={approvalIllustration}
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-title text-base font-semibold tracking-tight text-foreground">
-                  Gerbang Otorisasi PIN Owner
-                </h2>
-                <Badge tone="emerald">
-                  <LockIcon className="size-3" />
-                  Gate Aktif
-                </Badge>
-              </div>
-              <p className="max-w-xl font-sans text-sm text-muted-foreground">
-                Agen AI berhenti otomatis di gerbang ini saat aksi menyentuh
-                ambang batas finansial atau komunikasi massal.
-              </p>
-            </div>
+    <Card>
+      <div className="flex flex-col justify-between gap-4 border-b bg-muted/40 px-5 py-5 lg:flex-row lg:items-center">
+        <div className="flex items-center gap-4">
+          <div className="flex h-14 w-24 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/40">
+            <img alt="Ilustrasi pixel Owner memvalidasi Approval Gate" className="pixelated size-full object-contain" src={approvalIllustration} />
           </div>
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-title text-base font-semibold tracking-tight text-foreground">Gerbang Otorisasi PIN Owner</h2>
+              <Badge tone="emerald">
+                <LockIcon className="size-3" />
+                Gate Aktif
+              </Badge>
+            </div>
+            <p className="max-w-xl font-sans text-sm text-muted-foreground">Agen AI berhenti otomatis di gerbang ini saat aksi menyentuh ambang batas finansial atau komunikasi massal.</p>
+          </div>
+        </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-3 lg:flex-nowrap">
-            <div className="flex flex-col gap-1">
-              <label
-                className="font-label text-xs text-muted-foreground"
-                htmlFor="pin-owner"
-              >
-                PIN Owner
+        <div className="flex shrink-0 flex-wrap items-center gap-3 lg:flex-nowrap">
+          <Badge tone="amber">{menunggu.length + menungguPin.length} Tertunda</Badge>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 border-b px-5 py-2.5 sm:gap-3">
+        {langkahList.map((step, index) => (
+          <div className="flex items-center gap-2 sm:gap-3" key={step.label}>
+            {index > 0 ? <ChevronRightIcon className="size-3.5 text-muted-foreground" /> : null}
+            <button className={step.aktif ? "inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-700 dark:bg-amber-900 dark:text-amber-200" : "inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"} disabled={step.kosong} onClick={step.onClick} type="button">
+              <step.icon className="size-3.5" />
+              <span className="font-label text-xs">{step.label}</span>
+            </button>
+          </div>
+        ))}
+
+        <div className="ml-auto">
+          {langkah === "antrean" && menunggu.length > 0 ? (
+            <ButtonSecondary disabled={!izin.canApproveGate} onClick={setujuiSemua}>
+              <ShieldCheckIcon className="size-4" />
+              Setujui Semua
+            </ButtonSecondary>
+          ) : null}
+          {langkah === "pin" && menungguPin.length > 0 ? (
+            <ButtonDanger onClick={batalkanSemua}>
+              <XIcon className="size-4" />
+              Batalkan Semua
+            </ButtonDanger>
+          ) : null}
+        </div>
+      </div>
+
+      {!izin.canApproveGate ? <p className="border-b bg-amber-50 px-5 py-3 font-sans text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">Hanya Owner yang dapat mengambil keputusan. Keputusan Staff diteruskan ke antrean persetujuan Owner.</p> : null}
+      {error ? <p className="border-b bg-red-50 px-5 py-3 font-sans text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p> : null}
+
+      {langkah === "antrean" ? (
+        <div className="flex flex-col divide-y">{menunggu.map((t) => kartu(t, "antrean"))}</div>
+      ) : (
+        <div className="flex flex-col">
+          <div className="flex flex-col divide-y">{menungguPin.map((t) => kartu(t, "pin"))}</div>
+          <div className="flex flex-wrap items-end justify-between gap-3 border-t bg-muted/40 px-5 py-4">
+            <div className="flex flex-col gap-0.5">
+              <span className="font-title text-sm font-semibold text-foreground">{menungguPin.length} tiket menunggu PIN</span>
+              <span className="font-label text-xs tabular-nums text-muted-foreground">Berlaku {formatSisa(sisaDetik)}</span>
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-xs text-muted-foreground">PIN Owner</span>
+                <Input className="h-9 w-32" disabled={!izin.canApproveGate} inputMode="numeric" maxLength={4} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="4 digit" value={pin} />
               </label>
-              <Input
-                className="h-9 w-40"
-                disabled={!izin.canApproveGate}
-                id="pin-owner"
-                inputMode="numeric"
-                maxLength={4}
-                onChange={(e) =>
-                  setPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-                }
-                placeholder="4 digit"
-                value={pin}
-              />
+              <ButtonPrimary disabled={!izin.canApproveGate} onClick={konfirmasi}>
+                <ShieldCheckIcon className="size-4" />
+                Konfirmasi Keputusan
+              </ButtonPrimary>
             </div>
           </div>
         </div>
+      )}
 
-        <div className="flex flex-col divide-y">
-          {!izin.canApproveGate ? (
-            <p className="bg-amber-50 px-5 py-3 font-sans text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-              Hanya Owner yang dapat mengambil keputusan. Keputusan Staff
-              diteruskan ke antrean persetujuan Owner.
-            </p>
-          ) : null}
-          {error ? (
-            <p className="bg-red-50 px-5 py-3 font-sans text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-              {error}
-            </p>
-          ) : null}
+      {langkah === "antrean" && menunggu.length === 0 ? <p className="border-t bg-muted/40 px-5 py-3 font-sans text-sm text-muted-foreground">{menungguPin.length > 0 ? "Antrean habis. Lanjut ke keputusan PIN Owner." : "Tidak ada tiket tertunda."}</p> : null}
 
-          {tiket.map((t) => (
-            <article className="flex flex-col gap-4 px-5 py-5" key={t.id}>
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2 font-label text-xs text-muted-foreground">
-                  <span>{t.agent}</span>
-                  <span>•</span>
-                  <span>
-                    {t.waktu} • {t.token}
-                  </span>
-                </div>
-                <Badge tone={badgeTone(t.status)}>{t.status}</Badge>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <span className="font-label text-xs text-amber-700 dark:text-amber-400">
-                  {t.pemicu}
-                </span>
-                <h3 className="font-title text-base font-semibold tracking-tight text-foreground">
-                  {t.title}
-                </h3>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-md border bg-muted/40 px-3 py-2">
-                  <span className="font-label text-xs text-muted-foreground">
-                    {t.primary.label}
-                  </span>
-                  <p className="font-title text-sm font-semibold text-foreground tabular-nums">
-                    {t.primary.value}
-                  </p>
-                </div>
-                <div className="rounded-md border bg-muted/40 px-3 py-2">
-                  <span className="font-label text-xs text-muted-foreground">
-                    {t.secondary.label}
-                  </span>
-                  <p className="font-title text-sm font-semibold text-foreground">
-                    {t.secondary.value}
-                  </p>
-                </div>
-              </div>
-
-              <div className="rounded-md border bg-muted/40 px-3 py-2">
-                <span className="font-label text-xs text-muted-foreground">
-                  Jejak Penalaran
-                </span>
-                <p className="font-mono text-xs text-foreground">
-                  {t.penalaran}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <ButtonPrimary
-                  disabled={!izin.canApproveGate || t.status !== 'Menunggu'}
-                  onClick={() => putuskan(t.id, 'Setujui')}
-                >
-                  <ShieldCheckIcon className="size-4" />
-                  Setujui
-                </ButtonPrimary>
-                <ButtonSecondary
-                  disabled={!izin.canApproveGate || t.status !== 'Menunggu'}
-                  onClick={() => putuskan(t.id, 'Revisi')}
-                >
-                  Revisi
-                </ButtonSecondary>
-                <ButtonDanger
-                  disabled={!izin.canApproveGate || t.status !== 'Menunggu'}
-                  onClick={() => putuskan(t.id, 'Tolak')}
-                >
-                  Tolak
-                </ButtonDanger>
-              </div>
-            </article>
-          ))}
+      {riwayat.length > 0 ? (
+        <div className="flex flex-col gap-2 border-t px-5 py-4">
+          <span className="font-label text-xs text-muted-foreground">Riwayat keputusan</span>
+          <ul className="flex flex-col divide-y rounded-md border">
+            {riwayat.map((t) => (
+              <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2" key={t.id}>
+                <span className="font-sans text-sm text-foreground">{t.title}</span>
+                <Badge tone={badgeTone(t.status)}>{labelStatus[t.status]}</Badge>
+              </li>
+            ))}
+          </ul>
         </div>
-      </Card>
-
-      <Card>
-        <CardHeader
-          subtitle="Ambang batas yang memicu Approval Gate untuk seluruh agen."
-          title="Gate Otomation"
-        />
-        <div className="grid gap-3 px-5 py-4 sm:grid-cols-3">
-          {aturanGate.map((a) => (
-            <div
-              className="flex flex-col gap-1 rounded-md border bg-muted/40 px-3 py-3"
-              key={a.title}
-            >
-              <div className="flex items-center gap-2">
-                {a.icon}
-                <span className="font-title text-sm font-semibold text-foreground">
-                  {a.title}
-                </span>
-              </div>
-              <p className="font-sans text-xs text-muted-foreground">
-                {a.desc}
-              </p>
-            </div>
-          ))}
-        </div>
-      </Card>
-    </div>
+      ) : null}
+    </Card>
   );
 }

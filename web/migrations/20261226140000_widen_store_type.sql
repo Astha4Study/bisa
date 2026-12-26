@@ -1,0 +1,5 @@
+-- +goose Up
+ALTER TABLE stores ALTER COLUMN type TYPE VARCHAR(100);
+
+-- +goose Down
+ALTER TABLE stores ALTER COLUMN type TYPE VARCHAR(32);

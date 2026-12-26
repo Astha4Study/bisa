@@ -6,8 +6,8 @@ import {
   WalletIcon,
 } from 'lucide-react';
 import { useState } from 'react';
-import { SelectIcon } from '@/components/ui/select-icon';
 import { Switch } from '@/components/ui/switch';
+import { isDeviceConnected } from '@/lib/auth';
 
 type Rule = {
   id: string;
@@ -82,12 +82,13 @@ const rules: Rule[] = [
 ];
 
 export default function GateRulesOtonom() {
-  const [nilai, setNilai] = useState<Record<string, string>>(
-    Object.fromEntries(rules.map((rule) => [rule.id, rule.defaultValue])),
-  );
+  const terhubung = isDeviceConnected();
   const [aktif, setAktif] = useState<Record<string, boolean>>(
-    Object.fromEntries(rules.map((rule) => [rule.id, true])),
+    Object.fromEntries(rules.map((rule) => [rule.id, terhubung])),
   );
+
+  // Tanpa desktop terhubung, semua aturan dipaksa nonaktif dan tidak bisa diubah.
+  const aktifEfektif = (id: string) => terhubung && aktif[id];
 
   return (
     <section className="flex flex-col rounded-lg border bg-card px-5 pt-5 pb-1 shadow-sm lg:px-6">
@@ -124,22 +125,17 @@ export default function GateRulesOtonom() {
                   {rule.badge}
                 </span>
               ) : (
-                <SelectIcon
-                  className="rounded-sm"
-                  items={rule.options.map((option) => ({
-                    ...option,
-                    op: '>',
-                  }))}
-                  onValueChange={(next) =>
-                    setNilai((prev) => ({ ...prev, [rule.id]: next }))
-                  }
-                  value={nilai[rule.id]}
-                />
+                // Aturan gate diatur lewat GUI desktop, jadi di web hanya ditampilkan.
+                <span className="rounded-sm border border-input px-2.5 py-1.5 font-label text-xs tabular-nums text-muted-foreground">
+                  {rule.options.find((option) => option.value === rule.defaultValue)
+                    ?.label ?? '—'}
+                </span>
               )}
 
               <Switch
-                checked={aktif[rule.id]}
+                checked={aktifEfektif(rule.id)}
                 className="data-checked:bg-blue-600 dark:data-checked:bg-blue-600"
+                disabled={!terhubung || Boolean(rule.badge)}
                 onCheckedChange={(next) =>
                   setAktif((prev) => ({ ...prev, [rule.id]: next }))
                 }
