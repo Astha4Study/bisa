@@ -35,3 +35,5 @@
 - Kartu jembatan desktop menampilkan "Belum terhubung" bila desktop belum dipasangkan, tanpa data palsu.
 - Setelah tombol Unduh .exe di workspace diklik, tombol itu hilang dan status unduh disimpan di browser.
 - Jumlah sumber kasir lokal dihitung dari data sumber; tampil "Belum ada sumber" bila kosong.
+- Tombol Tambah Database membuka dialog MySQL/PostgreSQL/SQLite dengan host, port, dan nama database.
+- Database baru diuji sinkron dulu: berhasil terkunci, gagal dapat diedit dan diuji ulang.
