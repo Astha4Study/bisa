@@ -11,11 +11,11 @@ describe('permissionsFor', () => {
     });
   });
 
-  it('owner adalah otoritas Approval Gate dan policy, tetapi tidak mengelola sumber lokal', () => {
+  it('owner dapat menyetujui gate, mengubah policy, dan mengelola sumber lokal', () => {
     expect(permissionsFor('owner')).toEqual({
       canApproveGate: true,
       canEditPolicy: true,
-      canManageLocalSources: false,
+      canManageLocalSources: true,
       auditScope: 'all',
     });
   });

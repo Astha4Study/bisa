@@ -34,7 +34,7 @@ export function permissionsFor(role: PeranAktif): Permissions {
       return {
         canApproveGate: true,
         canEditPolicy: true,
-        canManageLocalSources: false,
+        canManageLocalSources: true,
         auditScope: 'all',
       };
     case 'staff':

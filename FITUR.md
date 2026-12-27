@@ -46,3 +46,5 @@
 - Tombol Keluar di top bar GUI diganti dropdown profil berisi nama, email, dan aksi Keluar.
 - Halaman Chat Agent GUI mengikuti t.html: hero, composer, chip preset, Thinking & 2 Sub-Agent.
 - Layout GUI responsif: sidebar jadi drawer, padding dan teks menyesuaikan ukuran window.
+- Halaman Folder & Database mengikuti k.html: bridge console, telemetri, folder lokal, dan log sinkronisasi.
+- Tambah Folder (owner & admin) memilih folder lalu tiap file di dalamnya jadi kartu sumber; staff tidak bisa.

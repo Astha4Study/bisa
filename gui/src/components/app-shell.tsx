@@ -10,7 +10,6 @@ import {
   MessageSquareIcon,
   MonitorSmartphoneIcon,
   PlusIcon,
-  ReceiptTextIcon,
   SearchIcon,
   SettingsIcon,
   XIcon,
@@ -36,7 +35,6 @@ import { cn } from '@/lib/utils';
 const ikonHalaman: Record<Screen, typeof GaugeIcon> = {
   chat: MessageSquareIcon,
   overview: GaugeIcon,
-  kasir: ReceiptTextIcon,
   'desktop-sync': MonitorSmartphoneIcon,
   'approval-gate': HandIcon,
   'audit-log': FileSearchIcon,

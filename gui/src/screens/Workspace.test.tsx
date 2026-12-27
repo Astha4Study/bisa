@@ -22,8 +22,7 @@ describe('Workspace (shell ala Docker)', () => {
     const user = userEvent.setup();
     render(<Workspace role="guest" namaUsaha="Warung Bakso Berkah" />);
 
-    expect(screen.getByRole('button', { name: /kasir pos/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /desktop sync/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /folder & database/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /audit log/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /pengaturan policy/i })).toBeInTheDocument();
 
@@ -42,17 +41,6 @@ describe('Workspace (shell ala Docker)', () => {
     expect(screen.getByText('Pengaturan')).toBeInTheDocument();
     expect(screen.getByText('Owner')).toBeInTheDocument();
     expect(screen.getByText(/agen berjalan/i)).toBeInTheDocument();
-  });
-
-  it('membuka halaman Kasir POS dari sidebar', async () => {
-    const user = userEvent.setup();
-    render(<Workspace role="guest" namaUsaha="Warung Bakso Berkah" />);
-
-    await user.click(screen.getByRole('button', { name: /kasir pos/i }));
-
-    expect(
-      screen.getByRole('heading', { name: /pesanan aktif/i }),
-    ).toBeInTheDocument();
   });
 
   it('memanggil onLogin saat tombol Masuk diklik', async () => {

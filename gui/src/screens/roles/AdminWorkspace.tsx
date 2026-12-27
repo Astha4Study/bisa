@@ -25,7 +25,7 @@ import { DesktopSync } from '../workspace/DesktopSync';
 const menuAdmin = [
   { key: 'overview', label: 'Overview & Usage', icon: LayoutGridIcon },
   { key: 'kasir', label: 'Kasir POS', icon: ReceiptTextIcon },
-  { key: 'sync', label: 'Desktop Sync (.exe)', icon: MonitorSmartphoneIcon },
+  { key: 'sync', label: 'Folder & Database', icon: MonitorSmartphoneIcon },
   { key: 'audit', label: 'Audit Log', icon: FileSearchIcon },
   { key: 'approval', label: 'Approval Gate', icon: ShieldCheckIcon },
 ];

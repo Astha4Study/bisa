@@ -4,7 +4,6 @@ import type { Screen } from '@/lib/nav';
 import type { ApiSession } from '@/lib/api';
 import type { PeranAktif } from '@/lib/rbac';
 import { ChatHome } from './ChatHome';
-import { KasirHome } from './roles/KasirWorkspace';
 import { ApprovalGate } from './workspace/ApprovalGate';
 import { AuditLog } from './workspace/AuditLog';
 import { DesktopSync } from './workspace/DesktopSync';
@@ -90,7 +89,6 @@ export function Workspace({
           {halaman === 'overview' ? (
             <Overview namaUsaha={namaUsaha} role={role} session={session} />
           ) : null}
-          {halaman === 'kasir' ? <KasirHome /> : null}
           {halaman === 'desktop-sync' ? <DesktopSync role={role} /> : null}
           {halaman === 'approval-gate' ? <ApprovalGate role={role} /> : null}
           {halaman === 'audit-log' ? <AuditLog role={role} /> : null}

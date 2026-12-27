@@ -205,3 +205,8 @@
   border: 2px solid transparent;
   background-clip: content-box;
 }
+
+.pixel-art-blend {
+  mix-blend-mode: multiply;
+  image-rendering: pixelated;
+}
