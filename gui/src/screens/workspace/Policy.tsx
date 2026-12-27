@@ -9,16 +9,20 @@ import {
   ShieldCheckIcon,
   WalletIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { ButtonDanger, ButtonSecondary } from '@/components/pixel-button';
+import { type FormEvent, useEffect, useState } from 'react';
+import { ButtonDanger, ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
 import { Badge, Card, CardHeader } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import { SelectBasic } from '@/components/ui/select-basic';
 import { Switch } from '@/components/ui/switch';
 import {
   type ApiSession,
-  type InvitationItem,
-  listInvitationsRequest,
+  createInvitationRequest,
+  type JoinRequest,
+  listJoinRequestsRequest,
   listUsersRequest,
+  reviewJoinRequestRequest,
   type UserItem,
 } from '@/lib/api';
 import { permissionsFor, type PeranAktif } from '@/lib/rbac';
@@ -76,21 +80,21 @@ export function Policy({ role, session = null }: PolicyProps) {
   const izin = permissionsFor(role);
   const editable = izin.canEditPolicy;
   const [anggota, setAnggota] = useState<UserItem[]>([]);
-  const [undangan, setUndangan] = useState<InvitationItem[]>([]);
+  const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
   const [galat, setGalat] = useState<string | null>(null);
 
   useEffect(() => {
     if (!session) {
       setAnggota([]);
-      setUndangan([]);
+      setJoinRequests([]);
       return;
     }
     let batal = false;
-    Promise.all([listUsersRequest(), listInvitationsRequest()])
-      .then(([users, invites]) => {
+    Promise.all([listUsersRequest(), listJoinRequestsRequest()])
+      .then(([users, requests]) => {
         if (batal) return;
         setAnggota(users);
-        setUndangan(invites);
+        setJoinRequests(requests ?? []);
         setGalat(null);
       })
       .catch(() => {
@@ -117,6 +121,83 @@ export function Policy({ role, session = null }: PolicyProps) {
   const [wa, setWa] = useState('10');
   const [readOnly, setReadOnly] = useState(true);
   const [alertBiaya, setAlertBiaya] = useState('25000');
+
+  const [emailStaf, setEmailStaf] = useState('');
+  const [izinStaf, setIzinStaf] = useState<Record<string, boolean>>({
+    stok: true,
+    transaksi: true,
+    tagihan: true,
+  });
+  const [mengirimUndangan, setMengirimUndangan] = useState(false);
+  const [galatUndangan, setGalatUndangan] = useState<string | null>(null);
+  const [suksesUndangan, setSuksesUndangan] = useState<string | null>(null);
+  const [linkTerakhir, setLinkTerakhir] = useState<string | null>(null);
+  const [memprosesJoin, setMemprosesJoin] = useState<string | null>(null);
+  const [galatJoin, setGalatJoin] = useState<string | null>(null);
+  const [sudahKirimUndangan, setSudahKirimUndangan] = useState(false);
+  const bisaUndang = editable && Boolean(session);
+
+  const tinjauJoinRequest = async (
+    id: string,
+    decision: 'approve' | 'reject',
+  ) => {
+    setGalatJoin(null);
+    setMemprosesJoin(id);
+    try {
+      await reviewJoinRequestRequest(id, decision);
+      setJoinRequests((prev) => prev.filter((item) => item.id !== id));
+      if (decision === 'approve') {
+        try {
+          setAnggota(await listUsersRequest());
+        } catch {
+          // daftar anggota akan diperbarui saat halaman dimuat ulang
+        }
+      }
+    } catch (error) {
+      setGalatJoin(
+        error instanceof Error
+          ? error.message
+          : 'Gagal memproses permintaan bergabung.',
+      );
+    } finally {
+      setMemprosesJoin(null);
+    }
+  };
+
+  const kirimUndangan = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setGalatUndangan(null);
+    setSuksesUndangan(null);
+    setLinkTerakhir(null);
+    const email = emailStaf.trim();
+    if (!email) {
+      setGalatUndangan('Email staf wajib diisi.');
+      return;
+    }
+    const permissions = Object.entries(izinStaf)
+      .filter(([, dipilih]) => dipilih)
+      .map(([kunci]) => kunci);
+    setMengirimUndangan(true);
+    try {
+      const undanganBaru = await createInvitationRequest(email, permissions);
+      setSudahKirimUndangan(true);
+      setEmailStaf('');
+      if (undanganBaru.email_sent === false) {
+        setLinkTerakhir(undanganBaru.link ?? null);
+        setGalatUndangan(
+          `Undangan tersimpan, tetapi email gagal dikirim: ${undanganBaru.email_error ?? 'kesalahan tidak diketahui'}`,
+        );
+      } else {
+        setSuksesUndangan(`Undangan berhasil dikirim ke ${undanganBaru.email}.`);
+      }
+    } catch (error) {
+      setGalatUndangan(
+        error instanceof Error ? error.message : 'Gagal membuat undangan staf.',
+      );
+    } finally {
+      setMengirimUndangan(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -302,16 +383,147 @@ export function Policy({ role, session = null }: PolicyProps) {
 
       <Card>
         <CardHeader
+          subtitle="Undang staf baru lewat email. Email undangan dikirim memakai Resend."
+          title="Undang Staf Baru"
+        />
+        {!bisaUndang ? (
+          <p className="border-b bg-amber-50 px-4 py-2.5 font-sans text-xs text-amber-800 sm:px-5 dark:bg-amber-950/40 dark:text-amber-300">
+            Hanya Owner yang sudah login yang dapat menambah staf baru.
+          </p>
+        ) : null}
+        {galatUndangan ? (
+          <p
+            className="border-b bg-red-50 px-4 py-2.5 font-sans text-xs text-red-700 sm:px-5 dark:bg-red-950/40 dark:text-red-300"
+            role="alert"
+          >
+            {galatUndangan}
+          </p>
+        ) : null}
+        {suksesUndangan ? (
+          <p className="border-b bg-emerald-50 px-4 py-2.5 font-sans text-xs text-emerald-700 sm:px-5 dark:bg-emerald-950/40 dark:text-emerald-300">
+            {suksesUndangan}
+          </p>
+        ) : null}
+        {linkTerakhir ? (
+          <p className="border-b bg-muted/40 px-4 py-2.5 font-label text-xs break-all text-muted-foreground sm:px-5">
+            Tautan undangan: {linkTerakhir}
+          </p>
+        ) : null}
+        <form
+          className="flex flex-col gap-4 px-4 py-4 sm:px-5"
+          onSubmit={kirimUndangan}
+        >
+          <div className="flex flex-col gap-3 rounded-md border bg-muted/40 p-3 sm:flex-row sm:items-end">
+            <label className="flex flex-1 flex-col gap-1">
+              <span className="font-label text-xs text-foreground">Email Staf</span>
+              <Input
+                disabled={!bisaUndang || mengirimUndangan}
+                onChange={(event) => setEmailStaf(event.target.value)}
+                placeholder="nama@email.com"
+                required
+                type="email"
+                value={emailStaf}
+              />
+            </label>
+            <ButtonPrimary
+              disabled={!bisaUndang || mengirimUndangan}
+              type="submit"
+            >
+              {mengirimUndangan ? 'Mengirim…' : 'Kirim Undangan'}
+            </ButtonPrimary>
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="font-label text-xs text-muted-foreground">Izin akses staf:</span>
+            <Checkbox
+              checked={izinStaf.stok}
+              disabled={!bisaUndang || mengirimUndangan}
+              label="Stok"
+              onChange={(event) =>
+                setIzinStaf((prev) => ({ ...prev, stok: event.target.checked }))
+              }
+            />
+            <Checkbox
+              checked={izinStaf.transaksi}
+              disabled={!bisaUndang || mengirimUndangan}
+              label="Transaksi"
+              onChange={(event) =>
+                setIzinStaf((prev) => ({ ...prev, transaksi: event.target.checked }))
+              }
+            />
+            <Checkbox
+              checked={izinStaf.tagihan}
+              disabled={!bisaUndang || mengirimUndangan}
+              label="Tagihan"
+              onChange={(event) =>
+                setIzinStaf((prev) => ({ ...prev, tagihan: event.target.checked }))
+              }
+            />
+          </div>
+        </form>
+        {galatJoin && (joinRequests.length > 0 || sudahKirimUndangan) ? (
+          <p
+            className="border-t bg-red-50 px-4 py-2.5 font-sans text-xs text-red-700 sm:px-5 dark:bg-red-950/40 dark:text-red-300"
+            role="alert"
+          >
+            {galatJoin}
+          </p>
+        ) : null}
+        {joinRequests.length > 0 || sudahKirimUndangan ? (
+          <div className="border-t px-4 py-3 sm:px-5">
+            <span className="font-label text-xs text-muted-foreground">
+              Menunggu Persetujuan Owner{joinRequests.length > 0 ? ` (${joinRequests.length})` : ''}
+            </span>
+            {joinRequests.length === 0 ? (
+              <p className="mt-2 font-sans text-sm text-muted-foreground">
+                Belum ada staf yang menunggu persetujuan.
+              </p>
+            ) : (
+              <ul className="mt-2 flex flex-col gap-2">
+                {joinRequests.map((item) => (
+                  <li
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2"
+                    key={item.id}
+                  >
+                    <div className="flex min-w-0 flex-col">
+                      <span className="font-title text-sm font-semibold text-foreground">
+                        {item.name}
+                      </span>
+                      <span className="font-sans text-xs text-muted-foreground">
+                        {item.email} • mengajukan {new Date(item.requested_at).toLocaleString('id-ID')}
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <ButtonSecondary
+                        disabled={!bisaUndang || memprosesJoin !== null}
+                        onClick={() => void tinjauJoinRequest(item.id, 'reject')}
+                        type="button"
+                      >
+                        Tolak
+                      </ButtonSecondary>
+                      <ButtonPrimary
+                        disabled={!bisaUndang || memprosesJoin !== null}
+                        onClick={() => void tinjauJoinRequest(item.id, 'approve')}
+                        type="button"
+                      >
+                        {memprosesJoin === item.id ? 'Memproses…' : 'Setujui'}
+                      </ButtonPrimary>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : null}
+      </Card>
+
+      <Card>
+        <CardHeader
           action={
             <ButtonSecondary disabled={!editable} type="button">
               Peran Baru
             </ButtonSecondary>
           }
-          subtitle={
-            undangan.length > 0
-              ? `Hak akses per peran. ${undangan.length} undangan menunggu.`
-              : 'Hak akses per peran untuk data lokal dan keputusan gate.'
-          }
+          subtitle="Hak akses per peran untuk data lokal dan keputusan gate."
           title="Access Rights (RBAC)"
         />
         {galat ? (
