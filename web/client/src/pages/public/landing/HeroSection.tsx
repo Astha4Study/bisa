@@ -1,6 +1,6 @@
 import { Bot, Download } from "lucide-react";
 import HeroIllustration from "@/assets/illustration/illustration-hero.png";
-import PenjualSip from "@/assets/illustration/penjual-sip.png";
+import PenjualSip from "@/components/penjual-sip";
 import { ButtonPrimary } from "@/components/pixel-button";
 import { grid } from "@/lib/grid";
 import OjolRunner from "@/components/ojol-runner";
@@ -10,7 +10,7 @@ export default function HeroSection() {
     <section style={grid} className="relative flex min-h-screen flex-col overflow-hidden bg-white">
       <div>
         <img src={HeroIllustration} alt="Robot BISA di samping gerobak UMKM dan pohon rindang" width={762} height={389} className="pointer-events-none absolute bottom-6 right-0 z-0 block h-64 w-auto max-w-full object-contain object-bottom-right [image-rendering:pixelated] sm:h-80 lg:h-140" />
-        <img src={PenjualSip} alt="Penjual sip" width={381} height={164} className="pointer-events-none absolute bottom-6 right-40 z-20 block h-20 w-auto max-w-none object-contain object-bottom-right [image-rendering:pixelated] sm:right-52 sm:h-28 lg:right-90 lg:h-40" />
+        <PenjualSip className="absolute bottom-7 right-40 z-20 h-20 sm:right-52 sm:h-28 lg:right-90 lg:h-40" />
         <OjolRunner />
       </div>
       <div className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col px-6">

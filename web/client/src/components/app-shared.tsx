@@ -1,5 +1,6 @@
 import {
   ClipboardListIcon,
+  CoinsIcon,
   LayoutDashboardIcon,
   MonitorSmartphoneIcon,
   MonitorDownIcon,
@@ -29,6 +30,11 @@ export const navGroups: SidebarNavGroup[] = [
         title: 'Overview & Usage',
         path: '/workspace',
         icon: <LayoutDashboardIcon />,
+      },
+      {
+        title: 'Token AI',
+        path: '/workspace/ai-credits',
+        icon: <CoinsIcon />,
       },
     ],
   },

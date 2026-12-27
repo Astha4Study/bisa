@@ -23,6 +23,7 @@ import { Route as PubliclandingDownloadIndexRouteImport } from './routes/_public
 import { Route as PubliclandingFeaturesIndexRouteImport } from './routes/_public/(landing)/features/index'
 import { Route as PubliclandingHowItWorksIndexRouteImport } from './routes/_public/(landing)/how-it-works/index'
 import { Route as PubliclandingSecurityIndexRouteImport } from './routes/_public/(landing)/security/index'
+import { Route as WorkspaceWorkspaceAiCreditsIndexRouteImport } from './routes/_workspace/workspace/ai-credits/index'
 import { Route as WorkspaceWorkspaceApprovalGateIndexRouteImport } from './routes/_workspace/workspace/approval-gate/index'
 import { Route as WorkspaceWorkspaceAuditLogIndexRouteImport } from './routes/_workspace/workspace/audit-log/index'
 import { Route as WorkspaceWorkspaceDesktopSyncIndexRouteImport } from './routes/_workspace/workspace/desktop-sync/index'
@@ -101,6 +102,12 @@ const PubliclandingSecurityIndexRoute =
     path: '/security/',
     getParentRoute: () => PublicRouteRoute,
   } as any)
+const WorkspaceWorkspaceAiCreditsIndexRoute =
+  WorkspaceWorkspaceAiCreditsIndexRouteImport.update({
+    id: '/workspace/ai-credits/',
+    path: '/workspace/ai-credits/',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
 const WorkspaceWorkspaceApprovalGateIndexRoute =
   WorkspaceWorkspaceApprovalGateIndexRouteImport.update({
     id: '/workspace/approval-gate/',
@@ -150,6 +157,7 @@ export interface FileRoutesByFullPath {
   '/features/': typeof PubliclandingFeaturesIndexRoute
   '/how-it-works/': typeof PubliclandingHowItWorksIndexRoute
   '/security/': typeof PubliclandingSecurityIndexRoute
+  '/workspace/ai-credits/': typeof WorkspaceWorkspaceAiCreditsIndexRoute
   '/workspace/approval-gate/': typeof WorkspaceWorkspaceApprovalGateIndexRoute
   '/workspace/audit-log/': typeof WorkspaceWorkspaceAuditLogIndexRoute
   '/workspace/desktop-sync/': typeof WorkspaceWorkspaceDesktopSyncIndexRoute
@@ -169,6 +177,7 @@ export interface FileRoutesByTo {
   '/features': typeof PubliclandingFeaturesIndexRoute
   '/how-it-works': typeof PubliclandingHowItWorksIndexRoute
   '/security': typeof PubliclandingSecurityIndexRoute
+  '/workspace/ai-credits': typeof WorkspaceWorkspaceAiCreditsIndexRoute
   '/workspace/approval-gate': typeof WorkspaceWorkspaceApprovalGateIndexRoute
   '/workspace/audit-log': typeof WorkspaceWorkspaceAuditLogIndexRoute
   '/workspace/desktop-sync': typeof WorkspaceWorkspaceDesktopSyncIndexRoute
@@ -192,6 +201,7 @@ export interface FileRoutesById {
   '/_public/(landing)/features/': typeof PubliclandingFeaturesIndexRoute
   '/_public/(landing)/how-it-works/': typeof PubliclandingHowItWorksIndexRoute
   '/_public/(landing)/security/': typeof PubliclandingSecurityIndexRoute
+  '/_workspace/workspace/ai-credits/': typeof WorkspaceWorkspaceAiCreditsIndexRoute
   '/_workspace/workspace/approval-gate/': typeof WorkspaceWorkspaceApprovalGateIndexRoute
   '/_workspace/workspace/audit-log/': typeof WorkspaceWorkspaceAuditLogIndexRoute
   '/_workspace/workspace/desktop-sync/': typeof WorkspaceWorkspaceDesktopSyncIndexRoute
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/features/'
     | '/how-it-works/'
     | '/security/'
+    | '/workspace/ai-credits/'
     | '/workspace/approval-gate/'
     | '/workspace/audit-log/'
     | '/workspace/desktop-sync/'
@@ -232,6 +243,7 @@ export interface FileRouteTypes {
     | '/features'
     | '/how-it-works'
     | '/security'
+    | '/workspace/ai-credits'
     | '/workspace/approval-gate'
     | '/workspace/audit-log'
     | '/workspace/desktop-sync'
@@ -254,6 +266,7 @@ export interface FileRouteTypes {
     | '/_public/(landing)/features/'
     | '/_public/(landing)/how-it-works/'
     | '/_public/(landing)/security/'
+    | '/_workspace/workspace/ai-credits/'
     | '/_workspace/workspace/approval-gate/'
     | '/_workspace/workspace/audit-log/'
     | '/_workspace/workspace/desktop-sync/'
@@ -368,6 +381,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PubliclandingSecurityIndexRouteImport
       parentRoute: typeof PublicRouteRoute
     }
+    '/_workspace/workspace/ai-credits/': {
+      id: '/_workspace/workspace/ai-credits/'
+      path: '/workspace/ai-credits'
+      fullPath: '/workspace/ai-credits/'
+      preLoaderRoute: typeof WorkspaceWorkspaceAiCreditsIndexRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
     '/_workspace/workspace/approval-gate/': {
       id: '/_workspace/workspace/approval-gate/'
       path: '/workspace/approval-gate'
@@ -455,6 +475,7 @@ const PublicRouteRouteWithChildren = PublicRouteRoute._addFileChildren(
 
 interface WorkspaceRouteRouteChildren {
   WorkspaceWorkspaceIndexRoute: typeof WorkspaceWorkspaceIndexRoute
+  WorkspaceWorkspaceAiCreditsIndexRoute: typeof WorkspaceWorkspaceAiCreditsIndexRoute
   WorkspaceWorkspaceApprovalGateIndexRoute: typeof WorkspaceWorkspaceApprovalGateIndexRoute
   WorkspaceWorkspaceAuditLogIndexRoute: typeof WorkspaceWorkspaceAuditLogIndexRoute
   WorkspaceWorkspaceDesktopSyncIndexRoute: typeof WorkspaceWorkspaceDesktopSyncIndexRoute
@@ -465,6 +486,7 @@ interface WorkspaceRouteRouteChildren {
 
 const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceWorkspaceIndexRoute: WorkspaceWorkspaceIndexRoute,
+  WorkspaceWorkspaceAiCreditsIndexRoute: WorkspaceWorkspaceAiCreditsIndexRoute,
   WorkspaceWorkspaceApprovalGateIndexRoute:
     WorkspaceWorkspaceApprovalGateIndexRoute,
   WorkspaceWorkspaceAuditLogIndexRoute: WorkspaceWorkspaceAuditLogIndexRoute,
