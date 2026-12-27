@@ -1,114 +1,192 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatHome } from './ChatHome';
 
-describe('ChatHome', () => {
-  it('menampilkan contoh percakapan dan bilah chat seperti t.html', () => {
-    render(<ChatHome />);
+let sseEvents: string[] = [];
 
-    expect(
-      screen.getByText(
-        /cek stok daging bakso dan mi kuning, lalu carikan harga pemasok/i,
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Agen Utama BISA')).toBeInTheDocument();
-    expect(
-      screen.getByLabelText('Tulis perintah untuk Agen Utama BISA'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('BISA Agent 1.0')).toBeInTheDocument();
-  });
-
-  it('menampilkan sapaan setelah menekan Percakapan baru', async () => {
-    const user = userEvent.setup();
-    render(<ChatHome />);
-
-    await user.click(screen.getByRole('button', { name: /percakapan baru/i }));
-
-    expect(
-      screen.getByRole('heading', { name: /ada yang bisa dibantu/i }),
-    ).toBeInTheDocument();
-  });
-
-  it('mengirim pesan dan menampilkan pesan pengguna', async () => {
-    const user = userEvent.setup();
-    const onKirim = vi.fn();
-    render(<ChatHome onKirim={onKirim} />);
-
-    await user.type(
-      screen.getByLabelText('Tulis perintah untuk Agen Utama BISA'),
-      'Cek anomali penjualan hari ini',
-    );
-    await user.click(
-      screen.getByRole('button', { name: /kirim perintah/i }),
-    );
-
-    expect(onKirim).toHaveBeenCalledWith(
-      'Cek anomali penjualan hari ini',
-      'agen',
-    );
-    expect(
-      screen.getAllByText('Cek anomali penjualan hari ini').length,
-    ).toBeGreaterThan(0);
-  });
-
-  it('memilih mode Chat dan Agen', async () => {
-    const user = userEvent.setup();
-    render(<ChatHome />);
-
-    const tombolChat = screen.getByRole('button', { name: 'Chat' });
-    const tombolAgen = screen.getByRole('button', { name: 'Agen' });
-    expect(tombolAgen).toHaveAttribute('aria-pressed', 'true');
-    expect(tombolChat).toHaveAttribute('aria-pressed', 'false');
-
-    await user.click(tombolChat);
-    expect(tombolChat).toHaveAttribute('aria-pressed', 'true');
-    expect(tombolAgen).toHaveAttribute('aria-pressed', 'false');
-  });
-
-  it('menjalankan preset saat chip saran diklik', async () => {
-    const user = userEvent.setup();
-    const onKirim = vi.fn();
-    render(<ChatHome onKirim={onKirim} />);
-
-    await user.click(
-      screen.getByRole('button', { name: /audit diskon kasir hari ini/i }),
-    );
-
-    expect(onKirim).toHaveBeenCalledWith(
-      'Audit semua transaksi diskon kasir hari ini dan cocokkan dengan batas aturan Policy.',
-      'agen',
-    );
-  });
-
-  it('menjalankan Thinking, 2 Sub-Agent, lalu menampilkan balasan akhir', () => {
-    vi.useFakeTimers();
-    try {
-      render(<ChatHome />);
-
-      fireEvent.click(
-        screen.getByRole('button', { name: /cek stok & harga pemasok/i }),
+function mockFetch() {
+  return vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('/api/v1/chat/stream')) {
+      return new Response(
+        sseEvents.map((e) => `data: ${e}\n\n`).join(''),
+        { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
       );
-      expect(
-        screen.getByText('Thinking — Menganalisis permintaan...'),
-      ).toBeInTheDocument();
-
-      act(() => {
-        vi.advanceTimersByTime(900);
-      });
-      expect(
-        screen.getAllByText('2 Sub-Agent sedang memproses di belakang layar...')
-          .length,
-      ).toBeGreaterThan(0);
-
-      act(() => {
-        vi.advanceTimersByTime(1750);
-      });
-      expect(
-        screen.getByRole('button', { name: /setujui po #stk-091/i }),
-      ).toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
     }
+    return new Response(JSON.stringify({ success: false }), { status: 404 });
+  });
+}
+
+describe('ChatHome k3', () => {
+  beforeEach(() => {
+    sseEvents = [
+      '{"type":"delta","content":"balasan dari model"}',
+      '{"type":"done","content":"balasan dari model","tools_called":[]}',
+    ];
+    vi.stubGlobal('fetch', mockFetch());
+    localStorage.removeItem('bisa.local.sources');
+    localStorage.removeItem('bisa.chat.history');
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.removeItem('bisa.local.sources');
+  });
+
+  it('menampilkan header, composer, dan chip sesuai k3', () => {
+    render(<ChatHome />);
+    expect(screen.getByRole('heading', { name: /ada yang bisa dibantu/i })).toBeInTheDocument();
+    expect(screen.queryByText('BISA Chat')).not.toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText('Tanya apa saja tentang penjualan atau stok Anda...'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Mode Agen')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /ringkas omzet penjualan\.csv/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /cek stok menipis/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /bandingkan 2 file penjualan/i })).toBeInTheDocument();
+  });
+
+  it('mengirim pesan, menampilkan balasan, dan tombol kirim kembali', async () => {
+    const user = userEvent.setup();
+    render(<ChatHome />);
+    await user.type(
+      screen.getByPlaceholderText('Tanya apa saja tentang penjualan atau stok Anda...'),
+      'halo',
+    );
+    await user.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText('balasan dari model')).toBeInTheDocument();
+    expect(screen.getByText('Selesai')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^kirim$/i })).toBeInTheDocument();
+  });
+
+  it('menampilkan trace tool dan daftar file human-readable dari list_files', async () => {
+    sseEvents = [
+      '{"type":"agent_status","id":"c1","agent":"Pengumpul Data","tool":"list_files","tujuan":"folder_sumber/","status":"berjalan"}',
+      '{"type":"agent_status","id":"c1","agent":"Pengumpul Data","tool":"list_files","tujuan":"folder_sumber/","status":"selesai","hasil":"[{\\"name\\":\\"penjualan.csv\\",\\"size\\":52731,\\"mod_time\\":\\"2026-12-27T18:57:08+07:00\\"},{\\"name\\":\\"produk_stok.csv\\",\\"size\\":1078,\\"mod_time\\":\\"2026-12-27T18:57:05+07:00\\"}]"}',
+      '{"type":"done","content":"Tersedia 2 file.","tools_called":["list_files"]}',
+    ];
+    const user = userEvent.setup();
+    render(<ChatHome />);
+    await user.type(
+      screen.getByPlaceholderText('Tanya apa saja tentang penjualan atau stok Anda...'),
+      'file apa saja?',
+    );
+    await user.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText(/Pengumpul Data • 1 tool call/)).toBeInTheDocument();
+    expect(screen.getByText('penjualan.csv')).toBeInTheDocument();
+    expect(screen.getByText('produk_stok.csv')).toBeInTheDocument();
+    expect(screen.getByText(/51,5 KB/)).toBeInTheDocument();
+  });
+
+  it('tombol Hentikan menghentikan request', async () => {
+    let body: Record<string, unknown> | null = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('/api/v1/chat/models')) return new Response('{}', { status: 200 });
+        body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        return new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          );
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    render(<ChatHome />);
+    await user.type(
+      screen.getByPlaceholderText('Tanya apa saja tentang penjualan atau stok Anda...'),
+      'halo',
+    );
+    await user.click(screen.getByRole('button', { name: /^kirim$/i }));
+    const stop = await screen.findByRole('button', { name: /hentikan/i });
+    await user.click(stop);
+    expect(await screen.findByText('Proses dihentikan oleh pengguna.')).toBeInTheDocument();
+    expect(body).not.toBeNull();
+  });
+
+  it('menampilkan error dan tombol Coba lagi', async () => {
+    sseEvents = ['{"type":"error","message":"upstream mati"}'];
+    const user = userEvent.setup();
+    render(<ChatHome />);
+    await user.type(
+      screen.getByPlaceholderText('Tanya apa saja tentang penjualan atau stok Anda...'),
+      'halo',
+    );
+    await user.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText(/upstream mati/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /coba lagi/i })).toBeInTheDocument();
+  });
+
+  it('mengirim folders sumber terpilih', async () => {
+    localStorage.setItem(
+      'bisa.local.sources',
+      JSON.stringify([{ id: 1, folder: 'C:/data/toko', file_name: 'a.csv', file_path: 'C:/data/toko/a.csv', enabled: true }]),
+    );
+    let body: Record<string, unknown> | null = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('/api/v1/chat/stream')) {
+          body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+          return new Response('data: {"type":"done","content":"ok","tools_called":[]}\n\n', { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+        }
+        return new Response('{}', { status: 404 });
+      }),
+    );
+    const user = userEvent.setup();
+    render(<ChatHome />);
+    await user.type(
+      screen.getByPlaceholderText('Tanya apa saja tentang penjualan atau stok Anda...'),
+      'halo',
+    );
+    await user.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText('ok')).toBeInTheDocument();
+    expect(body?.folders).toEqual(['C:/data/toko']);
+  });
+
+  it('chip saran mengirim prompt ke API', async () => {
+    const user = userEvent.setup();
+    render(<ChatHome />);
+    await user.click(screen.getByRole('button', { name: /cek stok menipis/i }));
+    expect(await screen.findByText('balasan dari model')).toBeInTheDocument();
+    expect(screen.getByText('Cek item menipis di produk_stok.csv')).toBeInTheDocument();
+  });
+});
+
+describe('ChatHome riwayat sqlite/localStorage', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.removeItem('bisa.chat.1');
+    localStorage.removeItem('bisa.chat.history');
+  });
+
+  it('memuat riwayat percakapan tersimpan saat halaman dibuka', async () => {
+    localStorage.setItem(
+      'bisa.chat.1',
+      JSON.stringify([
+        { role: 'user', content: 'halo lama' },
+        { role: 'assistant', content: 'balasan lama' },
+      ]),
+    );
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
+    render(<ChatHome conversationId="1" />);
+    expect(await screen.findByText('halo lama')).toBeInTheDocument();
+    expect(await screen.findByText('balasan lama')).toBeInTheDocument();
+  });
+
+  it('Chat Baru membersihkan tampilan percakapan', async () => {
+    localStorage.setItem(
+      'bisa.chat.1',
+      JSON.stringify([{ role: 'user', content: 'halo lama' }]),
+    );
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
+    const user = userEvent.setup();
+    render(<ChatHome conversationId="1" />);
+    expect(await screen.findByText('halo lama')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /chat baru/i }));
+    expect(screen.queryByText('halo lama')).not.toBeInTheDocument();
   });
 });

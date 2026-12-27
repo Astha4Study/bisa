@@ -1,250 +1,259 @@
+import { RefreshCwIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ButtonPrimary } from '@/components/pixel-button';
+import { EngineBridgeCard } from '@/components/desktop-sync/EngineBridgeCard';
+import { EngineTelemetryStrip } from '@/components/desktop-sync/EngineTelemetryStrip';
+import { FolderSourceGrid } from '@/components/desktop-sync/FolderSourceGrid';
+import { SyncLogTable } from '@/components/desktop-sync/SyncLogTable';
 import {
-  DatabaseIcon,
-  FolderPlusIcon,
-  LinkIcon,
-  RefreshCwIcon,
-  TableIcon,
-  WifiIcon,
-} from 'lucide-react';
-import { useState } from 'react';
-import { ButtonSecondary } from '@/components/pixel-button';
-import { Badge, Card, CardHeader } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
+  ikonUntukFile,
+  logAwal,
+  sumberAwal,
+  type SumberLokal,
+} from '@/components/desktop-sync/desktop-sync-data';
+import { isTauriRuntime } from '@/lib/api';
 import { permissionsFor, type PeranAktif } from '@/lib/rbac';
 
-interface Sumber {
-  name: string;
+interface SavedSource {
+  id: number;
   folder: string;
-  kind: string;
-  schema: string;
-  count: string;
-  icon: typeof DatabaseIcon;
-  status: 'Aktif / Watching' | 'Tersinkron' | 'Dibatasi Policy';
+  file_name: string;
+  file_path: string;
+  enabled: boolean;
 }
 
-const sumberAwal: Sumber[] = [
-  {
-    name: 'kasir_umkm.db',
-    folder: 'C:\\BISA\\pos\\',
-    kind: 'SQLite POS Utama',
-    schema: 'tbl_transaksi, tbl_item',
-    count: '1.420 baris',
-    icon: DatabaseIcon,
-    status: 'Aktif / Watching',
-  },
-  {
-    name: 'laporan_penjualan.xlsx',
-    folder: 'D:\\Toko\\Rekap\\',
-    kind: 'Rekap Penjualan Excel',
-    schema: 'Sheet: Harian, Stok',
-    count: '312 baris',
-    icon: TableIcon,
-    status: 'Tersinkron',
-  },
-  {
-    name: 'faktur_pemasok.db',
-    folder: 'C:\\BISA\\faktur\\',
-    kind: 'Database Tagihan',
-    schema: 'tbl_tagihan, tbl_vendor',
-    count: '89 faktur',
-    icon: DatabaseIcon,
-    status: 'Dibatasi Policy',
-  },
-];
+function mapSaved(rows: SavedSource[]): SumberLokal[] {
+  return rows.map((r) => {
+    const ext = r.file_name.split('.').pop()?.toLowerCase() ?? '';
+    return {
+      id: `db-${r.id}`,
+      dbId: r.id,
+      name: r.file_name,
+      folder: r.folder,
+      kind: 'Sumber Baru Lokal',
+      schema: ext ? `File .${ext}` : 'Watcher Aktif',
+      count: 'Read-Only',
+      icon: ikonUntukFile(r.file_name),
+      status: 'Synced',
+    };
+  });
+}
 
-const telemetri = [
-  { label: 'Baris Terbaca', value: '1.821' },
-  { label: 'Token Terpakai', value: '1,24 jt' },
-  { label: 'Ukuran Transfer', value: '412 KB' },
-  { label: 'Latensi Bridge', value: '38 ms' },
-];
-
-const riwayatSync = [
-  {
-    waktu: '16:30 WIB',
-    sumber: 'kasir_umkm.db',
-    baris: '1.420',
-    status: 'Berhasil',
-    pesan: '—',
-  },
-  {
-    waktu: '16:10 WIB',
-    sumber: 'laporan_penjualan.xlsx',
-    baris: '312',
-    status: 'Berhasil',
-    pesan: '—',
-  },
-  {
-    waktu: '15:55 WIB',
-    sumber: 'faktur_pemasok.db',
-    baris: '89',
-    status: 'Ditahan',
-    pesan: 'Dibatasi Policy (read-only)',
-  },
-];
+const LOCAL_KEY = 'bisa.local.sources';
 
 export function DesktopSync({ role }: { role: PeranAktif }) {
   const izin = permissionsFor(role);
+  const [sumber, setSumber] = useState<SumberLokal[]>(sumberAwal);
   const [aktif, setAktif] = useState<Record<string, boolean>>(
     Object.fromEntries(sumberAwal.map((s) => [s.name, true])),
   );
+  const [statusMsg, setStatusMsg] = useState('Terakhir sinkron: 2 menit lalu');
+  const [watcherPaused, setWatcherPaused] = useState(false);
+  const [filter, setFilter] = useState('all');
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function sinkronkanSekarang() {
+    setStatusMsg(`Menyinkronkan ${sumber.length} folder lokal...`);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      setStatusMsg('Terakhir sinkron: Baru saja (1,821 baris)');
+    }, 450);
+  }
+
+  function toggleWatcher() {
+    const next = !watcherPaused;
+    setWatcherPaused(next);
+    setStatusMsg(
+      next
+        ? 'Watcher dijeda sementara'
+        : 'Watcher aktif • Memantau perubahan lokal',
+    );
+  }
+
+  useEffect(() => {
+    async function muat() {
+      if (isTauriRuntime()) {
+        try {
+          const { invoke } = await import('@tauri-apps/api/core');
+          const rows = await invoke<SavedSource[]>('list_saved_sources');
+          const mapped = mapSaved(rows);
+          setSumber(mapped);
+          setAktif(
+            Object.fromEntries(mapped.map((s, i) => [s.name, rows[i]?.enabled ?? true])),
+          );
+          return;
+        } catch {
+          // lanjut fallback localStorage
+        }
+      }
+      try {
+        const raw = localStorage.getItem(LOCAL_KEY);
+        if (raw) {
+          const rows = JSON.parse(raw) as SavedSource[];
+          const mapped = mapSaved(rows);
+          setSumber(mapped);
+          setAktif(
+            Object.fromEntries(mapped.map((s, i) => [s.name, rows[i]?.enabled ?? true])),
+          );
+        }
+      } catch {
+        // abaikan data rusak
+      }
+    }
+    void muat();
+  }, []);
+
+  async function tambahFolder(folder: string, _name: string, files: string[] = []) {
+    if (files.length === 0) {
+      setStatusMsg(`Folder ${folder} tidak berisi file`);
+      return;
+    }
+    if (isTauriRuntime()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const rows = await invoke<SavedSource[]>('add_saved_folder', { folder, files });
+        const mapped = mapSaved(rows);
+        setSumber(mapped);
+        setAktif((prev) => {
+          const next = { ...prev };
+          for (const item of mapped) if (!(item.name in next)) next[item.name] = true;
+          return next;
+        });
+        setStatusMsg(`${files.length} file dari ${folder} ditambahkan ke engine`);
+        return;
+      } catch (err) {
+        setStatusMsg(`Gagal menyimpan folder: ${String(err)}`);
+        return;
+      }
+    }
+    const sekarang = Date.now();
+    const rows: SavedSource[] = files.map((filePath, i) => ({
+      id: sekarang + i,
+      folder,
+      file_name: filePath.split(/[\/]/).pop() || filePath,
+      file_path: filePath,
+      enabled: true,
+    }));
+    try {
+      const prev = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? '[]') as SavedSource[];
+      localStorage.setItem(LOCAL_KEY, JSON.stringify([...prev, ...rows]));
+    } catch {
+      // abaikan
+    }
+    const mapped = mapSaved(rows);
+    setSumber((prev) => [...prev, ...mapped]);
+    setAktif((prev) => {
+      const next = { ...prev };
+      for (const item of mapped) next[item.name] = true;
+      return next;
+    });
+    setStatusMsg(`${files.length} file dari ${folder} ditambahkan ke engine`);
+  }
+
+  async function hapusSumber(name: string) {
+    const item = sumber.find((s) => s.name === name);
+    if (!item) return;
+    if (item.dbId != null && isTauriRuntime()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const rows = await invoke<SavedSource[]>('delete_saved_source', { id: item.dbId });
+        setSumber(mapSaved(rows));
+        setAktif((prev) => {
+          const next = { ...prev };
+          delete next[name];
+          return next;
+        });
+        setStatusMsg(`${name} dihapus dari engine`);
+        return;
+      } catch (err) {
+        setStatusMsg(`Gagal menghapus sumber: ${String(err)}`);
+        return;
+      }
+    }
+    try {
+      const prev = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? '[]') as SavedSource[];
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(prev.filter((r) => r.id !== item.dbId)));
+    } catch {
+      // abaikan
+    }
+    setSumber((prev) => prev.filter((s) => s.name !== name));
+    setAktif((prev) => {
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+    setStatusMsg(`${name} dihapus dari engine`);
+  }
+
+  function toggleSumber(name: string, checked: boolean) {
+    setAktif((prev) => ({ ...prev, [name]: checked }));
+    const item = sumber.find((s) => s.name === name);
+    if (item?.dbId != null && isTauriRuntime()) {
+      void import('@tauri-apps/api/core').then(({ invoke }) =>
+        invoke('set_source_enabled', { id: item.dbId, enabled: checked }).catch(() => undefined),
+      );
+    }
+  }
 
   return (
-    <div className="flex flex-col gap-5">
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-md border bg-muted/40">
-              <LinkIcon className="size-4 text-muted-foreground" />
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="font-title text-sm font-semibold text-foreground">
-                Desktop Agent Bridge
-              </span>
-              <span className="font-sans text-xs text-muted-foreground">
-                Jembatan agen desktop ↔ Backend &amp; Governance
-              </span>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Badge tone="emerald">
-              <WifiIcon className="size-3" />
-              Terhubung
-            </Badge>
-            <span className="font-label text-xs text-muted-foreground">
-              latensi 38 ms • v0.1.0
-            </span>
-          </div>
+    <div className="flex min-h-full w-full flex-col">
+      <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-4 border-b bg-card px-5 py-3.5 lg:px-8">
+        <div className="flex flex-col gap-0.5">
+          <h1 className="font-title text-xl font-semibold tracking-tight text-foreground">
+            Pengelola Folder &amp; Engine Lokal
+          </h1>
+          <span className="font-sans text-sm text-muted-foreground">
+            Tambah dan pantau folder database POS lokal yang dikirim aman ke
+            workspace BISA
+          </span>
         </div>
-      </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {telemetri.map((t) => (
-          <Card className="px-4 py-4 sm:px-5" key={t.label}>
-            <span className="font-label text-xs text-muted-foreground">
-              {t.label}
+        <div className="flex items-center gap-2.5">
+          <ButtonPrimary
+            className="px-4 py-2"
+            onClick={sinkronkanSekarang}
+            type="button"
+          >
+            <RefreshCwIcon className="size-4" />
+            <span className="font-label text-xs whitespace-nowrap">
+              Sinkronkan Sekarang
             </span>
-            <p className="font-title text-fluid-metric font-bold text-foreground tabular-nums">
-              {t.value}
-            </p>
-          </Card>
-        ))}
-      </div>
-
-      <Card>
-        <CardHeader
-          action={
-            <ButtonSecondary
-              disabled={!izin.canManageLocalSources}
-              type="button"
-            >
-              <FolderPlusIcon className="size-4" />
-              Tambah Folder
-            </ButtonSecondary>
-          }
-          subtitle="Centang sumber data yang diizinkan untuk dibaca oleh agen BISA."
-          title="Sumber Database & Folder Lokal"
-        />
-        {!izin.canManageLocalSources ? (
-          <p className="border-b bg-amber-50 px-4 py-2.5 font-sans text-xs text-amber-800 sm:px-5 dark:bg-amber-950/40 dark:text-amber-300">
-            Hanya admin yang dapat mengubah izin sumber lokal.
-          </p>
-        ) : null}
-        <div className="flex flex-col divide-y">
-          {sumberAwal.map((s) => {
-            const Icon = s.icon;
-            return (
-              <div
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
-                key={s.name}
-              >
-                <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <Checkbox
-                    checked={aktif[s.name]}
-                    disabled={!izin.canManageLocalSources}
-                    label={s.name}
-                    onChange={(e) =>
-                      setAktif((p) => ({ ...p, [s.name]: e.target.checked }))
-                    }
-                  />
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="font-label text-xs break-all text-muted-foreground">
-                      {s.folder}
-                    </span>
-                    <span className="font-sans text-xs break-words text-muted-foreground">
-                      {s.kind} •{' '}
-                      <span className="font-mono break-all">{s.schema}</span> •{' '}
-                      {s.count}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Icon className="size-4 text-muted-foreground" />
-                  <Badge
-                    tone={
-                      s.status === 'Aktif / Watching'
-                        ? 'emerald'
-                        : s.status === 'Tersinkron'
-                          ? 'blue'
-                          : 'amber'
-                    }
-                  >
-                    {s.status}
-                  </Badge>
-                </div>
-              </div>
-            );
-          })}
+          </ButtonPrimary>
         </div>
-      </Card>
+      </header>
 
-      <Card>
-        <CardHeader
-          action={
-            <span className="inline-flex items-center gap-1.5 font-label text-xs text-muted-foreground">
-              <RefreshCwIcon className="size-3.5" />
-              Auto-refresh 30 dtk
-            </span>
-          }
-          subtitle="Log sinkronisasi terbaru dari perangkat ini."
-          title="Sinkronisasi Terbaru"
-        />
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left">
-            <thead>
-              <tr className="border-b font-label text-xs text-muted-foreground">
-                <th className="px-5 py-2 font-normal">Waktu</th>
-                <th className="px-5 py-2 font-normal">Sumber</th>
-                <th className="px-5 py-2 font-normal">Jumlah Baris</th>
-                <th className="px-5 py-2 font-normal">Status</th>
-                <th className="px-5 py-2 font-normal">Pesan</th>
-              </tr>
-            </thead>
-            <tbody>
-              {riwayatSync.map((r) => (
-                <tr
-                  className="border-b last:border-0 font-sans text-sm text-foreground"
-                  key={`${r.waktu}-${r.sumber}`}
-                >
-                  <td className="px-5 py-2.5 font-label text-xs text-muted-foreground">
-                    {r.waktu}
-                  </td>
-                  <td className="px-5 py-2.5 font-mono text-xs">{r.sumber}</td>
-                  <td className="px-5 py-2.5 tabular-nums">{r.baris}</td>
-                  <td className="px-5 py-2.5">
-                    <Badge tone={r.status === 'Berhasil' ? 'emerald' : 'amber'}>
-                      {r.status}
-                    </Badge>
-                  </td>
-                  <td className="px-5 py-2.5 text-xs text-muted-foreground">
-                    {r.pesan}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-5 lg:p-8">
+        <div id="status-bridge">
+          <EngineBridgeCard
+            folderCount={sumber.length}
+            onToggleWatcher={toggleWatcher}
+            statusMsg={statusMsg}
+            watcherPaused={watcherPaused}
+          />
         </div>
-      </Card>
+
+        <EngineTelemetryStrip />
+
+        <div id="sumber-folder">
+          <FolderSourceGrid
+            aktif={aktif}
+            canManage={izin.canManageLocalSources}
+            onAdd={tambahFolder}
+            onDelete={(name) => void hapusSumber(name)}
+            onToggle={toggleSumber}
+            sumber={sumber}
+          />
+        </div>
+
+        <div id="log-engine">
+          <SyncLogTable
+            filter={filter}
+            logs={logAwal}
+            onFilterChange={setFilter}
+            sources={sumber.map((s) => s.name)}
+          />
+        </div>
+      </main>
     </div>
   );
 }

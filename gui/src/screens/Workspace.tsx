@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
 import type { Screen } from '@/lib/nav';
-import type { ApiSession } from '@/lib/api';
+import { isTauriRuntime, type ApiSession } from '@/lib/api';
 import type { PeranAktif } from '@/lib/rbac';
 import { ChatHome } from './ChatHome';
-import { KasirHome } from './roles/KasirWorkspace';
 import { ApprovalGate } from './workspace/ApprovalGate';
 import { AuditLog } from './workspace/AuditLog';
 import { DesktopSync } from './workspace/DesktopSync';
@@ -24,11 +23,31 @@ interface Percakapan {
   judul: string;
 }
 
-const riwayatAwal: Percakapan[] = [
-  { id: 'c-1', judul: 'Audit faktur jatuh tempo minggu ini' },
-  { id: 'c-2', judul: 'Cek anomali penjualan hari ini' },
-  { id: 'c-3', judul: 'Draf PO restock daging sapi' },
-];
+const CONV_KEY = 'bisa.conversations';
+
+interface ConvRow {
+  id: number | string;
+  title: string;
+}
+
+async function muatPercakapan(): Promise<ConvRow[]> {
+  try {
+    if (isTauriRuntime()) {
+      const { invoke } = await import('@tauri-apps/api/core');
+      const rows = await invoke<ConvRow[]>('list_conversations');
+      return rows.map((r) => ({ id: r.id, title: r.title }));
+    }
+  } catch {
+    // fallback
+  }
+  try {
+    const raw = localStorage.getItem(CONV_KEY);
+    if (raw) return JSON.parse(raw) as ConvRow[];
+  } catch {
+    // abaikan
+  }
+  return [];
+}
 
 export function Workspace({
   role,
@@ -38,9 +57,39 @@ export function Workspace({
   onLogout,
 }: WorkspaceProps) {
   const [halaman, setHalaman] = useState<Screen>('chat');
-  const [percakapan, setPercakapan] = useState<Percakapan[]>(riwayatAwal);
+  const [percakapan, setPercakapan] = useState<Percakapan[]>([]);
   const [chatAktif, setChatAktif] = useState<string | null>(null);
   const [resetChatToken, setResetChatToken] = useState(0);
+
+  useEffect(() => {
+    void muatPercakapan().then((rows) => {
+      setPercakapan(rows.map((r) => ({ id: String(r.id), judul: r.title })));
+    });
+  }, []);
+
+  async function hapusChat(id: string) {
+    try {
+      if (isTauriRuntime()) {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('delete_conversation', { id: Number(id) });
+      } else {
+        const rows = JSON.parse(localStorage.getItem(CONV_KEY) ?? '[]') as ConvRow[];
+        localStorage.setItem(CONV_KEY, JSON.stringify(rows.filter((r) => String(r.id) !== id)));
+      }
+    } catch {
+      // abaikan
+    }
+    setPercakapan((prev) => prev.filter((p) => p.id !== id));
+    if (chatAktif === id) {
+      setChatAktif(null);
+      setResetChatToken((t) => t + 1);
+    }
+  }
+
+  function percakapanBaru(id: number, title: string) {
+    setChatAktif(String(id));
+    setPercakapan((prev) => [{ id: String(id), judul: title }, ...prev.filter((p) => p.id !== String(id))]);
+  }
 
   function kirimChat(teks: string) {
     setHalaman('chat');
@@ -66,6 +115,7 @@ export function Workspace({
       namaPengguna={session?.user.name}
       namaUsaha={namaUsaha}
       onChatBaru={chatBaru}
+      onHapusChat={(id) => void hapusChat(id)}
       onLogin={onLogin}
       onLogout={onLogout}
       onNavigate={setHalaman}
@@ -78,7 +128,7 @@ export function Workspace({
       role={role}
     >
       {halaman === 'chat' ? (
-        <ChatHome onKirim={kirimChat} resetToken={resetChatToken} />
+        <ChatHome conversationId={chatAktif} onConversationCreated={percakapanBaru} onKirim={kirimChat} resetToken={resetChatToken} />
       ) : (
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 sm:py-6">
           {role === 'guest' ? (
@@ -90,7 +140,6 @@ export function Workspace({
           {halaman === 'overview' ? (
             <Overview namaUsaha={namaUsaha} role={role} session={session} />
           ) : null}
-          {halaman === 'kasir' ? <KasirHome /> : null}
           {halaman === 'desktop-sync' ? <DesktopSync role={role} /> : null}
           {halaman === 'approval-gate' ? <ApprovalGate role={role} /> : null}
           {halaman === 'audit-log' ? <AuditLog role={role} /> : null}

@@ -139,9 +139,10 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies) {
 	store.Put("", storeHandler.Update)
 
 	invitations := api.Group("/invitations", middleware.Auth(authService), middleware.RequirePermission("invite.manage"))
-	invitationHandler := handler.NewInvitationHandler(deps.Invites, deps.Users, v, cfg.FrontendURL)
+	invitationHandler := handler.NewInvitationHandler(deps.Invites, deps.Users, v, cfg.FrontendURL, cfg.ResendAPIKey, cfg.ResendFrom)
 	invitations.Post("", invitationHandler.Create)
 	invitations.Get("", invitationHandler.List)
+	invitations.Get("/email-template", invitationHandler.Preview)
 	invitations.Get("/join-requests", joinRequestHandler.ListPending)
 	invitations.Post("/join-requests/:id/approve", joinRequestHandler.Approve)
 	invitations.Post("/join-requests/:id/reject", joinRequestHandler.Reject)
@@ -152,6 +153,16 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies) {
 	users.Get("/:id", userHandler.Get)
 	users.Put("/:id", userHandler.Update)
 	users.Delete("/:id", userHandler.Delete)
+
+	chatModels := []string{"kenari-free"}
+	if cfg.KenariModel != "" && cfg.KenariModel != "kenari-free" {
+		chatModels = append([]string{cfg.KenariModel}, chatModels...)
+	}
+	chatHandler := handler.NewChatHandler(cfg.KenariAPIKey, cfg.KenariBaseURL, cfg.KenariModel, chatModels)
+	chat := api.Group("/chat")
+	chat.Get("/models", chatHandler.Models)
+	chat.Post("", chatHandler.Chat)
+	chat.Post("/stream", chatHandler.ChatStream)
 
 	deviceHandler := handler.NewDeviceHandler(authService, v)
 	devices := api.Group("/devices", middleware.Auth(authService))
