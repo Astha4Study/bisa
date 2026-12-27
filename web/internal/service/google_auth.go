@@ -45,6 +45,9 @@ func (s *authService) GoogleLogin(ctx context.Context, code, inviteCode string) 
 	if err != nil {
 		return SessionResult{}, err
 	}
+	if !info.EmailVerified {
+		return SessionResult{}, ErrGoogleAuth
+	}
 	email := normalizeEmail(info.Email)
 	if email == "" {
 		return SessionResult{}, ErrGoogleAuth
@@ -92,30 +95,20 @@ func (s *authService) registerGoogleStaff(ctx context.Context, email, name, invi
 	if !found {
 		return SessionResult{}, repository.ErrStoreNotFound
 	}
-	if err := s.roles.EnsureSystemRoles(ctx, store.ID); err != nil {
-		return SessionResult{}, err
-	}
-	roleModel, ok, err := s.roles.FindByName(ctx, store.ID, "staff")
-	if err != nil {
-		return SessionResult{}, err
-	}
-	if !ok {
-		return SessionResult{}, ErrInvalidRole
-	}
 	if name = strings.TrimSpace(name); name == "" {
 		name = strings.Split(email, "@")[0]
 	}
 
-	user, err := s.invites.RedeemStaff(ctx, code, email, model.User{
+	user, request, err := s.invites.RequestStaffJoin(ctx, code, email, model.User{
 		StoreID:      invite.StoreID,
 		Email:        email,
 		PasswordHash: "",
 		Name:         name,
-		Role:         "staff",
+		Role:         "pending",
 		IsActive:     true,
 		CreatedAt:    now,
 		UpdatedAt:    now,
-	}, roleModel.ID)
+	})
 	if errors.Is(err, repository.ErrDuplicateEmail) {
 		return SessionResult{}, ErrEmailTaken
 	}
@@ -133,7 +126,9 @@ func (s *authService) registerGoogleStaff(ctx context.Context, email, name, invi
 	if err != nil {
 		return SessionResult{}, err
 	}
-	return sessionResult(session.token, session.session, user, store, roleModel), nil
+	result := sessionResult(session.token, session.session, user, store, model.Role{})
+	result.JoinStatus = request.Status
+	return result, nil
 }
 
 func (s *authService) loginGoogleUser(ctx context.Context, user model.User) (SessionResult, error) {
@@ -147,7 +142,7 @@ func (s *authService) loginGoogleUser(ctx context.Context, user model.User) (Ses
 	if !found {
 		return SessionResult{}, repository.ErrStoreNotFound
 	}
-	role, _, err := s.roles.FindUserRole(ctx, user.StoreID, user.ID)
+	role, hasRole, err := s.roles.FindUserRole(ctx, user.StoreID, user.ID)
 	if err != nil {
 		return SessionResult{}, err
 	}
@@ -155,7 +150,17 @@ func (s *authService) loginGoogleUser(ctx context.Context, user model.User) (Ses
 	if err != nil {
 		return SessionResult{}, err
 	}
-	return sessionResult(session.token, session.session, user, store, role), nil
+	result := sessionResult(session.token, session.session, user, store, role)
+	if !hasRole {
+		request, found, err := s.invites.FindJoinRequestByUser(ctx, user.StoreID, user.ID)
+		if err != nil {
+			return SessionResult{}, err
+		}
+		if found {
+			result.JoinStatus = request.Status
+		}
+	}
+	return result, nil
 }
 
 func (s *authService) registerGoogleUser(ctx context.Context, email, name string) (SessionResult, error) {

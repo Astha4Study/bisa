@@ -14,7 +14,16 @@ import { ThemeSwitcher } from '@/components/theme-switcher';
 import { ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
 import { Badge, Card, CardHeader } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { createInvitationRequest, type InvitationItem, listInvitationsRequest, listUsersRequest, type UserItem } from '@/lib/api';
+import {
+  createInvitationRequest,
+  type InvitationItem,
+  type JoinRequest,
+  listInvitationsRequest,
+  listJoinRequestsRequest,
+  listUsersRequest,
+  reviewJoinRequestRequest,
+  type UserItem,
+} from '@/lib/api';
 import { ApprovalGate } from '../workspace/ApprovalGate';
 import { AuditLog } from '../workspace/AuditLog';
 import { Overview } from '../workspace/Overview';
@@ -41,19 +50,29 @@ const transaksiLive = [
   { id: '#TRX-2039', item: '3x Bakso Halus', total: 'Rp 60.000', waktu: '10:21' },
 ];
 
-const antreanApproval = [
-  { aksi: 'Kirim tagihan ke pelanggan', peminta: 'Siti Aminah', nilai: 'Rp 1.250.000' },
-  { aksi: 'Blokir transaksi mencurigakan', peminta: 'Agen AI', nilai: 'Rp 2.100.000' },
-];
 
 function PantauDashboard({
   users,
   invitations,
+  joinRequests,
+  joinRequestsOpen,
+  joinRequestsLoading,
+  joinRequestsError,
+  reviewingJoinRequestId,
   onRefresh,
+  onToggleJoinRequests,
+  onReviewJoinRequest,
 }: {
   users: UserItem[];
   invitations: InvitationItem[];
+  joinRequests: JoinRequest[];
+  joinRequestsOpen: boolean;
+  joinRequestsLoading: boolean;
+  joinRequestsError: string | null;
+  reviewingJoinRequestId: string | null;
   onRefresh: () => void;
+  onToggleJoinRequests: () => void;
+  onReviewJoinRequest: (id: string, decision: 'approve' | 'reject') => Promise<void>;
 }) {
   const [disalin, setDisalin] = useState(false);
   const [email, setEmail] = useState('');
@@ -161,18 +180,68 @@ function PantauDashboard({
           </div>
         </Card>
         <Card>
-          <CardHeader subtitle="Status persetujuan aksi berisiko" title="Approval Gate" />
+          <CardHeader
+            action={
+              <Badge tone={joinRequests.length > 0 ? 'amber' : 'emerald'}>
+                {joinRequests.length} menunggu
+              </Badge>
+            }
+            subtitle="Tinjau staf yang mendaftar melalui link undangan"
+            title="Permintaan Bergabung"
+          />
           <div className="flex flex-col gap-3 p-5">
-            {antreanApproval.map((item) => (
-              <div className="rounded-md border bg-muted/30 p-3" key={item.aksi}>
-                <p className="font-title text-sm font-semibold">{item.aksi}</p>
-                <p className="mt-1 font-sans text-xs text-muted-foreground">
-                  {item.peminta} · {item.nilai}
-                </p>
-              </div>
-            ))}
-            <ButtonSecondary className="w-full">Buka Antrean Approval</ButtonSecondary>
+            <p className="font-sans text-sm text-muted-foreground">
+              Permintaan hanya mendapat akses workspace setelah disetujui owner.
+            </p>
+            <ButtonSecondary className="w-full" onClick={onToggleJoinRequests}>
+              {joinRequestsOpen ? 'Tutup Antrean' : 'Buka Antrean Approval'}
+            </ButtonSecondary>
           </div>
+          {joinRequestsOpen ? (
+            <div className="flex flex-col gap-3 border-t p-5">
+              {joinRequestsLoading ? (
+                <p className="font-sans text-sm text-muted-foreground">Memuat permintaan…</p>
+              ) : null}
+              {joinRequestsError ? (
+                <p className="font-sans text-sm text-red-600" role="alert">
+                  {joinRequestsError}
+                </p>
+              ) : null}
+              {!joinRequestsLoading && !joinRequestsError && joinRequests.length === 0 ? (
+                <p className="font-sans text-sm text-muted-foreground">
+                  Belum ada permintaan bergabung yang menunggu.
+                </p>
+              ) : null}
+              {joinRequests.map((request) => (
+                <div
+                  className="flex flex-col gap-3 rounded-md border bg-muted/30 p-3 sm:flex-row sm:items-center sm:justify-between"
+                  key={request.id}
+                >
+                  <div className="flex flex-col gap-0.5">
+                    <p className="font-title text-sm font-semibold">{request.name}</p>
+                    <span className="font-sans text-xs text-muted-foreground">
+                      {request.email} · meminta bergabung{' '}
+                      {new Date(request.requested_at).toLocaleString('id-ID')}
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    <ButtonPrimary
+                      disabled={reviewingJoinRequestId !== null}
+                      onClick={() => void onReviewJoinRequest(request.id, 'approve')}
+                    >
+                      {reviewingJoinRequestId === request.id ? 'Memproses…' : 'Setujui'}
+                    </ButtonPrimary>
+                    <ButtonSecondary
+                      disabled={reviewingJoinRequestId !== null}
+                      onClick={() => void onReviewJoinRequest(request.id, 'reject')}
+                    >
+                      Tolak
+                    </ButtonSecondary>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
         </Card>
       </div>
 
@@ -263,10 +332,50 @@ export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
   const [aktif, setAktif] = useState('pantau');
   const [users, setUsers] = useState<UserItem[]>([]);
   const [invitations, setInvitations] = useState<InvitationItem[]>([]);
+  const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
+  const [joinRequestsOpen, setJoinRequestsOpen] = useState(false);
+  const [joinRequestsLoading, setJoinRequestsLoading] = useState(false);
+  const [joinRequestsError, setJoinRequestsError] = useState<string | null>(null);
+  const [reviewingJoinRequestId, setReviewingJoinRequestId] = useState<string | null>(null);
+
+  async function refreshJoinRequests() {
+    setJoinRequestsLoading(true);
+    setJoinRequestsError(null);
+    try {
+      setJoinRequests(await listJoinRequestsRequest());
+    } catch (error) {
+      setJoinRequestsError(error instanceof Error ? error.message : 'Gagal memuat antrean bergabung.');
+    } finally {
+      setJoinRequestsLoading(false);
+    }
+  }
 
   function refreshTeam() {
     void listUsersRequest().then(setUsers).catch(() => setUsers([]));
     void listInvitationsRequest().then(setInvitations).catch(() => setInvitations([]));
+    void refreshJoinRequests();
+  }
+
+  function toggleJoinRequests() {
+    const akanDibuka = !joinRequestsOpen;
+    setJoinRequestsOpen(akanDibuka);
+    if (akanDibuka) void refreshJoinRequests();
+  }
+
+  async function reviewJoinRequest(id: string, decision: 'approve' | 'reject') {
+    setReviewingJoinRequestId(id);
+    setJoinRequestsError(null);
+    try {
+      await reviewJoinRequestRequest(id, decision);
+      await refreshJoinRequests();
+      if (decision === 'approve') {
+        void listUsersRequest().then(setUsers).catch(() => undefined);
+      }
+    } catch (error) {
+      setJoinRequestsError(error instanceof Error ? error.message : 'Gagal memproses permintaan.');
+    } finally {
+      setReviewingJoinRequestId(null);
+    }
   }
 
   useEffect(() => {
@@ -336,7 +445,18 @@ export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
         <main className="bg-grid flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-6">
             {aktif === 'pantau' ? (
-              <PantauDashboard invitations={invitations} onRefresh={refreshTeam} users={users} />
+              <PantauDashboard
+                invitations={invitations}
+                joinRequests={joinRequests}
+                joinRequestsError={joinRequestsError}
+                joinRequestsLoading={joinRequestsLoading}
+                joinRequestsOpen={joinRequestsOpen}
+                onRefresh={refreshTeam}
+                onReviewJoinRequest={reviewJoinRequest}
+                onToggleJoinRequests={toggleJoinRequests}
+                reviewingJoinRequestId={reviewingJoinRequestId}
+                users={users}
+              />
             ) : null}
             {aktif === 'overview' ? <Overview namaUsaha={namaUsaha} role="owner" /> : null}
             {aktif === 'approval' ? <ApprovalGate role="owner" /> : null}

@@ -44,6 +44,7 @@ function WorkspaceLayout() {
           user: fresh.user,
           store: fresh.store,
           role: fresh.role,
+          join_status: fresh.join_status,
           workspace: cached?.workspace ?? {
             id: fresh.store.id,
             name: fresh.store.name,
@@ -54,8 +55,18 @@ function WorkspaceLayout() {
           },
         });
         if (
-          landingPathFor({ role: fresh.role, store: fresh.store }) ===
-          '/onboarding'
+          fresh.join_status === 'pending' ||
+          fresh.join_status === 'rejected'
+        ) {
+          void navigate({ to: '/join-pending' });
+          return;
+        }
+        if (
+          landingPathFor({
+            role: fresh.role,
+            store: fresh.store,
+            join_status: fresh.join_status,
+          }) === '/onboarding'
         ) {
           void navigate({ to: '/onboarding' });
           return;
