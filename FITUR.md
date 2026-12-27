@@ -33,3 +33,13 @@
 - Sesi PIN kedaluwarsa 5 menit: semua kartu kembali ke antrean dan PIN dikosongkan.
 - Tiket Approval Gate masih data lokal di web dan GUI; endpoint backend belum ada.
 - Owner GUI dapat melihat, menyetujui, atau menolak antrean staf yang meminta bergabung.
+- Kartu aturan gate di web hanya-baca dengan bahasa awam dan penanda "perlu dicek" atau "Aman".
+- Kartu jembatan desktop menampilkan "Belum terhubung" bila desktop belum dipasangkan, tanpa data palsu.
+- Setelah tombol Unduh .exe di workspace diklik, tombol itu hilang dan status unduh disimpan di browser.
+- Jumlah sumber kasir lokal dihitung dari data sumber; tampil "Belum ada sumber" bila kosong.
+- Tombol Tambah Database membuka dialog MySQL/PostgreSQL/SQLite dengan host, port, dan nama database.
+- Database baru diuji sinkron dulu: berhasil terkunci, gagal dapat diedit dan diuji ulang.
+- Halaman Token AI berisi ringkasan saldo, tab Beli Token, dan tab Tarif GLM & DeepSeek.
+- Beli Token: pilih paket atau nominal sendiri, kode promo UMKMHEMAT, dan ringkasan total sticky.
+- Metode pembayaran dipilih lewat dialog saat menekan Bayar Sekarang, lalu muncul notifikasi berhasil.
+- Tarif AI memuat 7 model DeepSeek dan GLM dengan filter provider dan harga per 1 juta token.

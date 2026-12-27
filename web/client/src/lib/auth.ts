@@ -57,6 +57,7 @@ const TOKEN_KEY = 'bisa.session.token';
 const DRAFT_KEY = 'bisa.register.draft';
 const SESSION_KEY = 'bisa.session';
 const DEVICE_KEY = 'bisa.desktop.connected';
+const DOWNLOAD_KEY = 'bisa.desktop.downloaded';
 
 // API base URL: same origin by default (Go serves the build), overridable at
 // build time via VITE_API_URL / PUBLIC_API_URL for the Rsbuild dev server.
@@ -351,6 +352,15 @@ export function isDeviceConnected(): boolean {
   return localStorage.getItem(DEVICE_KEY) === '1';
 }
 
+// shortcut: status unduh hanya catatan lokal browser; ganti ke endpoint unduhan saat tersedia.
+export function hasDownloadedDesktop(): boolean {
+  return localStorage.getItem(DOWNLOAD_KEY) === '1';
+}
+
+export function markDesktopDownloaded(): void {
+  localStorage.setItem(DOWNLOAD_KEY, '1');
+}
+
 export function saveRegisterDraft(draft: RegisterDraft): void {
   sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
 }
@@ -369,4 +379,26 @@ export function getRegisterDraft(): RegisterDraft | null {
 
 export function clearRegisterDraft(): void {
   sessionStorage.removeItem(DRAFT_KEY);
+}
+
+export type SignedDevice = {
+  id: string;
+  device_name: string;
+  device_type: string;
+  user_agent: string;
+  ip_address: string;
+  created_at: string;
+  last_seen_at: string;
+  expires_at: string;
+  current: boolean;
+};
+
+export async function listDevices(): Promise<SignedDevice[]> {
+  return apiRequest<SignedDevice[]>('/api/v1/devices');
+}
+
+export async function revokeDevice(id: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/devices/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
 }

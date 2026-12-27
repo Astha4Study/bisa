@@ -9,15 +9,43 @@ import {
   ShieldCheckIcon,
   WalletIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ButtonDanger, ButtonSecondary } from '@/components/pixel-button';
 import { Badge, Card, CardHeader } from '@/components/ui/card';
 import { SelectBasic } from '@/components/ui/select-basic';
 import { Switch } from '@/components/ui/switch';
-import { permissionsFor, type Role } from '@/lib/rbac';
+import {
+  type ApiSession,
+  type InvitationItem,
+  listInvitationsRequest,
+  listUsersRequest,
+  type UserItem,
+} from '@/lib/api';
+import { permissionsFor, type PeranAktif } from '@/lib/rbac';
 
 interface PolicyProps {
-  role: Role;
+  role: PeranAktif;
+  session?: ApiSession | null;
+}
+
+function barisUntukPeran(role: string): Pick<
+  (typeof akses)[number],
+  'bacaPos' | 'approve' | 'ubahPolicy' | 'terkunci'
+> {
+  if (role === 'owner' || role === 'admin') {
+    return {
+      bacaPos: 'Penuh',
+      approve: 'Butuh PIN Owner',
+      ubahPolicy: 'Diizinkan',
+      terkunci: role === 'owner',
+    };
+  }
+  return {
+    bacaPos: 'Terbatas Shift',
+    approve: 'Ditolak',
+    ubahPolicy: 'Ditolak',
+    terkunci: false,
+  };
 }
 
 const akses = [
@@ -44,9 +72,45 @@ const akses = [
   },
 ];
 
-export function Policy({ role }: PolicyProps) {
+export function Policy({ role, session = null }: PolicyProps) {
   const izin = permissionsFor(role);
   const editable = izin.canEditPolicy;
+  const [anggota, setAnggota] = useState<UserItem[]>([]);
+  const [undangan, setUndangan] = useState<InvitationItem[]>([]);
+  const [galat, setGalat] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session) {
+      setAnggota([]);
+      setUndangan([]);
+      return;
+    }
+    let batal = false;
+    Promise.all([listUsersRequest(), listInvitationsRequest()])
+      .then(([users, invites]) => {
+        if (batal) return;
+        setAnggota(users);
+        setUndangan(invites);
+        setGalat(null);
+      })
+      .catch(() => {
+        if (!batal) {
+          setGalat('Gagal memuat data hak akses dari server.');
+        }
+      });
+    return () => {
+      batal = true;
+    };
+  }, [session]);
+
+  const baris =
+    anggota.length > 0
+      ? anggota.map((u) => ({
+          peran: `${u.role === 'owner' ? 'Owner' : u.role === 'admin' ? 'Admin' : 'Staff'} (${u.name})`,
+          ...barisUntukPeran(u.role),
+        }))
+      : akses;
+  const namaUsaha = session?.store?.name ?? 'Warung Bakso Berkah';
 
   const [diskon, setDiskon] = useState('20');
   const [po, setPo] = useState('500000');
@@ -63,7 +127,7 @@ export function Policy({ role }: PolicyProps) {
               Workspace Identity
             </span>
             <h1 className="font-title text-xl font-semibold tracking-tight text-foreground">
-              Warung Bakso Berkah
+              {namaUsaha}
             </h1>
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="emerald">
@@ -243,9 +307,21 @@ export function Policy({ role }: PolicyProps) {
               Peran Baru
             </ButtonSecondary>
           }
-          subtitle="Hak akses per peran untuk data lokal dan keputusan gate."
+          subtitle={
+            undangan.length > 0
+              ? `Hak akses per peran. ${undangan.length} undangan menunggu.`
+              : 'Hak akses per peran untuk data lokal dan keputusan gate.'
+          }
           title="Access Rights (RBAC)"
         />
+        {galat ? (
+          <p
+            className="border-b bg-amber-50 px-5 py-2.5 font-sans text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+            role="alert"
+          >
+            {galat}
+          </p>
+        ) : null}
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
@@ -257,7 +333,7 @@ export function Policy({ role }: PolicyProps) {
               </tr>
             </thead>
             <tbody>
-              {akses.map((a) => (
+              {baris.map((a) => (
                 <tr
                   className="border-b last:border-0 font-sans text-sm text-foreground"
                   key={a.peran}

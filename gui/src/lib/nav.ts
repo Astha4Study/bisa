@@ -1,5 +1,7 @@
 export type Screen =
+  | 'chat'
   | 'overview'
+  | 'kasir'
   | 'desktop-sync'
   | 'approval-gate'
   | 'audit-log'
@@ -18,11 +20,15 @@ export interface NavGroup {
 export const navGroups: NavGroup[] = [
   {
     label: 'Workspace',
-    items: [{ screen: 'overview', title: 'Overview & Usage' }],
+    items: [
+      { screen: 'chat', title: 'Chat Agent' },
+      { screen: 'overview', title: 'Overview & Usage' },
+    ],
   },
   {
     label: 'Operasional',
     items: [
+      { screen: 'kasir', title: 'Kasir POS' },
       { screen: 'desktop-sync', title: 'Desktop Sync (.exe)' },
       { screen: 'approval-gate', title: 'Approval Gate' },
       { screen: 'audit-log', title: 'Audit Log' },

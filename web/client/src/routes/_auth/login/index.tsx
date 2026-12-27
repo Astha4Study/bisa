@@ -16,6 +16,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import {
   ApiError,
+  clearSession,
   desktopAuthUrl,
   getToken,
   googleAuthUrl,
@@ -62,8 +63,27 @@ function RouteComponent() {
     if (!desktop) return;
     const token = getToken();
     if (!token) return;
-    setSesiTerkirim(true);
-    window.location.href = desktopAuthUrl(token);
+    let batal = false;
+    // Token lama bisa saja sudah di-logout dari desktop; verifikasi dulu
+    // sebelum mengirim ulang ke aplikasi desktop.
+    fetch('/api/v1/auth/me', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => {
+        if (batal) return;
+        if (!res.ok) {
+          clearSession();
+          return;
+        }
+        setSesiTerkirim(true);
+        window.location.href = desktopAuthUrl(token);
+      })
+      .catch(() => {
+        if (!batal) clearSession();
+      });
+    return () => {
+      batal = true;
+    };
   }, [desktop]);
 
   const masuk = async (event: FormEvent<HTMLFormElement>) => {
@@ -72,6 +92,11 @@ function RouteComponent() {
     setMemproses(true);
     try {
       const session = await login({ email: email.trim(), password: sandi });
+      if (desktop) {
+        setSesiTerkirim(true);
+        window.location.href = desktopAuthUrl(session.token);
+        return;
+      }
       await navigate({ to: landingPathFor(session) });
     } catch (error) {
       setMemproses(false);
@@ -93,6 +118,20 @@ function RouteComponent() {
           <p className="font-sans text-sm text-muted-foreground">
             Sesi sudah dikirim ke BISA Desktop. Anda boleh menutup tab ini.
           </p>
+          <p className="font-sans text-xs text-muted-foreground">
+            Jika browser menampilkan dialog &quot;Open BISA Desktop?&quot;, centang
+            &quot;Always allow...&quot; lalu klik &quot;Open BISA Desktop&quot;.
+          </p>
+          <ButtonSecondary
+            className="mt-1"
+            onClick={() => {
+              const token = getToken();
+              if (token) window.location.href = desktopAuthUrl(token);
+            }}
+            type="button"
+          >
+            Kirim ulang ke desktop
+          </ButtonSecondary>
         </div>
       </main>
     );

@@ -1,5 +1,4 @@
 import {
-  ArrowRightIcon,
   HandIcon,
   MegaphoneIcon,
   PercentIcon,
@@ -8,12 +7,12 @@ import {
   SlidersHorizontalIcon,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { Link } from '@/components/link';
 
 type Rule = {
   label: string;
   icon: LucideIcon;
   triggered: number;
+  conditionLabel: string;
   condition: string;
   action: string;
   actionIcon: LucideIcon;
@@ -25,48 +24,45 @@ type Rule = {
 
 const rules: Rule[] = [
   {
-    label: 'Diskon Kasir',
+    label: 'Diskon di Kasir',
     icon: PercentIcon,
     triggered: 1,
-    condition: '> 20% per struk',
-    action: 'Tahan struk & minta PIN Owner',
+    conditionLabel: 'Kalau diskon lebih dari',
+    condition: '20% per struk',
+    action: 'Transaksi ditahan dulu sampai pemilik memasukkan PIN',
     actionIcon: HandIcon,
     actionTone: 'text-amber-700 dark:text-amber-300',
-    footerLabel: 'Pemicu aktif',
-    footerValue: '#TRX-892 (85%)',
+    footerLabel: 'Sedang berlaku',
+    footerValue: 'Struk #TRX-892 (diskon 85%)',
     footerTone: 'text-amber-700 dark:text-amber-300',
   },
   {
-    label: 'Draf PO Pemasok',
+    label: 'Belanja ke Pemasok',
     icon: ReceiptTextIcon,
     triggered: 1,
-    condition: '> Rp 500.000',
-    action: 'Tahan pesan WA ke pemasok',
+    conditionLabel: 'Kalau nilai belanja lebih dari',
+    condition: 'Rp 500.000',
+    action: 'Pesanan ditahan dulu sampai pemilik menyetujui',
     actionIcon: HandIcon,
     actionTone: 'text-amber-700 dark:text-amber-300',
-    footerLabel: 'Pemicu aktif',
-    footerValue: 'PO Daging (2,4 jt)',
+    footerLabel: 'Sedang berlaku',
+    footerValue: 'Pesanan daging (Rp 2,4 juta)',
     footerTone: 'text-amber-700 dark:text-amber-300',
   },
   {
-    label: 'Broadcast WA',
+    label: 'Kirim Pesan Massal (WhatsApp)',
     icon: MegaphoneIcon,
     triggered: 0,
-    condition: '> 10 kontak',
-    action: 'Cegah kirim ganda otomatis',
+    conditionLabel: 'Kalau dikirim ke lebih dari',
+    condition: '10 kontak',
+    action: 'Dicek dulu supaya tidak terkirim dua kali',
     actionIcon: ShieldCheckIcon,
     actionTone: 'text-emerald-700 dark:text-emerald-300',
     footerLabel: 'Status hari ini',
-    footerValue: 'Aman (0 antrean)',
+    footerValue: 'Aman, tidak ada yang tertahan',
     footerTone: 'text-emerald-700 dark:text-emerald-300',
   },
 ];
-
-const conditionLabels: Record<string, string> = {
-  'Diskon Kasir': 'JIKA DISKON',
-  'Draf PO Pemasok': 'JIKA NILAI PO',
-  'Broadcast WA': 'JIKA PENERIMA',
-};
 
 export default function GateOtomation() {
   return (
@@ -74,22 +70,18 @@ export default function GateOtomation() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-5 py-4 lg:px-6">
         <div className="flex flex-wrap items-center gap-2.5">
           <h2 className="font-title text-base font-semibold tracking-tight text-foreground">
-            Ambang Batas Pemicu Gate
+            Aturan Kapan Transaksi Ditahan
           </h2>
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
             <SlidersHorizontalIcon className="size-3" />
             <span className="font-label text-xs tabular-nums">
-              {rules.length} Batas Aktif
+              {rules.length} Aturan Aktif
             </span>
           </span>
         </div>
-        <Link
-          className="inline-flex items-center gap-1 text-blue-600 hover:underline"
-          to="/workspace/policy"
-        >
-          <span className="font-label text-xs">Ubah di Policy</span>
-          <ArrowRightIcon className="size-3.5" />
-        </Link>
+        <span className="font-label text-xs text-muted-foreground">
+          Hanya bisa dilihat. Ubah lewat aplikasi desktop.
+        </span>
       </div>
 
       <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-3 lg:p-6">
@@ -110,14 +102,16 @@ export default function GateOtomation() {
                     : 'rounded-full bg-emerald-50 px-2 py-0.5 font-label text-xs tabular-nums text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
                 }
               >
-                {rule.triggered} Terpicu
+                {rule.triggered > 0
+                  ? `${rule.triggered} perlu dicek`
+                  : 'Aman'}
               </span>
             </div>
 
             <div className="flex flex-col gap-2">
               <div className="flex flex-col gap-0.5 rounded-sm border bg-card p-3">
                 <span className="font-label text-xs text-blue-600">
-                  {conditionLabels[rule.label]}
+                  {rule.conditionLabel}
                 </span>
                 <span className="font-title text-sm font-semibold tabular-nums text-foreground">
                   {rule.condition}

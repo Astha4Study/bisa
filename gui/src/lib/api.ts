@@ -53,6 +53,23 @@ export function storeSession(session: ApiSession) {
   saveSession(session);
 }
 
+export async function meWithToken(
+  token: string,
+): Promise<{ user: ApiSession['user']; store: ApiSession['store']; role: ApiRole }> {
+  const response = await fetch(`${API_BASE}/api/v1/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const payload = (await response.json().catch(() => null)) as {
+    success?: boolean;
+    data?: { user: ApiSession['user']; store: ApiSession['store']; role: ApiRole };
+    error?: { message?: string };
+  } | null;
+  if (!response.ok || !payload?.success || !payload.data) {
+    throw new Error(payload?.error?.message ?? 'Sesi tidak valid.');
+  }
+  return payload.data;
+}
+
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -119,6 +136,7 @@ async function authedRequest<T>(path: string, options: RequestInit = {}): Promis
   if (!headers.has('Content-Type') && options.body) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
   const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  if (response.status === 204) return undefined as T;
   const payload = (await response.json().catch(() => null)) as {
     success?: boolean;
     data?: T;
@@ -128,6 +146,14 @@ async function authedRequest<T>(path: string, options: RequestInit = {}): Promis
     throw new Error(payload?.error?.message ?? 'Permintaan gagal.');
   }
   return payload.data as T;
+}
+
+export async function logoutRequest(): Promise<void> {
+  try {
+    await authedRequest<void>('/api/v1/auth/logout', { method: 'POST' });
+  } finally {
+    clearSession();
+  }
 }
 
 export async function listUsersRequest(): Promise<UserItem[]> {
@@ -156,5 +182,15 @@ export async function createInvitationRequest(email: string, permissions: string
   return authedRequest<InvitationItem>('/api/v1/invitations', {
     method: 'POST',
     body: JSON.stringify({ email, permissions }),
+  });
+}
+
+export async function registerDeviceRequest(
+  name: string,
+  type: 'desktop' | 'web' = 'desktop',
+): Promise<void> {
+  await authedRequest<void>('/api/v1/devices', {
+    method: 'POST',
+    body: JSON.stringify({ name, type }),
   });
 }

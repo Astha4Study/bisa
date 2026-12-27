@@ -16,11 +16,13 @@ import warungIllustration from '@/assets/illustration/warung-illustration.png';
 import { ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
 import { Badge, Card, CardHeader } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/input';
-import { type Role, roleLabel } from '@/lib/rbac';
+import type { ApiSession } from '@/lib/api';
+import { type PeranAktif, roleLabel } from '@/lib/rbac';
 
 interface OverviewProps {
   namaUsaha: string;
-  role: Role;
+  role: PeranAktif;
+  session?: ApiSession | null;
 }
 
 const metrik = [
@@ -87,7 +89,7 @@ const aktivitasTerbaru = [
   { waktu: '11:05', aktor: 'Kasir: Rina', aksi: 'Input tujuan: cek anomali penjualan', status: 'Disetujui' },
 ];
 
-export function Overview({ namaUsaha, role }: OverviewProps) {
+export function Overview({ namaUsaha, role, session = null }: OverviewProps) {
   const [tujuan, setTujuan] = useState('');
   const [dijalankan, setDijalankan] = useState<string[]>([]);
 
@@ -108,6 +110,9 @@ export function Overview({ namaUsaha, role }: OverviewProps) {
               <Badge tone="emerald">Data lokal &amp; aman</Badge>
               <Badge tone="blue">Agen aktif</Badge>
               <Badge tone="slate">Peran: {roleLabel(role)}</Badge>
+              {session ? (
+                <Badge tone="emerald">Terhubung ke backend</Badge>
+              ) : null}
             </div>
             <h1 className="font-title text-2xl font-semibold tracking-tight text-foreground">
               {namaUsaha}

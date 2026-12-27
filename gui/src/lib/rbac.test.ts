@@ -28,6 +28,15 @@ describe('permissionsFor', () => {
       auditScope: 'own',
     });
   });
+
+  it('tamu hanya dapat melihat: tidak boleh menjalankan aksi apa pun, tetapi dapat melihat semua audit', () => {
+    expect(permissionsFor('guest')).toEqual({
+      canApproveGate: false,
+      canEditPolicy: false,
+      canManageLocalSources: false,
+      auditScope: 'all',
+    });
+  });
 });
 
 describe('roleLabel', () => {
@@ -35,5 +44,6 @@ describe('roleLabel', () => {
     expect(roleLabel('admin')).toBe('Admin');
     expect(roleLabel('owner')).toBe('Owner');
     expect(roleLabel('staff')).toBe('Staff');
+    expect(roleLabel('guest')).toBe('Tamu');
   });
 });

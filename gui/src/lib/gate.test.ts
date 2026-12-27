@@ -9,6 +9,13 @@ describe('validateGateDecision', () => {
     });
   });
 
+  it('menolak tamu mengambil keputusan Approval Gate', () => {
+    expect(validateGateDecision('guest', '4821', 'Setujui')).toEqual({
+      ok: false,
+      error: 'Hanya Owner yang dapat mengambil keputusan',
+    });
+  });
+
   it('menolak PIN yang bukan 4 digit angka', () => {
     expect(validateGateDecision('owner', '12', 'Setujui')).toEqual({
       ok: false,
