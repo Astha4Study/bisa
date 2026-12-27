@@ -139,9 +139,10 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies) {
 	store.Put("", storeHandler.Update)
 
 	invitations := api.Group("/invitations", middleware.Auth(authService), middleware.RequirePermission("invite.manage"))
-	invitationHandler := handler.NewInvitationHandler(deps.Invites, deps.Users, v, cfg.FrontendURL)
+	invitationHandler := handler.NewInvitationHandler(deps.Invites, deps.Users, v, cfg.FrontendURL, cfg.ResendAPIKey, cfg.ResendFrom)
 	invitations.Post("", invitationHandler.Create)
 	invitations.Get("", invitationHandler.List)
+	invitations.Get("/email-template", invitationHandler.Preview)
 	invitations.Get("/join-requests", joinRequestHandler.ListPending)
 	invitations.Post("/join-requests/:id/approve", joinRequestHandler.Approve)
 	invitations.Post("/join-requests/:id/reject", joinRequestHandler.Reject)

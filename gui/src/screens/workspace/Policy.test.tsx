@@ -1,12 +1,15 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { listInvitationsRequest, listUsersRequest } from '@/lib/api';
+import { listInvitationsRequest, listJoinRequestsRequest, listUsersRequest } from '@/lib/api';
 import { Policy } from './Policy';
 
 vi.mock('@/lib/api', () => ({
   listUsersRequest: vi.fn(),
   listInvitationsRequest: vi.fn(),
+  listJoinRequestsRequest: vi.fn(),
+  createInvitationRequest: vi.fn(),
+  reviewJoinRequestRequest: vi.fn(),
 }));
 
 describe('Policy', () => {
@@ -37,6 +40,7 @@ describe('Policy', () => {
   });
 
   it('menampilkan anggota asli dari API saat sesi terhubung', async () => {
+    vi.mocked(listJoinRequestsRequest).mockResolvedValueOnce([]);
     vi.mocked(listUsersRequest).mockResolvedValueOnce([
       { id: 'u1', name: 'Pak Budi', email: 'budi@warung.id', role: 'owner', is_active: true },
       { id: 'u2', name: 'Rina Kasir', email: 'rina@warung.id', role: 'staff', is_active: true },
