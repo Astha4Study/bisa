@@ -91,14 +91,8 @@ export function Workspace({
     setPercakapan((prev) => [{ id: String(id), judul: title }, ...prev.filter((p) => p.id !== String(id))]);
   }
 
-  function kirimChat(teks: string) {
+  function kirimChat() {
     setHalaman('chat');
-    if (chatAktif) return;
-    const id = `c-${Date.now()}`;
-    const judul =
-      teks.length > 42 ? `${teks.slice(0, 42)}…` : teks;
-    setPercakapan((prev) => [{ id, judul }, ...prev]);
-    setChatAktif(id);
   }
 
   function chatBaru() {

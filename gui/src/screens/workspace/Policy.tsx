@@ -36,7 +36,7 @@ function barisUntukPeran(role: string): Pick<
   (typeof akses)[number],
   'bacaPos' | 'approve' | 'ubahPolicy' | 'terkunci'
 > {
-  if (role === 'owner' || role === 'admin') {
+  if (role === 'owner') {
     return {
       bacaPos: 'Penuh',
       approve: 'Butuh PIN Owner',
@@ -110,7 +110,7 @@ export function Policy({ role, session = null }: PolicyProps) {
   const baris =
     anggota.length > 0
       ? anggota.map((u) => ({
-          peran: `${u.role === 'owner' ? 'Owner' : u.role === 'admin' ? 'Admin' : 'Staff'} (${u.name})`,
+          peran: `${u.role === 'owner' ? 'Owner' : 'Staff'} (${u.name})`,
           ...barisUntukPeran(u.role),
         }))
       : akses;
@@ -233,12 +233,12 @@ export function Policy({ role, session = null }: PolicyProps) {
 
       <Card>
         <CardHeader
-          subtitle="Berlaku ke seluruh agen. Perubahan hanya oleh Admin/Owner."
+          subtitle="Berlaku ke seluruh agen. Perubahan hanya oleh Owner."
           title="Gate Rules Otonom"
         />
         {!editable ? (
           <p className="border-b bg-amber-50 px-4 py-2.5 font-sans text-xs text-amber-800 sm:px-5 dark:bg-amber-950/40 dark:text-amber-300">
-            Hanya Admin/Owner yang dapat mengubah policy.
+            Hanya Owner yang dapat mengubah policy.
           </p>
         ) : null}
 

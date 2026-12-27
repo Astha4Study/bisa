@@ -103,9 +103,9 @@ export function Overview({ namaUsaha, role, session = null }: OverviewProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <Card>
-        <div className="flex flex-col items-start justify-between gap-4 px-4 py-5 sm:flex-row sm:items-center sm:gap-5 sm:px-5 sm:py-6">
-          <div className="flex min-w-0 flex-col gap-2">
+      <section className="relative overflow-hidden rounded-lg border bg-card shadow-sm">
+        <div className="grid grid-cols-1 items-stretch lg:grid-cols-12">
+          <div className="relative z-10 flex flex-col justify-center gap-4 p-6 lg:col-span-7 lg:p-7">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="emerald">Data lokal &amp; aman</Badge>
               <Badge tone="blue">Agen aktif</Badge>
@@ -126,13 +126,37 @@ export function Overview({ namaUsaha, role, session = null }: OverviewProps) {
               Sinkron terakhir 16:30 WIB • LAPTOP-KASIR-01
             </div>
           </div>
-          <img
-            alt="Ilustrasi pixel warung UMKM"
-            className="pixelated h-20 w-auto object-contain sm:h-28"
-            src={warungIllustration}
-          />
+          <div className="relative min-h-65 overflow-hidden border-t bg-muted/40 lg:col-span-5 lg:border-t-0 lg:border-l">
+            <img
+              alt="Ilustrasi pixel art warung BISA: robot agen AI di samping mesin kasir dan rak produk"
+              className="absolute inset-0 size-full object-cover object-center [image-rendering:pixelated]"
+              height={880}
+              src={warungIllustration}
+              width={1176}
+            />
+            <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-sm border bg-card/95 px-2.5 py-1 shadow-sm">
+                <span
+                  aria-hidden="true"
+                  className="size-2 rounded-full bg-blue-600"
+                />
+                <span className="font-label text-xs tabular-nums text-foreground">
+                  POS Agent: 540 tok/jam
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-sm border bg-card/95 px-2.5 py-1 shadow-sm">
+                <span
+                  aria-hidden="true"
+                  className="size-2 rounded-full bg-emerald-500"
+                />
+                <span className="font-label text-xs tabular-nums text-foreground">
+                  99.4% Akurasi
+                </span>
+              </span>
+            </div>
+          </div>
         </div>
-      </Card>
+      </section>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {metrik.map((m) => {

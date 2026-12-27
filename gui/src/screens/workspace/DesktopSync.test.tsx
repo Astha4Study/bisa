@@ -4,7 +4,7 @@ import { DesktopSync } from './DesktopSync';
 
 describe('DesktopSync', () => {
   it('default kosong tanpa sumber file', () => {
-    render(<DesktopSync role="admin" />);
+    render(<DesktopSync role="owner" />);
     expect(
       screen.getByText(/belum ada sumber file/i),
     ).toBeInTheDocument();
@@ -14,14 +14,14 @@ describe('DesktopSync', () => {
   it('staff tidak dapat mengubah izin sumber lokal', () => {
     render(<DesktopSync role="staff" />);
     expect(
-      screen.getByText(/hanya owner dan admin yang dapat mengubah izin sumber lokal/i),
+      screen.getByText(/hanya owner yang dapat mengubah izin sumber lokal/i),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /tambah folder/i }),
     ).toBeDisabled();
   });
 
-  it('owner dan admin dapat menambah folder', () => {
+  it('owner dapat menambah folder', () => {
     render(<DesktopSync role="owner" />);
     expect(
       screen.getByRole('button', { name: /tambah folder/i }),
@@ -41,7 +41,7 @@ describe('DesktopSync', () => {
         },
       ]),
     );
-    render(<DesktopSync role="admin" />);
+    render(<DesktopSync role="owner" />);
     expect((await screen.findAllByText('kasir.db')).length).toBeGreaterThan(0);
     localStorage.removeItem('bisa.local.sources');
   });

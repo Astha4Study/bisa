@@ -2,15 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { permissionsFor, roleLabel } from './rbac';
 
 describe('permissionsFor', () => {
-  it('admin dapat menyetujui gate, mengubah policy, menautkan sumber lokal, dan melihat semua audit', () => {
-    expect(permissionsFor('admin')).toEqual({
-      canApproveGate: true,
-      canEditPolicy: true,
-      canManageLocalSources: true,
-      auditScope: 'all',
-    });
-  });
-
   it('owner dapat menyetujui gate, mengubah policy, dan mengelola sumber lokal', () => {
     expect(permissionsFor('owner')).toEqual({
       canApproveGate: true,
@@ -41,7 +32,6 @@ describe('permissionsFor', () => {
 
 describe('roleLabel', () => {
   it('mengembalikan label peran berhuruf awal kapital', () => {
-    expect(roleLabel('admin')).toBe('Admin');
     expect(roleLabel('owner')).toBe('Owner');
     expect(roleLabel('staff')).toBe('Staff');
     expect(roleLabel('guest')).toBe('Tamu');

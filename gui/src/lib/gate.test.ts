@@ -27,8 +27,5 @@ describe('validateGateDecision', () => {
     expect(validateGateDecision('owner', '4821', 'Setujui')).toEqual({
       ok: true,
     });
-    expect(validateGateDecision('admin', '0000', 'Tolak')).toEqual({
-      ok: true,
-    });
   });
 });

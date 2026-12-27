@@ -144,7 +144,7 @@ describe('ChatHome k3', () => {
     );
     await user.click(screen.getByRole('button', { name: /^kirim$/i }));
     expect(await screen.findByText('ok')).toBeInTheDocument();
-    expect(body?.folders).toEqual(['C:/data/toko']);
+    expect((body as Record<string, unknown> | null)?.folders).toEqual(['C:/data/toko']);
   });
 
   it('chip saran mengirim prompt ke API', async () => {

@@ -94,9 +94,8 @@ export function clearSession() {
   localStorage.removeItem(SESSION_KEY);
 }
 
-export function normaliseRole(name?: string): 'admin' | 'owner' | 'staff' {
-  if (name === 'admin' || name === 'owner' || name === 'staff') return name;
-  if (name === 'kasir') return 'staff';
+export function normaliseRole(name?: string): 'owner' | 'staff' {
+  if (name === 'staff' || name === 'kasir') return 'staff';
   return 'owner';
 }
 

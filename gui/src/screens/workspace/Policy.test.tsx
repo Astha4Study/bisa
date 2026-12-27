@@ -34,7 +34,7 @@ describe('Policy', () => {
   it('staff tidak dapat mengubah policy', () => {
     render(<Policy role="staff" />);
     expect(
-      screen.getByText(/hanya admin.*owner.*mengubah policy/i),
+      screen.getByText(/hanya owner yang dapat mengubah policy/i),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Batas Diskon Kasir')).toBeDisabled();
   });

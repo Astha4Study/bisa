@@ -134,7 +134,7 @@ export function FolderSourceGrid({
 
       {!canManage ? (
         <p className="border-b bg-amber-50 px-4 py-2.5 font-sans text-xs text-amber-800 sm:px-5 dark:bg-amber-950/40 dark:text-amber-300">
-          Hanya owner dan admin yang dapat mengubah izin sumber lokal.
+          Hanya owner yang dapat mengubah izin sumber lokal.
         </p>
       ) : null}
 
