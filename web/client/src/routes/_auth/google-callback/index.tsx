@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/icon";
 import { Link } from "@/components/link";
+import { ButtonSecondary } from "@/components/pixel-button";
 import { ApiError, completeGoogleLogin, desktopAuthUrl, landingPathFor } from "@/lib/auth";
 
 export const Route = createFileRoute("/_auth/google-callback/")({
@@ -51,6 +52,20 @@ function RouteComponent() {
             <p className="font-sans text-sm text-muted-foreground">
               Sesi sudah dikirim ke BISA Desktop. Anda boleh menutup tab ini.
             </p>
+            <p className="font-sans text-xs text-muted-foreground">
+              Jika browser menampilkan dialog &quot;Open BISA Desktop?&quot;, centang
+              &quot;Always allow...&quot; lalu klik &quot;Open BISA Desktop&quot;.
+            </p>
+            <ButtonSecondary
+              className="mt-1 self-center"
+              onClick={() => {
+                const token = new URLSearchParams(window.location.search).get("token");
+                if (token) window.location.href = desktopAuthUrl(token);
+              }}
+              type="button"
+            >
+              Kirim ulang ke desktop
+            </ButtonSecondary>
           </>
         ) : galat ? (
           <>

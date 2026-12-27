@@ -98,6 +98,20 @@ function RouteComponent() {
           <p className="font-sans text-sm text-muted-foreground">
             Sesi sudah dikirim ke BISA Desktop. Anda boleh menutup tab ini.
           </p>
+          <p className="font-sans text-xs text-muted-foreground">
+            Jika browser menampilkan dialog &quot;Open BISA Desktop?&quot;, centang
+            &quot;Always allow...&quot; lalu klik &quot;Open BISA Desktop&quot;.
+          </p>
+          <ButtonSecondary
+            className="mt-1"
+            onClick={() => {
+              const token = getToken();
+              if (token) window.location.href = desktopAuthUrl(token);
+            }}
+            type="button"
+          >
+            Kirim ulang ke desktop
+          </ButtonSecondary>
         </div>
       </main>
     );
