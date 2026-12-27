@@ -613,3 +613,71 @@ func TestUnknownRoute(t *testing.T) {
 		t.Fatalf("want NOT_FOUND, got %+v", body.Error)
 	}
 }
+
+func TestSignedDevicesLifecycle(t *testing.T) {
+	app := newTestApp(t)
+	owner := registerOwner(t, app, "budi@example.com")
+
+	// Tandai sesi saat ini sebagai perangkat desktop.
+	resp, body := doAuthRequest(t, app, http.MethodPost, "/api/v1/devices",
+		`{"name":"Laptop Kasir","type":"desktop"}`, owner.Token)
+	if resp.StatusCode != fiber.StatusNoContent {
+		t.Fatalf("register device: want 204, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+
+	// Login kedua membuat sesi web baru.
+	resp, body = doRequest(t, app, http.MethodPost, "/api/v1/auth/login",
+		`{"email":"budi@example.com","password":"bisa-test-password"}`)
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("login: want 200, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	var second sessionPayload
+	if err := json.Unmarshal(body.Data, &second); err != nil {
+		t.Fatalf("decode login: %v", err)
+	}
+
+	resp, body = doAuthRequest(t, app, http.MethodGet, "/api/v1/devices", "", owner.Token)
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("list devices: want 200, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	var devices []struct {
+		ID         string `json:"id"`
+		DeviceName string `json:"device_name"`
+		DeviceType string `json:"device_type"`
+		Current    bool   `json:"current"`
+	}
+	if err := json.Unmarshal(body.Data, &devices); err != nil {
+		t.Fatalf("decode devices: %v", err)
+	}
+	if len(devices) != 2 {
+		t.Fatalf("want 2 devices, got %d (%+v)", len(devices), devices)
+	}
+	var desktopID string
+	var webID string
+	for _, d := range devices {
+		if d.DeviceName == "Laptop Kasir" && d.DeviceType == "desktop" && d.Current {
+			desktopID = d.ID
+		}
+		if d.DeviceType == "web" && !d.Current {
+			webID = d.ID
+		}
+	}
+	if desktopID == "" || webID == "" {
+		t.Fatalf("want desktop(current) and web device, got %+v", devices)
+	}
+
+	// Mencabut perangkat lain membuat tokennya tidak berlaku.
+	resp, body = doAuthRequest(t, app, http.MethodDelete, "/api/v1/devices/"+webID, "", owner.Token)
+	if resp.StatusCode != fiber.StatusNoContent {
+		t.Fatalf("revoke device: want 204, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	resp, body = doAuthRequest(t, app, http.MethodGet, "/api/v1/auth/me", "", second.Token)
+	if resp.StatusCode != fiber.StatusUnauthorized {
+		t.Fatalf("revoked token: want 401, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+
+	resp, body = doAuthRequest(t, app, http.MethodDelete, "/api/v1/devices/tidak-ada", "", owner.Token)
+	if resp.StatusCode != fiber.StatusNotFound {
+		t.Fatalf("unknown device: want 404, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+}

@@ -338,3 +338,25 @@ export function getRegisterDraft(): RegisterDraft | null {
 export function clearRegisterDraft(): void {
   sessionStorage.removeItem(DRAFT_KEY);
 }
+
+export type SignedDevice = {
+  id: string;
+  device_name: string;
+  device_type: string;
+  user_agent: string;
+  ip_address: string;
+  created_at: string;
+  last_seen_at: string;
+  expires_at: string;
+  current: boolean;
+};
+
+export async function listDevices(): Promise<SignedDevice[]> {
+  return apiRequest<SignedDevice[]>('/api/v1/devices');
+}
+
+export async function revokeDevice(id: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/devices/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}

@@ -115,6 +115,9 @@ type AuthService interface {
 	GoogleLogin(ctx context.Context, code, inviteCode string) (SessionResult, error)
 	Authenticate(ctx context.Context, token string) (Principal, error)
 	Logout(ctx context.Context, sessionID string) error
+	ListDevices(ctx context.Context, principal Principal) ([]model.Session, error)
+	RegisterDevice(ctx context.Context, sessionID, name, kind string) error
+	RevokeDevice(ctx context.Context, principal Principal, sessionID string) error
 }
 
 // GoogleOAuthConfig holds Google OAuth client settings.
@@ -475,6 +478,28 @@ func (s *authService) Authenticate(ctx context.Context, token string) (Principal
 func (s *authService) Logout(ctx context.Context, sessionID string) error {
 	if sessionID == "" {
 		return nil
+	}
+	return s.sessions.Revoke(ctx, sessionID)
+}
+
+func (s *authService) ListDevices(ctx context.Context, principal Principal) ([]model.Session, error) {
+	return s.sessions.ListActiveByUser(ctx, principal.Store.ID, principal.User.ID)
+}
+
+func (s *authService) RegisterDevice(ctx context.Context, sessionID, name, kind string) error {
+	if kind != "desktop" && kind != "web" {
+		kind = "web"
+	}
+	return s.sessions.SetDevice(ctx, sessionID, truncate(strings.TrimSpace(name), 120), kind)
+}
+
+func (s *authService) RevokeDevice(ctx context.Context, principal Principal, sessionID string) error {
+	session, found, err := s.sessions.FindByID(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	if !found || session.StoreID != principal.Store.ID || session.UserID != principal.User.ID {
+		return repository.ErrSessionNotFound
 	}
 	return s.sessions.Revoke(ctx, sessionID)
 }

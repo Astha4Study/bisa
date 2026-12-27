@@ -11,6 +11,7 @@ import {
   meRequest,
   meWithToken,
   normaliseRole,
+  registerDeviceRequest,
   storeSession,
 } from '@/lib/api';
 import { LoginScreen } from '@/screens/LoginScreen';
@@ -21,6 +22,18 @@ export const WEB_LOGIN_URL =
   'http://localhost:5173/login?desktop=1';
 
 type Tampilan = 'workspace' | 'login' | 'menunggu';
+
+function namaPerangkatDesktop(): string {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const os = /Windows/i.test(ua)
+    ? 'Windows'
+    : /Mac/i.test(ua)
+      ? 'macOS'
+      : /Linux/i.test(ua)
+        ? 'Linux'
+        : 'Desktop';
+  return `BISA Desktop • ${os}`;
+}
 
 function extractToken(urls: string[]): string | null {
   for (const raw of urls) {
@@ -56,6 +69,11 @@ export function App() {
         };
         storeSession(fresh);
         setSession(fresh);
+        if (isTauriRuntime()) {
+          void registerDeviceRequest(namaPerangkatDesktop(), 'desktop').catch(
+            () => undefined,
+          );
+        }
       })
       .catch(() => {
         clearSession();
@@ -83,6 +101,9 @@ export function App() {
         setSession(next);
         setGalat('');
         setTampilan('workspace');
+        void registerDeviceRequest(namaPerangkatDesktop(), 'desktop').catch(
+          () => undefined,
+        );
       } catch {
         clearSession();
         setGalat(

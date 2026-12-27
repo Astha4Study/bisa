@@ -160,3 +160,13 @@ export async function createInvitationRequest(email: string, permissions: string
     body: JSON.stringify({ email, permissions }),
   });
 }
+
+export async function registerDeviceRequest(
+  name: string,
+  type: 'desktop' | 'web' = 'desktop',
+): Promise<void> {
+  await authedRequest<void>('/api/v1/devices', {
+    method: 'POST',
+    body: JSON.stringify({ name, type }),
+  });
+}

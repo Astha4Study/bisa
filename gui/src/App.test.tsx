@@ -9,6 +9,7 @@ const apiMocks = vi.hoisted(() => ({
   meRequest: vi.fn(),
   logoutRequest: vi.fn(),
   meWithToken: vi.fn(),
+  registerDeviceRequest: vi.fn(),
   tauri: { value: false },
 }));
 const openUrlMock = vi.hoisted(() => vi.fn());
@@ -25,6 +26,8 @@ vi.mock('@/lib/api', async (importOriginal) => {
     meRequest: () => apiMocks.meRequest(),
     logoutRequest: () => apiMocks.logoutRequest(),
     meWithToken: (token: string) => apiMocks.meWithToken(token),
+    registerDeviceRequest: (name: string, type: string) =>
+      apiMocks.registerDeviceRequest(name, type),
     isTauriRuntime: () => apiMocks.tauri.value,
   };
 });
@@ -51,6 +54,7 @@ describe('App flow terhubung ke backend', () => {
     localStorage.clear();
     vi.clearAllMocks();
     apiMocks.tauri.value = false;
+    apiMocks.registerDeviceRequest.mockResolvedValue(undefined);
     deepMock.callback = null;
     deepMock.current = [];
   });
@@ -132,6 +136,10 @@ describe('App flow terhubung ke backend', () => {
     expect(apiMocks.meWithToken).toHaveBeenCalledWith('tok-deeplink');
     expect(await screen.findByText('Owner')).toBeInTheDocument();
     expect(screen.getByText('Warung Nyata')).toBeInTheDocument();
+    expect(apiMocks.registerDeviceRequest).toHaveBeenCalledWith(
+      expect.stringContaining('BISA Desktop'),
+      'desktop',
+    );
   });
 
   it('deep-link yang masuk saat aplikasi dibuka langsung memulihkan sesi', async () => {

@@ -26,6 +26,7 @@ import { Route as PubliclandingSecurityIndexRouteImport } from './routes/_public
 import { Route as WorkspaceWorkspaceApprovalGateIndexRouteImport } from './routes/_workspace/workspace/approval-gate/index'
 import { Route as WorkspaceWorkspaceAuditLogIndexRouteImport } from './routes/_workspace/workspace/audit-log/index'
 import { Route as WorkspaceWorkspaceDesktopSyncIndexRouteImport } from './routes/_workspace/workspace/desktop-sync/index'
+import { Route as WorkspaceWorkspaceDevicesIndexRouteImport } from './routes/_workspace/workspace/devices/index'
 import { Route as WorkspaceWorkspacePolicyIndexRouteImport } from './routes/_workspace/workspace/policy/index'
 import { Route as WorkspaceWorkspaceTasksIndexRouteImport } from './routes/_workspace/workspace/tasks/index'
 
@@ -118,6 +119,12 @@ const WorkspaceWorkspaceDesktopSyncIndexRoute =
     path: '/workspace/desktop-sync/',
     getParentRoute: () => WorkspaceRouteRoute,
   } as any)
+const WorkspaceWorkspaceDevicesIndexRoute =
+  WorkspaceWorkspaceDevicesIndexRouteImport.update({
+    id: '/workspace/devices/',
+    path: '/workspace/devices/',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
 const WorkspaceWorkspacePolicyIndexRoute =
   WorkspaceWorkspacePolicyIndexRouteImport.update({
     id: '/workspace/policy/',
@@ -146,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/workspace/approval-gate/': typeof WorkspaceWorkspaceApprovalGateIndexRoute
   '/workspace/audit-log/': typeof WorkspaceWorkspaceAuditLogIndexRoute
   '/workspace/desktop-sync/': typeof WorkspaceWorkspaceDesktopSyncIndexRoute
+  '/workspace/devices/': typeof WorkspaceWorkspaceDevicesIndexRoute
   '/workspace/policy/': typeof WorkspaceWorkspacePolicyIndexRoute
   '/workspace/tasks/': typeof WorkspaceWorkspaceTasksIndexRoute
 }
@@ -164,6 +172,7 @@ export interface FileRoutesByTo {
   '/workspace/approval-gate': typeof WorkspaceWorkspaceApprovalGateIndexRoute
   '/workspace/audit-log': typeof WorkspaceWorkspaceAuditLogIndexRoute
   '/workspace/desktop-sync': typeof WorkspaceWorkspaceDesktopSyncIndexRoute
+  '/workspace/devices': typeof WorkspaceWorkspaceDevicesIndexRoute
   '/workspace/policy': typeof WorkspaceWorkspacePolicyIndexRoute
   '/workspace/tasks': typeof WorkspaceWorkspaceTasksIndexRoute
 }
@@ -186,6 +195,7 @@ export interface FileRoutesById {
   '/_workspace/workspace/approval-gate/': typeof WorkspaceWorkspaceApprovalGateIndexRoute
   '/_workspace/workspace/audit-log/': typeof WorkspaceWorkspaceAuditLogIndexRoute
   '/_workspace/workspace/desktop-sync/': typeof WorkspaceWorkspaceDesktopSyncIndexRoute
+  '/_workspace/workspace/devices/': typeof WorkspaceWorkspaceDevicesIndexRoute
   '/_workspace/workspace/policy/': typeof WorkspaceWorkspacePolicyIndexRoute
   '/_workspace/workspace/tasks/': typeof WorkspaceWorkspaceTasksIndexRoute
 }
@@ -206,6 +216,7 @@ export interface FileRouteTypes {
     | '/workspace/approval-gate/'
     | '/workspace/audit-log/'
     | '/workspace/desktop-sync/'
+    | '/workspace/devices/'
     | '/workspace/policy/'
     | '/workspace/tasks/'
   fileRoutesByTo: FileRoutesByTo
@@ -224,6 +235,7 @@ export interface FileRouteTypes {
     | '/workspace/approval-gate'
     | '/workspace/audit-log'
     | '/workspace/desktop-sync'
+    | '/workspace/devices'
     | '/workspace/policy'
     | '/workspace/tasks'
   id:
@@ -245,6 +257,7 @@ export interface FileRouteTypes {
     | '/_workspace/workspace/approval-gate/'
     | '/_workspace/workspace/audit-log/'
     | '/_workspace/workspace/desktop-sync/'
+    | '/_workspace/workspace/devices/'
     | '/_workspace/workspace/policy/'
     | '/_workspace/workspace/tasks/'
   fileRoutesById: FileRoutesById
@@ -376,6 +389,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceWorkspaceDesktopSyncIndexRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
+    '/_workspace/workspace/devices/': {
+      id: '/_workspace/workspace/devices/'
+      path: '/workspace/devices'
+      fullPath: '/workspace/devices/'
+      preLoaderRoute: typeof WorkspaceWorkspaceDevicesIndexRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
     '/_workspace/workspace/policy/': {
       id: '/_workspace/workspace/policy/'
       path: '/workspace/policy'
@@ -438,6 +458,7 @@ interface WorkspaceRouteRouteChildren {
   WorkspaceWorkspaceApprovalGateIndexRoute: typeof WorkspaceWorkspaceApprovalGateIndexRoute
   WorkspaceWorkspaceAuditLogIndexRoute: typeof WorkspaceWorkspaceAuditLogIndexRoute
   WorkspaceWorkspaceDesktopSyncIndexRoute: typeof WorkspaceWorkspaceDesktopSyncIndexRoute
+  WorkspaceWorkspaceDevicesIndexRoute: typeof WorkspaceWorkspaceDevicesIndexRoute
   WorkspaceWorkspacePolicyIndexRoute: typeof WorkspaceWorkspacePolicyIndexRoute
   WorkspaceWorkspaceTasksIndexRoute: typeof WorkspaceWorkspaceTasksIndexRoute
 }
@@ -449,6 +470,7 @@ const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceWorkspaceAuditLogIndexRoute: WorkspaceWorkspaceAuditLogIndexRoute,
   WorkspaceWorkspaceDesktopSyncIndexRoute:
     WorkspaceWorkspaceDesktopSyncIndexRoute,
+  WorkspaceWorkspaceDevicesIndexRoute: WorkspaceWorkspaceDevicesIndexRoute,
   WorkspaceWorkspacePolicyIndexRoute: WorkspaceWorkspacePolicyIndexRoute,
   WorkspaceWorkspaceTasksIndexRoute: WorkspaceWorkspaceTasksIndexRoute,
 }

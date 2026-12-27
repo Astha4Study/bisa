@@ -147,6 +147,12 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies) {
 	users.Get("/:id", userHandler.Get)
 	users.Put("/:id", userHandler.Update)
 	users.Delete("/:id", userHandler.Delete)
+
+	deviceHandler := handler.NewDeviceHandler(authService, v)
+	devices := api.Group("/devices", middleware.Auth(authService))
+	devices.Get("", deviceHandler.List)
+	devices.Post("", deviceHandler.Register)
+	devices.Delete("/:id", deviceHandler.Revoke)
 }
 
 // registerClient serves the built frontend (client/dist) when it exists and

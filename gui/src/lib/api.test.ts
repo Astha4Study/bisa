@@ -7,6 +7,7 @@ import {
   logoutRequest,
   meRequest,
   meWithToken,
+  registerDeviceRequest,
   storeSession,
   type ApiSession,
 } from './api';
@@ -69,7 +70,7 @@ describe('api client', () => {
 
     expect(me.store.name).toBe('Warung Nyata');
     const [, init] = fetchMock.mock.calls[0];
-    expect(init.headers.Authorization).toBe('Bearer tok-123');
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer tok-123');
     expect(getToken()).toBe('tok-123');
   });
 
@@ -102,5 +103,19 @@ describe('api client', () => {
     expect(me.store.name).toBe('Warung Nyata');
     expect(fetchMock.mock.calls[0][0]).toContain('/api/v1/auth/me');
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer tok-deeplink');
+  });
+
+  it('registerDeviceRequest mengirim nama & tipe perangkat dengan bearer token', async () => {
+    storeSession(sesi);
+    const fetchMock = mockFetch(204, null);
+    await registerDeviceRequest('BISA Desktop • Windows', 'desktop');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain('/api/v1/devices');
+    expect(init.method).toBe('POST');
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer tok-123');
+    expect(JSON.parse(init.body)).toEqual({
+      name: 'BISA Desktop • Windows',
+      type: 'desktop',
+    });
   });
 });

@@ -47,6 +47,9 @@ go build -o bin/api ./cmd/api
 | GET | `/health` | liveness probe |
 | GET | `/ready` | readiness probe |
 | GET | `/api/v1/users` | list user |
+| GET | `/api/v1/devices` | daftar perangkat/sesi aktif milik pengguna |
+| POST | `/api/v1/devices` | tandai sesi saat ini sebagai perangkat desktop/web |
+| DELETE | `/api/v1/devices/:id` | cabut sesi perangkat lain |
 | POST | `/api/v1/users` | buat user |
 | GET | `/api/v1/users/:id` | detail user |
 | PUT | `/api/v1/users/:id` | update user (replace) |
