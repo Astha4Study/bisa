@@ -121,12 +121,12 @@ export function Policy({ role, session = null }: PolicyProps) {
   return (
     <div className="flex flex-col gap-5">
       <Card>
-        <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-5">
-          <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-5 sm:py-5">
+          <div className="flex min-w-0 flex-col gap-1">
             <span className="font-label text-xs text-muted-foreground">
               Workspace Identity
             </span>
-            <h1 className="font-title text-xl font-semibold tracking-tight text-foreground">
+            <h1 className="break-words font-title text-fluid-page font-semibold tracking-tight text-foreground">
               {namaUsaha}
             </h1>
             <div className="flex flex-wrap items-center gap-2">
@@ -156,16 +156,16 @@ export function Policy({ role, session = null }: PolicyProps) {
           title="Gate Rules Otonom"
         />
         {!editable ? (
-          <p className="border-b bg-amber-50 px-5 py-2.5 font-sans text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+          <p className="border-b bg-amber-50 px-4 py-2.5 font-sans text-xs text-amber-800 sm:px-5 dark:bg-amber-950/40 dark:text-amber-300">
             Hanya Admin/Owner yang dapat mengubah policy.
           </p>
         ) : null}
 
-        <div className="grid gap-4 px-5 py-4 lg:grid-cols-2">
-          <div className="flex items-center justify-between gap-4 rounded-md border bg-muted/40 px-3 py-3">
-            <div className="flex items-center gap-2">
-              <PercentIcon className="size-4 text-muted-foreground" />
-              <div className="flex flex-col">
+        <div className="grid gap-4 px-4 py-4 sm:px-5 lg:grid-cols-2">
+          <div className="flex flex-col gap-3 rounded-md border bg-muted/40 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <PercentIcon className="size-4 shrink-0 text-muted-foreground" />
+              <div className="flex min-w-0 flex-col">
                 <label
                   className="font-title text-sm font-semibold text-foreground"
                   htmlFor="batas-diskon"
@@ -178,7 +178,7 @@ export function Policy({ role, session = null }: PolicyProps) {
               </div>
             </div>
             <SelectBasic
-              className="w-36"
+              className="w-full sm:w-36"
               disabled={!editable}
               id="batas-diskon"
               onChange={(e) => setDiskon(e.target.value)}
@@ -191,10 +191,10 @@ export function Policy({ role, session = null }: PolicyProps) {
             </SelectBasic>
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-md border bg-muted/40 px-3 py-3">
-            <div className="flex items-center gap-2">
-              <ReceiptTextIcon className="size-4 text-muted-foreground" />
-              <div className="flex flex-col">
+          <div className="flex flex-col gap-3 rounded-md border bg-muted/40 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <ReceiptTextIcon className="size-4 shrink-0 text-muted-foreground" />
+              <div className="flex min-w-0 flex-col">
                 <label
                   className="font-title text-sm font-semibold text-foreground"
                   htmlFor="batas-po"
@@ -207,7 +207,7 @@ export function Policy({ role, session = null }: PolicyProps) {
               </div>
             </div>
             <SelectBasic
-              className="w-40"
+              className="w-full sm:w-40"
               disabled={!editable}
               id="batas-po"
               onChange={(e) => setPo(e.target.value)}
@@ -219,10 +219,10 @@ export function Policy({ role, session = null }: PolicyProps) {
             </SelectBasic>
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-md border bg-muted/40 px-3 py-3">
-            <div className="flex items-center gap-2">
-              <MegaphoneIcon className="size-4 text-muted-foreground" />
-              <div className="flex flex-col">
+          <div className="flex flex-col gap-3 rounded-md border bg-muted/40 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <MegaphoneIcon className="size-4 shrink-0 text-muted-foreground" />
+              <div className="flex min-w-0 flex-col">
                 <label
                   className="font-title text-sm font-semibold text-foreground"
                   htmlFor="batas-wa"
@@ -235,7 +235,7 @@ export function Policy({ role, session = null }: PolicyProps) {
               </div>
             </div>
             <SelectBasic
-              className="w-36"
+              className="w-full sm:w-36"
               disabled={!editable}
               id="batas-wa"
               onChange={(e) => setWa(e.target.value)}
@@ -247,10 +247,10 @@ export function Policy({ role, session = null }: PolicyProps) {
             </SelectBasic>
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-md border bg-muted/40 px-3 py-3">
-            <div className="flex items-center gap-2">
-              <WalletIcon className="size-4 text-muted-foreground" />
-              <div className="flex flex-col">
+          <div className="flex flex-col gap-3 rounded-md border bg-muted/40 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <WalletIcon className="size-4 shrink-0 text-muted-foreground" />
+              <div className="flex min-w-0 flex-col">
                 <label
                   className="font-title text-sm font-semibold text-foreground"
                   htmlFor="alert-biaya"
@@ -263,7 +263,7 @@ export function Policy({ role, session = null }: PolicyProps) {
               </div>
             </div>
             <SelectBasic
-              className="w-36"
+              className="w-full sm:w-36"
               disabled={!editable}
               id="alert-biaya"
               onChange={(e) => setAlertBiaya(e.target.value)}
@@ -275,10 +275,10 @@ export function Policy({ role, session = null }: PolicyProps) {
             </SelectBasic>
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-md border bg-muted/40 px-3 py-3 lg:col-span-2">
-            <div className="flex items-center gap-2">
-              <LockIcon className="size-4 text-muted-foreground" />
-              <div className="flex flex-col">
+          <div className="flex flex-col gap-3 rounded-md border bg-muted/40 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 lg:col-span-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <LockIcon className="size-4 shrink-0 text-muted-foreground" />
+              <div className="flex min-w-0 flex-col">
                 <span className="font-title text-sm font-semibold text-foreground">
                   Kunci Mode Read-Only Lokal
                 </span>
@@ -287,7 +287,7 @@ export function Policy({ role, session = null }: PolicyProps) {
                 </span>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <Badge tone="emerald">Terkunci</Badge>
               <Switch
                 checked={readOnly}
@@ -316,14 +316,14 @@ export function Policy({ role, session = null }: PolicyProps) {
         />
         {galat ? (
           <p
-            className="border-b bg-amber-50 px-5 py-2.5 font-sans text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+            className="border-b bg-amber-50 px-4 py-2.5 font-sans text-xs text-amber-800 sm:px-5 dark:bg-amber-950/40 dark:text-amber-300"
             role="alert"
           >
             {galat}
           </p>
         ) : null}
         <div className="overflow-x-auto">
-          <table className="w-full text-left">
+          <table className="w-full min-w-[560px] text-left">
             <thead>
               <tr className="border-b font-label text-xs text-muted-foreground">
                 <th className="px-5 py-2 font-normal">Peran</th>
@@ -367,8 +367,8 @@ export function Policy({ role, session = null }: PolicyProps) {
           subtitle="Keamanan PIN dan identitas perangkat ini."
           title="Critical Security"
         />
-        <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-5">
+          <div className="flex min-w-0 items-center gap-3">
             <div className="flex size-10 items-center justify-center rounded-md border bg-muted/40">
               <MonitorIcon className="size-4 text-muted-foreground" />
             </div>

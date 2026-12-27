@@ -84,7 +84,7 @@ export function AuditLog({ role }: { role: PeranAktif }) {
     <div className="flex flex-col gap-5">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {ringkasan.map((r, i) => (
-          <Card className="px-5 py-4" key={r.label}>
+          <Card className="px-4 py-4 sm:px-5" key={r.label}>
             <div className="flex items-center justify-between">
               <span className="font-label text-xs text-muted-foreground">
                 {r.label}
@@ -97,7 +97,7 @@ export function AuditLog({ role }: { role: PeranAktif }) {
                 <ShieldCheckIcon className="size-4 text-muted-foreground" />
               )}
             </div>
-            <p className="font-title text-xl font-bold text-foreground tabular-nums">
+            <p className="font-title text-fluid-metric font-bold text-foreground tabular-nums">
               {r.value}
             </p>
           </Card>
@@ -107,7 +107,7 @@ export function AuditLog({ role }: { role: PeranAktif }) {
       <Card>
         <CardHeader
           action={
-            <div className="relative w-56">
+            <div className="relative w-full sm:w-56">
               <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 aria-label="Cari log"
@@ -126,7 +126,7 @@ export function AuditLog({ role }: { role: PeranAktif }) {
           title="Audit Trail"
         />
 
-        <div className="flex items-center gap-2 border-b px-5 py-3">
+        <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3 sm:px-5">
           {filters.map((f) => (
             <button
               className={cn(
@@ -145,7 +145,7 @@ export function AuditLog({ role }: { role: PeranAktif }) {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left">
+          <table className="w-full min-w-[760px] text-left">
             <thead>
               <tr className="border-b font-label text-xs text-muted-foreground">
                 <th className="px-5 py-2 font-normal">Waktu</th>

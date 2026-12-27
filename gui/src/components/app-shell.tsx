@@ -5,18 +5,30 @@ import {
   FileSearchIcon,
   GaugeIcon,
   HandIcon,
+  LogOutIcon,
+  MenuIcon,
   MessageSquareIcon,
   MonitorSmartphoneIcon,
   PlusIcon,
   ReceiptTextIcon,
   SearchIcon,
   SettingsIcon,
+  XIcon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Logo } from '@/components/logo';
 import { ButtonPrimary } from '@/components/pixel-button';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import { Badge } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { navGroups, type Screen } from '@/lib/nav';
 import { type PeranAktif, roleLabel } from '@/lib/rbac';
 import { cn } from '@/lib/utils';
@@ -39,6 +51,8 @@ export interface RiwayatChatItem {
 interface AppShellProps {
   role: PeranAktif;
   namaUsaha: string;
+  namaPengguna?: string;
+  emailPengguna?: string;
   halaman: Screen;
   onNavigate: (screen: Screen) => void;
   onLogin?: () => void;
@@ -53,16 +67,21 @@ interface AppShellProps {
 function TombolIkon({
   label,
   onClick,
+  className,
   children,
 }: {
   label: string;
   onClick?: () => void;
+  className?: string;
   children: ReactNode;
 }) {
   return (
     <button
       aria-label={label}
-      className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"
+      className={cn(
+        'inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground',
+        className,
+      )}
       onClick={onClick}
       type="button"
     >
@@ -74,6 +93,8 @@ function TombolIkon({
 export function AppShell({
   role,
   namaUsaha,
+  namaPengguna,
+  emailPengguna,
   halaman,
   onNavigate,
   onLogin,
@@ -84,14 +105,36 @@ export function AppShell({
   onPilihChat,
   children,
 }: AppShellProps) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const namaTampil = namaPengguna || 'Owner UMKM';
+  const emailTampil = emailPengguna || 'owner@bisa.app';
+  const inisial = namaTampil.trim().charAt(0).toUpperCase() || 'B';
+
+  function pilihHalaman(screen: Screen) {
+    onNavigate(screen);
+    setSidebarOpen(false);
+  }
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
       {/* Top bar ala Docker Desktop */}
-      <header className="flex h-11 shrink-0 items-center gap-2.5 border-b bg-card px-3">
-        <Logo />
-        <Badge tone="blue">Personal</Badge>
+      <header className="flex h-11 shrink-0 items-center gap-2 border-b bg-card px-2.5 sm:gap-2.5 sm:px-3">
+        <button
+          aria-controls="app-sidebar"
+          aria-expanded={sidebarOpen}
+          aria-label="Buka menu"
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground lg:hidden"
+          onClick={() => setSidebarOpen(true)}
+          type="button"
+        >
+          <MenuIcon className="size-4" />
+        </button>
+        <Logo className="shrink-0" />
+        <Badge className="hidden shrink-0 sm:inline-flex" tone="blue">
+          Personal
+        </Badge>
 
-        <div className="relative ml-4 hidden w-full max-w-xs items-center md:flex">
+        <div className="relative ml-2 hidden min-w-0 max-w-xs flex-1 items-center md:flex lg:ml-4">
           <SearchIcon className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground" />
           <input
             aria-label="Cari"
@@ -103,14 +146,14 @@ export function AppShell({
           </kbd>
         </div>
 
-        <div className="ml-auto flex items-center gap-1">
-          <TombolIkon label="Bantuan">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <TombolIkon className="hidden sm:inline-flex" label="Bantuan">
             <CircleHelpIcon className="size-4" />
           </TombolIkon>
-          <TombolIkon label="Notifikasi">
+          <TombolIkon className="hidden sm:inline-flex" label="Notifikasi">
             <BellIcon className="size-4" />
           </TombolIkon>
-          <TombolIkon label="Pengaturan" onClick={() => onNavigate('policy')}>
+          <TombolIkon label="Pengaturan" onClick={() => pilihHalaman('policy')}>
             <SettingsIcon className="size-4" />
           </TombolIkon>
           <ThemeSwitcher />
@@ -122,23 +165,85 @@ export function AppShell({
               Masuk
             </ButtonPrimary>
           ) : (
-            <button
-              aria-label="Keluar"
-              className="inline-flex h-8 items-center rounded-md border px-2.5 font-sans text-xs text-muted-foreground transition hover:bg-muted hover:text-foreground"
-              onClick={onLogout}
-              type="button"
-            >
-              Keluar
-            </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <button
+                    aria-label="Menu pengguna"
+                    className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    type="button"
+                  />
+                }
+              >
+                <span className="inline-flex size-8 items-center justify-center rounded-full border bg-muted font-label text-xs font-medium text-foreground">
+                  {inisial}
+                </span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60 font-sans">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="pointer-events-none flex items-center gap-2">
+                    <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border bg-muted font-label text-xs font-medium text-foreground">
+                      {inisial}
+                    </span>
+                    <div className="min-w-0">
+                      <span className="block truncate font-medium text-foreground">
+                        {namaTampil}
+                      </span>
+                      <span className="block max-w-full truncate text-muted-foreground text-xs">
+                        {emailTampil}
+                      </span>
+                    </div>
+                  </DropdownMenuLabel>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onClick={onLogout}>
+                    <LogOutIcon />
+                    Keluar
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
+        {sidebarOpen ? (
+          <button
+            aria-label="Tutup panel menu"
+            className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+            type="button"
+          />
+        ) : null}
         {/* Sidebar */}
-        <aside className="flex w-60 shrink-0 flex-col border-r bg-card">
+        <aside
+          className={cn(
+            'fixed inset-y-0 left-0 z-50 flex w-60 shrink-0 flex-col border-r bg-card transition-transform duration-200 lg:static lg:z-auto lg:translate-x-0 lg:transition-none',
+            sidebarOpen ? 'translate-x-0' : '-translate-x-full',
+          )}
+          id="app-sidebar"
+        >
+          <div className="flex items-center justify-between border-b p-3 lg:hidden">
+            <Logo />
+            <button
+              aria-label="Tutup menu"
+              className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              onClick={() => setSidebarOpen(false)}
+              type="button"
+            >
+              <XIcon className="size-4" />
+            </button>
+          </div>
           <div className="p-3">
-            <ButtonPrimary className="w-full" onClick={onChatBaru}>
+            <ButtonPrimary
+              className="w-full"
+              onClick={() => {
+                onChatBaru?.();
+                setSidebarOpen(false);
+              }}
+            >
               <PlusIcon className="size-4" />
               Chat Baru
             </ButtonPrimary>
@@ -162,7 +267,7 @@ export function AppShell({
                           : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                       )}
                       key={item.screen}
-                      onClick={() => onNavigate(item.screen)}
+                      onClick={() => pilihHalaman(item.screen)}
                       type="button"
                     >
                       <Icon className="size-4 shrink-0" />
@@ -192,7 +297,10 @@ export function AppShell({
                         : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
                     )}
                     key={item.id}
-                    onClick={() => onPilihChat?.(item.id)}
+                    onClick={() => {
+                      onPilihChat?.(item.id);
+                      setSidebarOpen(false);
+                    }}
                     type="button"
                   >
                     <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground/50" />
@@ -240,7 +348,7 @@ export function AppShell({
       </div>
 
       {/* Status bar ala Docker Desktop */}
-      <footer className="flex h-7 shrink-0 items-center gap-4 border-t bg-card px-3 font-label text-[11px] text-muted-foreground">
+      <footer className="flex min-h-7 shrink-0 flex-wrap items-center gap-x-4 gap-y-0.5 border-t bg-card px-3 py-1 font-label text-[10px] text-muted-foreground sm:py-0 sm:text-[11px]">
         <span className="inline-flex items-center gap-1.5 text-foreground">
           <span className="size-1.5 rounded-full bg-emerald-500" />
           Agen berjalan

@@ -34,21 +34,21 @@ export function CardHeader({
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-5 py-4',
+        'flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-4 py-4 sm:px-5',
         className,
       )}
     >
-      <div className="flex flex-col gap-0.5">
-        <h2 className="font-title text-base font-semibold tracking-tight text-foreground">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <h2 className="break-words font-title text-base font-semibold tracking-tight text-foreground">
           {title}
         </h2>
         {subtitle ? (
-          <span className="font-sans text-sm text-muted-foreground">
+          <span className="break-words font-sans text-sm text-muted-foreground">
             {subtitle}
           </span>
         ) : null}
       </div>
-      {action}
+      {action ? <div className="w-full sm:w-auto">{action}</div> : null}
     </div>
   );
 }

@@ -170,10 +170,10 @@ export function App() {
 
   if (tampilan === 'menunggu') {
     return (
-      <div className="bg-grid flex min-h-screen items-center justify-center px-4 py-10">
-        <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-lg border bg-card p-6 text-center shadow-sm">
+      <div className="bg-grid flex min-h-screen items-center justify-center px-4 py-8 sm:py-10">
+        <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-lg border bg-card p-5 text-center shadow-sm sm:p-6">
           <Logo />
-          <h1 className="font-title text-xl font-semibold tracking-tight text-foreground">
+          <h1 className="font-title text-fluid-page font-semibold tracking-tight text-foreground">
             Menunggu login di browser…
           </h1>
           <p className="font-sans text-sm text-muted-foreground">

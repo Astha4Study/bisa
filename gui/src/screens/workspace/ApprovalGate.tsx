@@ -185,7 +185,7 @@ export function ApprovalGate({ role }: { role: PeranAktif }) {
 
   function kartu(t: Tiket, mode: "antrean" | "pin") {
     return (
-      <article className="flex flex-col gap-4 px-5 py-5" key={t.id}>
+      <article className="flex flex-col gap-4 px-4 py-4 sm:px-5 sm:py-5" key={t.id}>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 font-label text-xs text-muted-foreground">
             <span>{t.agent}</span>
@@ -241,12 +241,12 @@ export function ApprovalGate({ role }: { role: PeranAktif }) {
 
   return (
     <Card>
-      <div className="flex flex-col justify-between gap-4 border-b bg-muted/40 px-5 py-5 lg:flex-row lg:items-center">
-        <div className="flex items-center gap-4">
-          <div className="flex h-14 w-24 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/40">
+      <div className="flex flex-col justify-between gap-4 border-b bg-muted/40 px-4 py-4 sm:px-5 sm:py-5 lg:flex-row lg:items-center">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <div className="flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/40 sm:h-14 sm:w-24">
             <img alt="Ilustrasi pixel Owner memvalidasi Approval Gate" className="pixelated size-full object-contain" src={approvalIllustration} />
           </div>
-          <div className="flex flex-col gap-1">
+          <div className="flex min-w-0 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-title text-base font-semibold tracking-tight text-foreground">Gerbang Otorisasi PIN Owner</h2>
               <Badge tone="emerald">
@@ -263,18 +263,20 @@ export function ApprovalGate({ role }: { role: PeranAktif }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-b px-5 py-2.5 sm:gap-3">
-        {langkahList.map((step, index) => (
-          <div className="flex items-center gap-2 sm:gap-3" key={step.label}>
-            {index > 0 ? <ChevronRightIcon className="size-3.5 text-muted-foreground" /> : null}
-            <button className={step.aktif ? "inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-700 dark:bg-amber-900 dark:text-amber-200" : "inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"} disabled={step.kosong} onClick={step.onClick} type="button">
-              <step.icon className="size-3.5" />
-              <span className="font-label text-xs">{step.label}</span>
-            </button>
-          </div>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 sm:gap-3 sm:px-5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          {langkahList.map((step, index) => (
+            <div className="flex items-center gap-2 sm:gap-3" key={step.label}>
+              {index > 0 ? <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground" /> : null}
+              <button className={step.aktif ? "inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-700 dark:bg-amber-900 dark:text-amber-200" : "inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"} disabled={step.kosong} onClick={step.onClick} type="button">
+                <step.icon className="size-3.5 shrink-0" />
+                <span className="font-label text-xs">{step.label}</span>
+              </button>
+            </div>
+          ))}
+        </div>
 
-        <div className="ml-auto">
+        <div className="flex flex-wrap items-center gap-2">
           {langkah === "antrean" && menunggu.length > 0 ? (
             <ButtonSecondary disabled={!izin.canApproveGate} onClick={setujuiSemua}>
               <ShieldCheckIcon className="size-4" />
@@ -290,23 +292,23 @@ export function ApprovalGate({ role }: { role: PeranAktif }) {
         </div>
       </div>
 
-      {!izin.canApproveGate ? <p className="border-b bg-amber-50 px-5 py-3 font-sans text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">Hanya Owner yang dapat mengambil keputusan. Keputusan Staff diteruskan ke antrean persetujuan Owner.</p> : null}
-      {error ? <p className="border-b bg-red-50 px-5 py-3 font-sans text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p> : null}
+      {!izin.canApproveGate ? <p className="border-b bg-amber-50 px-4 py-3 font-sans text-sm text-amber-800 sm:px-5 dark:bg-amber-950/40 dark:text-amber-300">Hanya Owner yang dapat mengambil keputusan. Keputusan Staff diteruskan ke antrean persetujuan Owner.</p> : null}
+      {error ? <p className="border-b bg-red-50 px-4 py-3 font-sans text-sm text-red-700 sm:px-5 dark:bg-red-950/40 dark:text-red-300">{error}</p> : null}
 
       {langkah === "antrean" ? (
         <div className="flex flex-col divide-y">{menunggu.map((t) => kartu(t, "antrean"))}</div>
       ) : (
         <div className="flex flex-col">
           <div className="flex flex-col divide-y">{menungguPin.map((t) => kartu(t, "pin"))}</div>
-          <div className="flex flex-wrap items-end justify-between gap-3 border-t bg-muted/40 px-5 py-4">
-            <div className="flex flex-col gap-0.5">
+          <div className="flex flex-wrap items-end justify-between gap-3 border-t bg-muted/40 px-4 py-4 sm:px-5">
+            <div className="flex min-w-0 flex-col gap-0.5">
               <span className="font-title text-sm font-semibold text-foreground">{menungguPin.length} tiket menunggu PIN</span>
               <span className="font-label text-xs tabular-nums text-muted-foreground">Berlaku {formatSisa(sisaDetik)}</span>
             </div>
             <div className="flex flex-wrap items-end gap-2">
               <label className="flex flex-col gap-1">
                 <span className="font-label text-xs text-muted-foreground">PIN Owner</span>
-                <Input className="h-9 w-32" disabled={!izin.canApproveGate} inputMode="numeric" maxLength={4} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="4 digit" value={pin} />
+                <Input className="h-9 w-28 sm:w-32" disabled={!izin.canApproveGate} inputMode="numeric" maxLength={4} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="4 digit" value={pin} />
               </label>
               <ButtonPrimary disabled={!izin.canApproveGate} onClick={konfirmasi}>
                 <ShieldCheckIcon className="size-4" />
@@ -317,10 +319,10 @@ export function ApprovalGate({ role }: { role: PeranAktif }) {
         </div>
       )}
 
-      {langkah === "antrean" && menunggu.length === 0 ? <p className="border-t bg-muted/40 px-5 py-3 font-sans text-sm text-muted-foreground">{menungguPin.length > 0 ? "Antrean habis. Lanjut ke keputusan PIN Owner." : "Tidak ada tiket tertunda."}</p> : null}
+      {langkah === "antrean" && menunggu.length === 0 ? <p className="border-t bg-muted/40 px-4 py-3 font-sans text-sm text-muted-foreground sm:px-5">{menungguPin.length > 0 ? "Antrean habis. Lanjut ke keputusan PIN Owner." : "Tidak ada tiket tertunda."}</p> : null}
 
       {riwayat.length > 0 ? (
-        <div className="flex flex-col gap-2 border-t px-5 py-4">
+        <div className="flex flex-col gap-2 border-t px-4 py-4 sm:px-5">
           <span className="font-label text-xs text-muted-foreground">Riwayat keputusan</span>
           <ul className="flex flex-col divide-y rounded-md border">
             {riwayat.map((t) => (

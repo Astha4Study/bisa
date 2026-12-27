@@ -104,8 +104,8 @@ export function Overview({ namaUsaha, role, session = null }: OverviewProps) {
   return (
     <div className="flex flex-col gap-5">
       <Card>
-        <div className="flex flex-col items-start justify-between gap-5 px-5 py-6 sm:flex-row sm:items-center">
-          <div className="flex flex-col gap-2">
+        <div className="flex flex-col items-start justify-between gap-4 px-4 py-5 sm:flex-row sm:items-center sm:gap-5 sm:px-5 sm:py-6">
+          <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="emerald">Data lokal &amp; aman</Badge>
               <Badge tone="blue">Agen aktif</Badge>
@@ -114,7 +114,7 @@ export function Overview({ namaUsaha, role, session = null }: OverviewProps) {
                 <Badge tone="emerald">Terhubung ke backend</Badge>
               ) : null}
             </div>
-            <h1 className="font-title text-2xl font-semibold tracking-tight text-foreground">
+            <h1 className="break-words font-title text-fluid-page font-semibold tracking-tight text-foreground">
               {namaUsaha}
             </h1>
             <p className="max-w-xl font-sans text-sm text-muted-foreground">
@@ -128,7 +128,7 @@ export function Overview({ namaUsaha, role, session = null }: OverviewProps) {
           </div>
           <img
             alt="Ilustrasi pixel warung UMKM"
-            className="pixelated h-28 w-auto object-contain"
+            className="pixelated h-20 w-auto object-contain sm:h-28"
             src={warungIllustration}
           />
         </div>
@@ -138,14 +138,14 @@ export function Overview({ namaUsaha, role, session = null }: OverviewProps) {
         {metrik.map((m) => {
           const Icon = m.icon;
           return (
-            <Card className="px-5 py-4" key={m.label}>
-              <div className="flex items-center justify-between">
+            <Card className="px-4 py-4 sm:px-5" key={m.label}>
+              <div className="flex items-start justify-between gap-2">
                 <span className="font-label text-xs text-muted-foreground">
                   {m.label}
                 </span>
-                <Icon className="size-4 text-muted-foreground" />
+                <Icon className="size-4 shrink-0 text-muted-foreground" />
               </div>
-              <p className="font-title text-2xl font-bold text-foreground tabular-nums">
+              <p className="font-title text-fluid-metric font-bold text-foreground tabular-nums">
                 {m.value}
               </p>
               <span className="font-sans text-xs text-muted-foreground">
@@ -162,7 +162,7 @@ export function Overview({ namaUsaha, role, session = null }: OverviewProps) {
             subtitle="Tulis instruksi bahasa alami; agen memilih alat dan menjeda aksi berisiko."
             title="Input Tujuan & Live Monitor"
           />
-          <form className="flex flex-col gap-3 px-5 py-4" onSubmit={jalankan}>
+          <form className="flex flex-col gap-3 px-4 py-4 sm:px-5" onSubmit={jalankan}>
             <label
               className="font-label text-xs text-muted-foreground"
               htmlFor="tujuan-operasional"
@@ -200,7 +200,7 @@ export function Overview({ namaUsaha, role, session = null }: OverviewProps) {
             ) : null}
           </form>
 
-          <div className="flex flex-col gap-3 border-t px-5 py-4">
+          <div className="flex flex-col gap-3 border-t px-4 py-4 sm:px-5">
             {tahapAgen.map((t) => {
               const Icon = t.icon;
               return (
@@ -208,7 +208,7 @@ export function Overview({ namaUsaha, role, session = null }: OverviewProps) {
                   className="flex items-start justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2.5"
                   key={t.title}
                 >
-                  <div className="flex items-start gap-2.5">
+                  <div className="flex min-w-0 items-start gap-2.5">
                     <Icon
                       className={
                         t.status === 'Berjalan'
@@ -225,7 +225,10 @@ export function Overview({ namaUsaha, role, session = null }: OverviewProps) {
                       </span>
                     </div>
                   </div>
-                  <Badge tone={t.status === 'Berjalan' ? 'blue' : 'emerald'}>
+                  <Badge
+                    className="shrink-0"
+                    tone={t.status === 'Berjalan' ? 'blue' : 'emerald'}
+                  >
                     {t.status}
                   </Badge>
                 </div>
@@ -245,12 +248,12 @@ export function Overview({ namaUsaha, role, session = null }: OverviewProps) {
             subtitle="Token & tool calling 7 hari terakhir."
             title="Penggunaan Harian"
           />
-          <div className="flex h-52 items-end gap-3 px-5 py-4">
+          <div className="flex h-52 items-end gap-2 px-4 py-4 sm:gap-3 sm:px-5">
             {penggunaanHarian.map((d) => {
               const tinggi = Math.round((d.token / 210) * 130);
               return (
                 <div
-                  className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
+                  className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
                   key={d.hari}
                 >
                   <div
@@ -270,7 +273,7 @@ export function Overview({ namaUsaha, role, session = null }: OverviewProps) {
       <div className="grid gap-5 xl:grid-cols-3">
         <Card>
           <CardHeader subtitle="Status BISA Desktop (.exe)." title="Desktop Status" />
-          <div className="flex flex-col gap-2 px-5 py-4 font-sans text-sm">
+          <div className="flex flex-col gap-2 px-4 py-4 font-sans text-sm sm:px-5">
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Versi .exe</span>
               <span className="font-label text-xs text-foreground">v0.1.0</span>
@@ -296,7 +299,7 @@ export function Overview({ namaUsaha, role, session = null }: OverviewProps) {
 
         <Card>
           <CardHeader subtitle="Menunggu keputusan PIN Owner." title="Approval Gate" />
-          <div className="flex flex-col gap-2 px-5 py-4">
+          <div className="flex flex-col gap-2 px-4 py-4 sm:px-5">
             <p className="font-sans text-sm text-foreground">
               2 tiket dijeda: anomali diskon & draf PO pemasok.
             </p>
@@ -309,10 +312,10 @@ export function Overview({ namaUsaha, role, session = null }: OverviewProps) {
           <div className="flex flex-col divide-y">
             {aktivitasTerbaru.map((a) => (
               <div
-                className="flex items-start justify-between gap-2 px-5 py-2.5"
+                className="flex items-start justify-between gap-2 px-4 py-2.5 sm:px-5"
                 key={a.waktu}
               >
-                <div className="flex flex-col gap-0.5">
+                <div className="flex min-w-0 flex-col gap-0.5">
                   <span className="font-label text-xs text-muted-foreground">
                     {a.waktu} • {a.aktor}
                   </span>
@@ -320,7 +323,10 @@ export function Overview({ namaUsaha, role, session = null }: OverviewProps) {
                     {a.aksi}
                   </span>
                 </div>
-                <Badge tone={a.status === 'Disetujui' ? 'emerald' : 'amber'}>
+                <Badge
+                  className="shrink-0"
+                  tone={a.status === 'Disetujui' ? 'emerald' : 'amber'}
+                >
                   {a.status}
                 </Badge>
               </div>

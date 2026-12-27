@@ -3,10 +3,12 @@ import {
   ClipboardCheckIcon,
   FileSearchIcon,
   LayoutDashboardIcon,
+  MenuIcon,
   ReceiptTextIcon,
   SettingsIcon,
   UsersIcon,
   WalletIcon,
+  XIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Logo } from '@/components/logo';
@@ -87,22 +89,22 @@ function PantauDashboard({
       <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
         <Card className="p-5">
           <span className="font-label text-xs text-muted-foreground">Antrean Approval</span>
-          <p className="mt-1 font-title text-2xl font-semibold">2</p>
+          <p className="mt-1 font-title text-fluid-metric font-semibold">2</p>
           <span className="font-sans text-xs text-amber-600">menunggu keputusan</span>
         </Card>
         <Card className="p-5">
           <span className="font-label text-xs text-muted-foreground">Karyawan Aktif</span>
-          <p className="mt-1 font-title text-2xl font-semibold">{users.filter((u) => u.is_active).length}</p>
+          <p className="mt-1 font-title text-fluid-metric font-semibold">{users.filter((u) => u.is_active).length}</p>
           <span className="font-sans text-xs text-muted-foreground">{invitations.length} undangan tercatat</span>
         </Card>
         <Card className="p-5">
           <span className="font-label text-xs text-muted-foreground">Pemakaian Agen</span>
-          <p className="mt-1 font-title text-2xl font-semibold">1,24 jt</p>
+          <p className="mt-1 font-title text-fluid-metric font-semibold">1,24 jt</p>
           <span className="font-sans text-xs text-muted-foreground">dari kuota 5 jt</span>
         </Card>
         <Card className="p-5">
           <span className="font-label text-xs text-muted-foreground">Sinkronisasi</span>
-          <p className="mt-1 font-title text-2xl font-semibold">Aktif</p>
+          <p className="mt-1 font-title text-fluid-metric font-semibold">Aktif</p>
           <span className="font-sans text-xs text-emerald-600">2 menit lalu</span>
         </Card>
       </div>
@@ -261,8 +263,14 @@ interface OwnerWorkspaceProps {
 
 export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
   const [aktif, setAktif] = useState('pantau');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [users, setUsers] = useState<UserItem[]>([]);
   const [invitations, setInvitations] = useState<InvitationItem[]>([]);
+
+  function pilihMenu(key: string) {
+    setAktif(key);
+    setSidebarOpen(false);
+  }
 
   function refreshTeam() {
     void listUsersRequest().then(setUsers).catch(() => setUsers([]));
@@ -274,10 +282,31 @@ export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
   }, []);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
-      <aside className="flex w-64 shrink-0 flex-col border-r bg-background">
+    <div className="relative flex h-screen overflow-hidden bg-background">
+      {sidebarOpen ? (
+        <button
+          aria-label="Tutup panel menu"
+          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+          type="button"
+        />
+      ) : null}
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r bg-background transition-transform duration-200 lg:static lg:z-auto lg:translate-x-0 lg:transition-none',
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full',
+        )}
+      >
         <div className="flex h-14 items-center justify-between border-b px-4">
           <Logo />
+          <button
+            aria-label="Tutup menu"
+            className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+            type="button"
+          >
+            <XIcon className="size-4" />
+          </button>
         </div>
         <div className="border-b px-4 py-3">
           <span className="font-label text-[10px] tracking-wide text-muted-foreground">
@@ -300,7 +329,7 @@ export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
                     : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
                 )}
                 key={item.key}
-                onClick={() => setAktif(item.key)}
+                onClick={() => pilihMenu(item.key)}
                 type="button"
               >
                 <Icon className="size-4" />
@@ -321,20 +350,32 @@ export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-between border-b px-6">
-          <div className="flex flex-col">
-            <span className="font-label text-[10px] text-muted-foreground">
-              Beranda Owner
-            </span>
-            <h1 className="font-title text-sm font-semibold text-foreground">
-              Pantau Usaha &amp; Terima Karyawan — {namaUsaha}
-            </h1>
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <button
+              aria-label="Buka menu"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground lg:hidden"
+              onClick={() => setSidebarOpen(true)}
+              type="button"
+            >
+              <MenuIcon className="size-4" />
+            </button>
+            <div className="flex min-w-0 flex-col">
+              <span className="font-label text-[10px] text-muted-foreground">
+                Beranda Owner
+              </span>
+              <h1 className="truncate font-title text-sm font-semibold text-foreground">
+                Pantau Usaha &amp; Terima Karyawan — {namaUsaha}
+              </h1>
+            </div>
           </div>
-          <span className="font-label text-xs text-muted-foreground">{namaUsaha}</span>
+          <span className="hidden shrink-0 font-label text-xs text-muted-foreground sm:inline">
+            {namaUsaha}
+          </span>
         </header>
 
         <main className="bg-grid flex-1 overflow-y-auto">
-          <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-6">
+          <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 sm:py-6">
             {aktif === 'pantau' ? (
               <PantauDashboard invitations={invitations} onRefresh={refreshTeam} users={users} />
             ) : null}

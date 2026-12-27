@@ -10,3 +10,4 @@
 # Frontend
 /client/node_modules/
 /client/dist/
+/src/routeTree.gen.ts

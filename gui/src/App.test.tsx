@@ -65,7 +65,9 @@ describe('App flow terhubung ke backend', () => {
     render(<App />);
 
     expect(
-      screen.getByRole('heading', { name: /ada yang bisa dibantu/i }),
+      screen.getByText(
+        /cek stok daging bakso dan mi kuning, lalu carikan harga pemasok/i,
+      ),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^masuk$/i }));
     expect(

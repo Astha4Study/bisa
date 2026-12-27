@@ -92,8 +92,8 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
   return (
     <div className="flex flex-col gap-5">
       <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+          <div className="flex min-w-0 items-center gap-3">
             <div className="flex size-10 items-center justify-center rounded-md border bg-muted/40">
               <LinkIcon className="size-4 text-muted-foreground" />
             </div>
@@ -120,11 +120,11 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {telemetri.map((t) => (
-          <Card className="px-5 py-4" key={t.label}>
+          <Card className="px-4 py-4 sm:px-5" key={t.label}>
             <span className="font-label text-xs text-muted-foreground">
               {t.label}
             </span>
-            <p className="font-title text-xl font-bold text-foreground tabular-nums">
+            <p className="font-title text-fluid-metric font-bold text-foreground tabular-nums">
               {t.value}
             </p>
           </Card>
@@ -146,7 +146,7 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
           title="Sumber Database & Folder Lokal"
         />
         {!izin.canManageLocalSources ? (
-          <p className="border-b bg-amber-50 px-5 py-2.5 font-sans text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+          <p className="border-b bg-amber-50 px-4 py-2.5 font-sans text-xs text-amber-800 sm:px-5 dark:bg-amber-950/40 dark:text-amber-300">
             Hanya admin yang dapat mengubah izin sumber lokal.
           </p>
         ) : null}
@@ -155,10 +155,10 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
             const Icon = s.icon;
             return (
               <div
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
                 key={s.name}
               >
-                <div className="flex items-start gap-3">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
                   <Checkbox
                     checked={aktif[s.name]}
                     disabled={!izin.canManageLocalSources}
@@ -167,17 +167,18 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
                       setAktif((p) => ({ ...p, [s.name]: e.target.checked }))
                     }
                   />
-                  <div className="flex flex-col gap-0.5">
-                    <span className="font-label text-xs text-muted-foreground">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="font-label text-xs break-all text-muted-foreground">
                       {s.folder}
                     </span>
-                    <span className="font-sans text-xs text-muted-foreground">
-                      {s.kind} • <span className="font-mono">{s.schema}</span> •{' '}
+                    <span className="font-sans text-xs break-words text-muted-foreground">
+                      {s.kind} •{' '}
+                      <span className="font-mono break-all">{s.schema}</span> •{' '}
                       {s.count}
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <Icon className="size-4 text-muted-foreground" />
                   <Badge
                     tone={
@@ -209,7 +210,7 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
           title="Sinkronisasi Terbaru"
         />
         <div className="overflow-x-auto">
-          <table className="w-full text-left">
+          <table className="w-full min-w-[640px] text-left">
             <thead>
               <tr className="border-b font-label text-xs text-muted-foreground">
                 <th className="px-5 py-2 font-normal">Waktu</th>

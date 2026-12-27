@@ -41,3 +41,6 @@
 - Beli Token: pilih paket atau nominal sendiri, kode promo UMKMHEMAT, dan ringkasan total sticky.
 - Metode pembayaran dipilih lewat dialog saat menekan Bayar Sekarang, lalu muncul notifikasi berhasil.
 - Tarif AI memuat 7 model DeepSeek dan GLM dengan filter provider dan harga per 1 juta token.
+- Tombol Keluar di top bar GUI diganti dropdown profil berisi nama, email, dan aksi Keluar.
+- Halaman Chat Agent GUI mengikuti t.html: hero, composer, chip preset, Thinking & 2 Sub-Agent.
+- Layout GUI responsif: sidebar jadi drawer, padding dan teks menyesuaikan ukuran window.

@@ -38,11 +38,11 @@ export function LoginScreen({ onSuccess, onGuest }: LoginScreenProps) {
   }
 
   return (
-    <div className="bg-grid flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm rounded-lg border bg-card p-6 shadow-sm">
+    <div className="bg-grid flex min-h-screen items-center justify-center px-4 py-8 sm:py-10">
+      <div className="w-full max-w-sm rounded-lg border bg-card p-5 shadow-sm sm:p-6">
         <div className="mb-6 flex flex-col items-center gap-2 text-center">
           <Logo />
-          <h1 className="font-title text-xl font-semibold tracking-tight text-foreground">
+          <h1 className="font-title text-fluid-page font-semibold tracking-tight text-foreground">
             Masuk ke BISA Desktop
           </h1>
           <p className="font-sans text-xs text-muted-foreground">

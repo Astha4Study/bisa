@@ -8,7 +8,9 @@ describe('Workspace (shell ala Docker)', () => {
     render(<Workspace role="guest" namaUsaha="Warung Bakso Berkah" />);
 
     expect(
-      screen.getByRole('heading', { name: /ada yang bisa dibantu/i }),
+      screen.getByText(
+        /cek stok daging bakso dan mi kuning, lalu carikan harga pemasok/i,
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText('Tamu')).toBeInTheDocument();
     expect(
@@ -63,13 +65,28 @@ describe('Workspace (shell ala Docker)', () => {
     expect(onLogin).toHaveBeenCalled();
   });
 
-  it('menampilkan tombol Keluar saat sudah masuk', async () => {
+  it('membuka dan menutup drawer menu lewat tombol di top bar', async () => {
+    const user = userEvent.setup();
+    render(<Workspace role="guest" namaUsaha="Warung Bakso Berkah" />);
+
+    const buka = screen.getByRole('button', { name: /buka menu/i });
+    expect(buka).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(buka);
+    expect(buka).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(screen.getByRole('button', { name: /tutup menu/i }));
+    expect(buka).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('menampilkan dropdown profil berisi Keluar saat sudah masuk', async () => {
     const user = userEvent.setup();
     const onLogout = vi.fn();
     render(
       <Workspace role="owner" namaUsaha="Warung Bakso Berkah" onLogout={onLogout} />,
     );
-    await user.click(screen.getByRole('button', { name: /keluar/i }));
+    await user.click(screen.getByRole('button', { name: /menu pengguna/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /keluar/i }));
     expect(onLogout).toHaveBeenCalled();
   });
 });

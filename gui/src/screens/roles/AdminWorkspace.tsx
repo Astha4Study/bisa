@@ -6,9 +6,11 @@ import {
   DatabaseIcon,
   FileSearchIcon,
   LayoutGridIcon,
+  MenuIcon,
   MonitorSmartphoneIcon,
   ReceiptTextIcon,
   ShieldCheckIcon,
+  XIcon,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Logo } from '@/components/logo';
@@ -58,7 +60,7 @@ function AdminDashboard() {
                 <span className="font-label text-xs text-muted-foreground">{item.label}</span>
                 <Icon className="size-4 text-muted-foreground" />
               </div>
-              <p className="mt-1 font-title text-2xl font-semibold">{item.value}</p>
+              <p className="mt-1 font-title text-fluid-metric font-semibold">{item.value}</p>
               <span className="font-sans text-xs text-muted-foreground">{item.hint}</span>
             </Card>
           );
@@ -157,15 +159,15 @@ function AdminKasirPage() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Card className="p-5">
           <span className="font-label text-xs text-muted-foreground">Pesanan Aktif</span>
-          <p className="mt-1 font-title text-2xl font-semibold">3</p>
+          <p className="mt-1 font-title text-fluid-metric font-semibold">3</p>
         </Card>
         <Card className="p-5">
           <span className="font-label text-xs text-muted-foreground">Omzet Shift</span>
-          <p className="mt-1 font-title text-2xl font-semibold">Rp 1.240.000</p>
+          <p className="mt-1 font-title text-fluid-metric font-semibold">Rp 1.240.000</p>
         </Card>
         <Card className="p-5">
           <span className="font-label text-xs text-muted-foreground">Transaksi Hari Ini</span>
-          <p className="mt-1 font-title text-2xl font-semibold">184</p>
+          <p className="mt-1 font-title text-fluid-metric font-semibold">184</p>
         </Card>
       </div>
       <Card>
@@ -203,12 +205,39 @@ interface AdminWorkspaceProps {
 
 export function AdminWorkspace({ namaUsaha }: AdminWorkspaceProps) {
   const [aktif, setAktif] = useState('overview');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  function pilihMenu(key: string) {
+    setAktif(key);
+    setSidebarOpen(false);
+  }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
-      <aside className="flex w-64 shrink-0 flex-col border-r bg-background">
+    <div className="relative flex h-screen overflow-hidden bg-background">
+      {sidebarOpen ? (
+        <button
+          aria-label="Tutup panel menu"
+          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+          type="button"
+        />
+      ) : null}
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r bg-background transition-transform duration-200 lg:static lg:z-auto lg:translate-x-0 lg:transition-none',
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full',
+        )}
+      >
         <div className="flex h-14 items-center justify-between border-b px-4">
           <Logo />
+          <button
+            aria-label="Tutup menu"
+            className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+            type="button"
+          >
+            <XIcon className="size-4" />
+          </button>
         </div>
         <div className="border-b px-4 py-3">
           <span className="font-label text-[10px] tracking-wide text-muted-foreground">
@@ -229,7 +258,7 @@ export function AdminWorkspace({ namaUsaha }: AdminWorkspaceProps) {
                     : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
                 )}
                 key={item.key}
-                onClick={() => setAktif(item.key)}
+                onClick={() => pilihMenu(item.key)}
                 type="button"
               >
                 <Icon className="size-4" />
@@ -245,18 +274,28 @@ export function AdminWorkspace({ namaUsaha }: AdminWorkspaceProps) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-between border-b px-6">
-          <div className="flex flex-col">
-            <span className="font-label text-[10px] text-muted-foreground">Mode Admin</span>
-            <span className="font-title text-sm font-semibold text-foreground">
-              Kasir POS Mandiri (Full Akses)
-            </span>
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <button
+              aria-label="Buka menu"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground lg:hidden"
+              onClick={() => setSidebarOpen(true)}
+              type="button"
+            >
+              <MenuIcon className="size-4" />
+            </button>
+            <div className="flex min-w-0 flex-col">
+              <span className="font-label text-[10px] text-muted-foreground">Mode Admin</span>
+              <span className="truncate font-title text-sm font-semibold text-foreground">
+                Kasir POS Mandiri (Full Akses)
+              </span>
+            </div>
           </div>
-          <Badge tone="emerald">Akses Penuh</Badge>
+          <Badge className="shrink-0" tone="emerald">Akses Penuh</Badge>
         </header>
 
         <main className="bg-grid flex-1 overflow-y-auto">
-          <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-6">
+          <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 sm:py-6">
             {aktif === 'overview' ? <AdminDashboard /> : null}
             {aktif === 'kasir' ? <AdminKasirPage /> : null}
             {aktif === 'sync' ? <DesktopSync role="admin" /> : null}
