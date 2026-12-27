@@ -13,7 +13,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 await page.goto(URL);
 
 // 01 — halaman utama: chat (tamu, tanpa login)
-await page.waitForSelector('text=Ada yang bisa BISA bantu?');
+await page.waitForSelector('text=Ada yang BISA dibantu?');
 await page.screenshot({ path: `${outDir}/01-chat-home.png` });
 
 // 02 — percakapan chat (kirim pesan sungguhan)

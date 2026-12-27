@@ -8,7 +8,7 @@ describe('ChatHome', () => {
     render(<ChatHome />);
 
     expect(
-      screen.getByRole('heading', { name: /ada yang bisa bisa bantu/i }),
+      screen.getByRole('heading', { name: /ada yang bisa dibantu/i }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Tulis pesan')).toBeInTheDocument();
     expect(screen.getByText('BISA Agent 1.0')).toBeInTheDocument();

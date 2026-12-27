@@ -134,7 +134,7 @@ export function ChatHome({ pesan, onKirim }: ChatHomeProps) {
             <SparklesIcon className="size-5 text-blue-600" />
           </span>
           <h1 className="font-title text-3xl font-semibold tracking-tight text-foreground">
-            Ada yang bisa BISA bantu?
+            Ada yang BISA dibantu?
           </h1>
           <p className="max-w-md font-sans text-sm text-muted-foreground">
             Tanya soal penjualan, stok, tagihan, atau minta agen menjalankan

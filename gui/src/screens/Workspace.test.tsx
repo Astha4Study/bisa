@@ -8,7 +8,7 @@ describe('Workspace (shell ala Docker)', () => {
     render(<Workspace role="guest" namaUsaha="Warung Bakso Berkah" />);
 
     expect(
-      screen.getByRole('heading', { name: /ada yang bisa bisa bantu/i }),
+      screen.getByRole('heading', { name: /ada yang bisa dibantu/i }),
     ).toBeInTheDocument();
     expect(screen.getByText('Tamu')).toBeInTheDocument();
     expect(
