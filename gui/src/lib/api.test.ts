@@ -6,6 +6,7 @@ import {
   loginRequest,
   logoutRequest,
   meRequest,
+  meWithToken,
   storeSession,
   type ApiSession,
 } from './api';
@@ -90,5 +91,16 @@ describe('api client', () => {
     expect(fetchMock.mock.calls[0][0]).toContain('/api/v1/auth/logout');
     expect(getToken()).toBeNull();
     clearSession();
+  });
+
+  it('meWithToken memverifikasi token deep-link tanpa menyimpan token lama', async () => {
+    const fetchMock = mockFetch(200, {
+      success: true,
+      data: { user: sesi.user, store: sesi.store, role: sesi.role },
+    });
+    const me = await meWithToken('tok-deeplink');
+    expect(me.store.name).toBe('Warung Nyata');
+    expect(fetchMock.mock.calls[0][0]).toContain('/api/v1/auth/me');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer tok-deeplink');
   });
 });

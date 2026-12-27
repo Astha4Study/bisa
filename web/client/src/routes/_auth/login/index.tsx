@@ -72,6 +72,11 @@ function RouteComponent() {
     setMemproses(true);
     try {
       const session = await login({ email: email.trim(), password: sandi });
+      if (desktop) {
+        setSesiTerkirim(true);
+        window.location.href = desktopAuthUrl(session.token);
+        return;
+      }
       await navigate({ to: landingPathFor(session) });
     } catch (error) {
       setMemproses(false);

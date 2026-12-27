@@ -1,14 +1,21 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { clearSession, storeSession } from '@/lib/api';
 
-const apiMocks = {
+const apiMocks = vi.hoisted(() => ({
   loginRequest: vi.fn(),
   meRequest: vi.fn(),
   logoutRequest: vi.fn(),
-};
+  meWithToken: vi.fn(),
+  tauri: { value: false },
+}));
+const openUrlMock = vi.hoisted(() => vi.fn());
+const deepMock = vi.hoisted(() => ({
+  callback: null as null | ((urls: string[]) => void),
+  current: [] as string[],
+}));
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const asli = await importOriginal<typeof import('@/lib/api')>();
@@ -17,8 +24,20 @@ vi.mock('@/lib/api', async (importOriginal) => {
     loginRequest: (...args: unknown[]) => apiMocks.loginRequest(...args),
     meRequest: () => apiMocks.meRequest(),
     logoutRequest: () => apiMocks.logoutRequest(),
+    meWithToken: (token: string) => apiMocks.meWithToken(token),
+    isTauriRuntime: () => apiMocks.tauri.value,
   };
 });
+vi.mock('@tauri-apps/plugin-opener', () => ({
+  openUrl: (url: string) => openUrlMock(url),
+}));
+vi.mock('@tauri-apps/plugin-deep-link', () => ({
+  onOpenUrl: async (cb: (urls: string[]) => void) => {
+    deepMock.callback = cb;
+    return () => {};
+  },
+  getCurrent: async () => deepMock.current,
+}));
 
 const sesi = {
   token: 'tok-123',
@@ -31,6 +50,9 @@ describe('App flow terhubung ke backend', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
+    apiMocks.tauri.value = false;
+    deepMock.callback = null;
+    deepMock.current = [];
   });
   afterEach(() => localStorage.clear());
 
@@ -82,5 +104,47 @@ describe('App flow terhubung ke backend', () => {
     expect(await screen.findByText('Tamu')).toBeInTheDocument();
     expect(localStorage.getItem('bisa.session.token')).toBeNull();
     clearSession();
+  });
+
+  it('di Tauri, Masuk membuka website login di browser lalu menunggu token deep-link', async () => {
+    apiMocks.tauri.value = true;
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: /^masuk$/i }));
+
+    expect(openUrlMock).toHaveBeenCalledWith(
+      expect.stringContaining('/login?desktop=1'),
+    );
+    expect(
+      await screen.findByRole('heading', { name: /menunggu login di browser/i }),
+    ).toBeInTheDocument();
+
+    apiMocks.meWithToken.mockResolvedValueOnce({
+      user: sesi.user,
+      store: sesi.store,
+      role: sesi.role,
+    });
+    await act(async () => {
+      deepMock.callback?.(['bisa://auth?token=tok-deeplink']);
+    });
+
+    expect(apiMocks.meWithToken).toHaveBeenCalledWith('tok-deeplink');
+    expect(await screen.findByText('Owner')).toBeInTheDocument();
+    expect(screen.getByText('Warung Nyata')).toBeInTheDocument();
+  });
+
+  it('deep-link yang masuk saat aplikasi dibuka langsung memulihkan sesi', async () => {
+    apiMocks.tauri.value = true;
+    deepMock.current = ['bisa://auth?token=tok-cold'];
+    apiMocks.meWithToken.mockResolvedValueOnce({
+      user: sesi.user,
+      store: sesi.store,
+      role: sesi.role,
+    });
+    render(<App />);
+
+    expect(await screen.findByText('Owner')).toBeInTheDocument();
+    expect(apiMocks.meWithToken).toHaveBeenCalledWith('tok-cold');
   });
 });

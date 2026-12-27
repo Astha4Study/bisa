@@ -8,11 +8,14 @@ Desktop (top bar, sidebar berkelompok, status bar "Agen berjalan").
 Alur utama: aplikasi langsung terbuka di **Chat Agent** (halaman chat ala
 Claude: sapaan di tengah + kartu input, `+`, toggle Chat/Agen, label model,
 mic/kirim, riwayat chat di sidebar). Semua interface dapat dibuka **tanpa
-login** (mode tamu, banner "Mode tamu" di halaman). Tombol **Masuk** membuka layar
-login yang terhubung ke backend BISA yang sama dengan versi web (email + kata
-sandi, sesi disimpan, dipulihkan lewat `/api/v1/auth/me`, dan `Keluar` memanggil
-`/api/v1/auth/logout`). Halaman Policy memuat daftar anggota & undangan asli
-dari `/api/v1/users` dan `/api/v1/invitations`. Halaman: `Chat Agent`, `Overview & Usage`, `Kasir POS`,
+login** (mode tamu, banner "Mode tamu" di halaman). Di aplikasi Tauri, tombol **Masuk**
+membuka halaman login web (`http://localhost:5173/login?desktop=1`) di browser
+(Docker Desktop–style). Setelah login, web mengirim token lewat deep-link
+`bisa://auth?token=...`; desktop memverifikasinya lewat `/api/v1/auth/me`, lalu
+menyimpan sesi. Di preview browser biasa (tanpa Tauri), tombol Masuk memakai
+formulir login dalam aplikasi. `Keluar` memanggil `/api/v1/auth/logout`.
+Halaman Policy memuat daftar anggota & undangan asli dari `/api/v1/users` dan
+`/api/v1/invitations`. Halaman: `Chat Agent`, `Overview & Usage`, `Kasir POS`,
 `Desktop Sync (.exe)`, `Approval Gate`, `Audit Log`, `Pengaturan Policy`.
 
 ## Struktur

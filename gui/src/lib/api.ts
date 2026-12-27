@@ -53,6 +53,23 @@ export function storeSession(session: ApiSession) {
   saveSession(session);
 }
 
+export async function meWithToken(
+  token: string,
+): Promise<{ user: ApiSession['user']; store: ApiSession['store']; role: ApiRole }> {
+  const response = await fetch(`${API_BASE}/api/v1/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const payload = (await response.json().catch(() => null)) as {
+    success?: boolean;
+    data?: { user: ApiSession['user']; store: ApiSession['store']; role: ApiRole };
+    error?: { message?: string };
+  } | null;
+  if (!response.ok || !payload?.success || !payload.data) {
+    throw new Error(payload?.error?.message ?? 'Sesi tidak valid.');
+  }
+  return payload.data;
+}
+
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
