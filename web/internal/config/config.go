@@ -33,6 +33,8 @@ type Config struct {
 	GoogleClientSecret string
 	GoogleRedirectURL  string
 	FrontendURL        string
+	ResendAPIKey       string
+	ResendFrom         string
 }
 
 // Load reads .env (optional) and the process environment into a Config.
@@ -61,6 +63,8 @@ func Load() (*Config, error) {
 		GoogleClientSecret: getEnv("GOOGLE_CLIENT_SECRET", ""),
 		GoogleRedirectURL:  getEnv("GOOGLE_REDIRECT_URL", "http://localhost:8080/api/v1/auth/google/callback"),
 		FrontendURL:        strings.TrimRight(getEnv("FRONTEND_URL", "http://localhost:3000"), "/"),
+		ResendAPIKey:       getEnv("RESEND_API_KEY", ""),
+		ResendFrom:         getEnv("RESEND_FROM", "BISA <onboarding@resend.dev>"),
 	}
 
 	if _, err := strconv.Atoi(cfg.Port); err != nil {

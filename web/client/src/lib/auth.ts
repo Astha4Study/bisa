@@ -402,3 +402,15 @@ export async function revokeDevice(id: string): Promise<void> {
     method: 'DELETE',
   });
 }
+
+
+export async function fetchInvitationEmailTemplate(): Promise<string> {
+  const token = getToken();
+  const response = await fetch(`${API_BASE}/api/v1/invitations/email-template`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) {
+    throw new Error("Gagal memuat template email undangan.");
+  }
+  return response.text();
+}
