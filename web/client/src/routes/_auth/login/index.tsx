@@ -16,6 +16,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import {
   ApiError,
+  clearSession,
   desktopAuthUrl,
   getToken,
   googleAuthUrl,
@@ -62,8 +63,27 @@ function RouteComponent() {
     if (!desktop) return;
     const token = getToken();
     if (!token) return;
-    setSesiTerkirim(true);
-    window.location.href = desktopAuthUrl(token);
+    let batal = false;
+    // Token lama bisa saja sudah di-logout dari desktop; verifikasi dulu
+    // sebelum mengirim ulang ke aplikasi desktop.
+    fetch('/api/v1/auth/me', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => {
+        if (batal) return;
+        if (!res.ok) {
+          clearSession();
+          return;
+        }
+        setSesiTerkirim(true);
+        window.location.href = desktopAuthUrl(token);
+      })
+      .catch(() => {
+        if (!batal) clearSession();
+      });
+    return () => {
+      batal = true;
+    };
   }, [desktop]);
 
   const masuk = async (event: FormEvent<HTMLFormElement>) => {
