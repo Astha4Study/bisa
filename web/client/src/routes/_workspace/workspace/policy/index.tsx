@@ -1,6 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 import AccessRights from '@/pages/workspace/policy/AccessRights';
-import CriticalSecurity from '@/pages/workspace/policy/CriticalSecurity';
 import GateRulesOtonom from '@/pages/workspace/policy/GateRulesOtonom';
 import WorkspaceIdentity from '@/pages/workspace/policy/WorkspaceIdentity';
 
@@ -14,7 +13,6 @@ function RouteComponent() {
       <WorkspaceIdentity />
       <GateRulesOtonom />
       <AccessRights />
-      <CriticalSecurity />
     </div>
   );
 }

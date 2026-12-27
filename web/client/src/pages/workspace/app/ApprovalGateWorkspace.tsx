@@ -1,25 +1,26 @@
-import { CheckIcon, LockIcon } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  LockIcon,
+  ShieldCheckIcon,
+  TimerIcon,
+} from 'lucide-react';
 import ApprovalIllustration from '@/assets/illustration/approval-illustration.png';
-import { ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
+import { ButtonPrimary } from '@/components/pixel-button';
 import { getSession } from '@/lib/auth';
-
-const tickets = [
-  {
-    agent: 'POS & Audit Agent',
-    time: '16:15 WIB • 890 tok',
-    title: 'Anomali diskon manual 85% pada struk #TRX-892',
-    impact: 'Dampak: Selisih Rp 127.500 di kasir shift malam',
-  },
-  {
-    agent: 'Inventory Agent',
-    time: '14:20 WIB • 1,150 tok',
-    title: 'Ajukan draf PO restock daging sapi (+20 kg) ke Pemasok',
-    impact: 'Estimasi nilai PO: Rp 2.400.000 • Stok sisa 3 kg',
-  },
-];
+import { cn } from '@/lib/utils';
+import {
+  hitungTertunda,
+  tiketAwal,
+  tiketTerbaru,
+  toneStatus,
+} from '@/pages/workspace/approval-gate/approval-gate-data';
 
 export default function ApprovalGateWorkspace() {
   const ownerName = getSession()?.user.name || 'Owner';
+  // Ringkasan saja: 2 tiket terbaru, keputusan diambil di halaman Approval Gate.
+  const terbaru = tiketTerbaru(tiketAwal, 2);
+  const tertunda = hitungTertunda(tiketAwal);
+
   return (
     <section className="flex flex-col gap-4 rounded-lg border bg-card p-5 shadow-sm lg:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
@@ -50,43 +51,77 @@ export default function ApprovalGateWorkspace() {
         </div>
 
         <span className="rounded-full bg-amber-100 px-3 py-1 font-label text-xs tabular-nums text-amber-700 dark:bg-amber-900 dark:text-amber-200">
-          2 Tertunda
+          {tertunda} Tertunda
         </span>
       </div>
 
       <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
-        {tickets.map((ticket) => (
+        {terbaru.map((tiket) => (
           <div
-            className="flex h-full flex-col justify-between gap-4 rounded-md border bg-muted/40 p-4"
-            key={ticket.title}
+            className="flex flex-col justify-between overflow-hidden rounded-md border bg-card"
+            key={tiket.id}
           >
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="rounded-sm bg-amber-100 px-2 py-0.5 font-label text-xs text-amber-700 dark:bg-amber-900 dark:text-amber-200">
-                  {ticket.agent}
+            <div>
+              <div
+                className={cn(
+                  'flex items-center justify-between gap-2 border-b px-4 py-2',
+                  toneStatus(tiket.status),
+                )}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <TimerIcon aria-hidden="true" className="size-3.5" />
+                  <span className="font-label text-xs">{tiket.agent}</span>
                 </span>
-                <span className="font-label text-xs tabular-nums text-muted-foreground">
-                  {ticket.time}
+                <span className="font-label text-xs tabular-nums">
+                  {tiket.time}
                 </span>
               </div>
-              <span className="font-title text-sm font-semibold text-foreground">
-                {ticket.title}
-              </span>
-              <span className="font-sans text-sm tabular-nums text-muted-foreground">
-                {ticket.impact}
-              </span>
+
+              <div className="flex flex-col gap-3 p-4">
+                <div className="flex flex-col gap-1">
+                  <span className="font-label text-xs text-muted-foreground">
+                    {tiket.trigger}
+                  </span>
+                  <h3 className="font-title text-sm font-semibold text-foreground">
+                    {tiket.title}
+                  </h3>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 rounded-sm border bg-muted/40 p-3">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-label text-xs text-muted-foreground">
+                      {tiket.primary.label}
+                    </span>
+                    <span className="font-sans text-sm font-medium tabular-nums text-foreground">
+                      {tiket.primary.value}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-label text-xs text-muted-foreground">
+                      {tiket.secondary.label}
+                    </span>
+                    <span className="font-sans text-sm text-foreground">
+                      {tiket.secondary.value}
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center justify-between gap-3 border-t pt-3">
-              <span className="font-label text-xs text-muted-foreground">
-                Butuh PIN Owner
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/20 px-4 py-3">
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <LockIcon aria-hidden="true" className="size-3.5" />
+                <span className="font-label text-xs">Otorisasi PIN Owner</span>
               </span>
-              <div className="flex items-center gap-2">
-                <ButtonSecondary type="button">Tahan</ButtonSecondary>
-                <ButtonPrimary type="button">
-                  <CheckIcon aria-hidden="true" className="size-3.5" />
-                  Setujui
-                </ButtonPrimary>
-              </div>
+              <ButtonPrimary
+                aria-label={`Buka Approval Gate untuk tiket ${tiket.title}`}
+                className="gap-1.5"
+                to="/workspace/approval-gate"
+              >
+                <ShieldCheckIcon aria-hidden="true" className="size-3.5" />
+                <span className="whitespace-nowrap">Buka Approval Gate</span>
+                <ArrowRightIcon aria-hidden="true" className="size-3.5" />
+              </ButtonPrimary>
             </div>
           </div>
         ))}

@@ -51,9 +51,12 @@ func main() {
 	}
 
 	storeID, err := ensureDevelopmentStore(startupCtx, db)
+	if err == nil {
+		err = ensureUserAvatarColumn(startupCtx, db)
+	}
 	cancelStartup()
 	if err != nil {
-		log.Fatalf("ensure development store: %v", err)
+		log.Fatalf("ensure development schema: %v", err)
 	}
 
 	app := router.New(cfg, router.Dependencies{
@@ -103,4 +106,9 @@ func ensureDevelopmentStore(ctx context.Context, db *sql.DB) (string, error) {
 		return "", err
 	}
 	return storeID, nil
+}
+
+func ensureUserAvatarColumn(ctx context.Context, db *sql.DB) error {
+	_, err := db.ExecContext(ctx, `ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar VARCHAR(100) NOT NULL DEFAULT ''`)
+	return err
 }

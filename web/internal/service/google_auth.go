@@ -104,6 +104,7 @@ func (s *authService) registerGoogleStaff(ctx context.Context, email, name, invi
 		Email:        email,
 		PasswordHash: "",
 		Name:         name,
+		Avatar:       pilihAvatarAcak(),
 		Role:         "pending",
 		IsActive:     true,
 		CreatedAt:    now,
@@ -134,6 +135,10 @@ func (s *authService) registerGoogleStaff(ctx context.Context, email, name, invi
 func (s *authService) loginGoogleUser(ctx context.Context, user model.User) (SessionResult, error) {
 	if !user.IsActive {
 		return SessionResult{}, ErrInvalidCredentials
+	}
+	user, err := s.pastikanAvatar(ctx, user)
+	if err != nil {
+		return SessionResult{}, err
 	}
 	store, found, err := s.stores.FindByID(ctx, user.StoreID)
 	if err != nil {
@@ -193,6 +198,7 @@ func (s *authService) registerGoogleUser(ctx context.Context, email, name string
 		Email:           email,
 		PasswordHash:    "",
 		Name:            name,
+		Avatar:          pilihAvatarAcak(),
 		Role:            "owner",
 		ApprovalPinHash: string(pinHash),
 		IsActive:        true,

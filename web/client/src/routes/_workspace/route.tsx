@@ -7,6 +7,7 @@ import {
 import { useEffect, useState } from 'react';
 import { AppHeader } from '@/components/app-header';
 import { AppSidebar } from '@/components/app-sidebar';
+import { WorkspaceShellSkeleton } from '@/components/skeleton';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -41,7 +42,11 @@ function WorkspaceLayout() {
         saveSession({
           token,
           expires_at: cached?.expires_at ?? '',
-          user: fresh.user,
+          user: {
+            ...fresh.user,
+            avatar:
+              fresh.user.avatar || cached?.user.avatar || fresh.user.avatar,
+          },
           store: fresh.store,
           role: fresh.role,
           join_status: fresh.join_status,
@@ -95,13 +100,7 @@ function WorkspaceLayout() {
       (peran !== 'staff' && pathname === '/workspace/tasks'));
 
   if (!siap || salahPeran) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center bg-muted dark:bg-background">
-        <span className="font-label text-xs text-muted-foreground">
-          Memuat workspace…
-        </span>
-      </div>
-    );
+    return <WorkspaceShellSkeleton pathname={pathname} />;
   }
 
   return (

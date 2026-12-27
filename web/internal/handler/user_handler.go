@@ -42,6 +42,7 @@ type updateUserRequest struct {
 	Name     string `json:"name" validate:"required,min=2,max=100"`
 	Email    string `json:"email" validate:"required,email,max=254"`
 	Password string `json:"password" validate:"omitempty,min=8,max=72"`
+	Avatar   string `json:"avatar" validate:"omitempty,max=100"`
 }
 
 func (h *UserHandler) List(c *fiber.Ctx) error {
@@ -93,6 +94,7 @@ func (h *UserHandler) Update(c *fiber.Ctx) error {
 		Name:     req.Name,
 		Email:    req.Email,
 		Password: req.Password,
+		Avatar:   req.Avatar,
 	})
 	if err != nil {
 		return handleServiceError(c, err)
@@ -115,6 +117,8 @@ func handleServiceError(c *fiber.Ctx, err error) error {
 		return response.Fail(c, fiber.StatusConflict, "EMAIL_TAKEN", "email is already registered for this store")
 	case errors.Is(err, service.ErrInvalidPassword):
 		return response.Fail(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "password must contain between 8 and 72 bytes")
+	case errors.Is(err, service.ErrInvalidAvatar):
+		return response.Fail(c, fiber.StatusUnprocessableEntity, "VALIDATION_ERROR", "avatar tidak valid")
 	default:
 		return err
 	}

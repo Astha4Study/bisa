@@ -16,6 +16,7 @@ export type Session = {
     id: string;
     email: string;
     name: string;
+    avatar?: string;
     role: string;
     is_active: boolean;
     created_at: string;
@@ -320,9 +321,23 @@ export async function completeGoogleLogin(token: string): Promise<Session> {
   return session;
 }
 
+const SESSION_EVENT = 'bisa-session-change';
+
+function emitSessionChange(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(SESSION_EVENT));
+  }
+}
+
+export function subscribeSession(listener: () => void): () => void {
+  window.addEventListener(SESSION_EVENT, listener);
+  return () => window.removeEventListener(SESSION_EVENT, listener);
+}
+
 export function saveSession(session: Session): void {
   localStorage.setItem(TOKEN_KEY, session.token);
   localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  emitSessionChange();
 }
 
 export function getToken(): string | null {
@@ -345,6 +360,7 @@ export function clearSession(): void {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(SESSION_KEY);
   localStorage.removeItem(DEVICE_KEY);
+  emitSessionChange();
 }
 
 // shortcut: pairing desktop belum diverifikasi server; ganti ke status dari API saat endpoint device tersedia.

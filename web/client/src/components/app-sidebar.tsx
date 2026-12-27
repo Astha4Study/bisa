@@ -81,7 +81,7 @@ export function AppSidebar({ pathname }: { pathname?: string }) {
             <Button
               className="text-muted-foreground"
               nativeButton={false}
-              render={<Link to="/workspace/policy" />}
+              render={<Link to="/workspace/settings" />}
               size="icon-sm"
               variant="ghost"
             >

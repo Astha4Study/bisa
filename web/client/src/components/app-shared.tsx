@@ -2,7 +2,6 @@ import {
   ClipboardListIcon,
   CoinsIcon,
   LayoutDashboardIcon,
-  MonitorSmartphoneIcon,
   MonitorDownIcon,
   ScrollTextIcon,
   ShieldCheckIcon,
@@ -61,11 +60,6 @@ export const navGroups: SidebarNavGroup[] = [
   {
     label: 'Pengaturan',
     items: [
-      {
-        title: 'Perangkat Masuk',
-        path: '/workspace/devices',
-        icon: <MonitorSmartphoneIcon />,
-      },
       {
         title: 'Pengaturan Policy',
         path: '/workspace/policy',
