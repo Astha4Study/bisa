@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
 import type { Screen } from '@/lib/nav';
+import type { ApiSession } from '@/lib/api';
 import type { PeranAktif } from '@/lib/rbac';
 import { balasanAgen, ChatHome, type ModeChat, type Pesan } from './ChatHome';
 import { KasirHome } from './roles/KasirWorkspace';
@@ -13,6 +14,9 @@ import { Policy } from './workspace/Policy';
 export interface WorkspaceProps {
   role: PeranAktif;
   namaUsaha: string;
+  session?: ApiSession | null;
+  onLogin?: () => void;
+  onLogout?: () => void;
 }
 
 interface Percakapan {
@@ -57,7 +61,13 @@ const riwayatAwal: Percakapan[] = [
   },
 ];
 
-export function Workspace({ role, namaUsaha }: WorkspaceProps) {
+export function Workspace({
+  role,
+  namaUsaha,
+  session = null,
+  onLogin,
+  onLogout,
+}: WorkspaceProps) {
   const [halaman, setHalaman] = useState<Screen>('chat');
   const [percakapan, setPercakapan] = useState<Percakapan[]>(riwayatAwal);
   const [chatAktif, setChatAktif] = useState<string | null>(null);
@@ -119,6 +129,8 @@ export function Workspace({ role, namaUsaha }: WorkspaceProps) {
       halaman={halaman}
       namaUsaha={namaUsaha}
       onChatBaru={chatBaru}
+      onLogin={onLogin}
+      onLogout={onLogout}
       onNavigate={setHalaman}
       onPilihChat={(id) => {
         setChatAktif(id);
@@ -133,18 +145,18 @@ export function Workspace({ role, namaUsaha }: WorkspaceProps) {
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-6">
           {role === 'guest' ? (
             <div className="rounded-md border border-blue-200 bg-blue-50 px-4 py-2 font-sans text-xs text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
-              Mode tamu — Anda dapat melihat semua halaman. Aksi tulis
-              dinonaktifkan pada mode ini.
+              Mode tamu — Anda dapat melihat semua halaman. Tekan Masuk untuk
+              terhubung ke backend dengan akun BISA Anda.
             </div>
           ) : null}
           {halaman === 'overview' ? (
-            <Overview namaUsaha={namaUsaha} role={role} />
+            <Overview namaUsaha={namaUsaha} role={role} session={session} />
           ) : null}
           {halaman === 'kasir' ? <KasirHome /> : null}
           {halaman === 'desktop-sync' ? <DesktopSync role={role} /> : null}
           {halaman === 'approval-gate' ? <ApprovalGate role={role} /> : null}
           {halaman === 'audit-log' ? <AuditLog role={role} /> : null}
-          {halaman === 'policy' ? <Policy role={role} /> : null}
+          {halaman === 'policy' ? <Policy role={role} session={session} /> : null}
         </div>
       )}
     </AppShell>

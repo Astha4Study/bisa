@@ -41,6 +41,8 @@ interface AppShellProps {
   namaUsaha: string;
   halaman: Screen;
   onNavigate: (screen: Screen) => void;
+  onLogin?: () => void;
+  onLogout?: () => void;
   onChatBaru?: () => void;
   riwayatChat?: RiwayatChatItem[];
   chatAktif?: string | null;
@@ -74,6 +76,8 @@ export function AppShell({
   namaUsaha,
   halaman,
   onNavigate,
+  onLogin,
+  onLogout,
   onChatBaru,
   riwayatChat = [],
   chatAktif,
@@ -110,6 +114,23 @@ export function AppShell({
             <SettingsIcon className="size-4" />
           </TombolIkon>
           <ThemeSwitcher />
+          {role === 'guest' ? (
+            <ButtonPrimary
+              className="h-8 px-3 py-1 text-xs"
+              onClick={onLogin}
+            >
+              Masuk
+            </ButtonPrimary>
+          ) : (
+            <button
+              aria-label="Keluar"
+              className="inline-flex h-8 items-center rounded-md border px-2.5 font-sans text-xs text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              onClick={onLogout}
+              type="button"
+            >
+              Keluar
+            </button>
+          )}
         </div>
       </header>
 
@@ -206,7 +227,7 @@ export function AppShell({
 
             <button
               className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1.5 font-sans text-xs text-muted-foreground transition hover:bg-muted hover:text-foreground"
-              onClick={() => window.open('http://localhost:3000/workspace', '_blank')}
+              onClick={() => window.open('http://localhost:5173/workspace', '_blank')}
               type="button"
             >
               <ExternalLinkIcon className="size-3.5" />

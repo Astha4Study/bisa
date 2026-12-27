@@ -1,7 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { listInvitationsRequest, listUsersRequest } from '@/lib/api';
 import { Policy } from './Policy';
+
+vi.mock('@/lib/api', () => ({
+  listUsersRequest: vi.fn(),
+  listInvitationsRequest: vi.fn(),
+}));
 
 describe('Policy', () => {
   it('menampilkan aturan gate dan matriks hak akses', () => {
@@ -28,5 +34,26 @@ describe('Policy', () => {
       screen.getByText(/hanya admin.*owner.*mengubah policy/i),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Batas Diskon Kasir')).toBeDisabled();
+  });
+
+  it('menampilkan anggota asli dari API saat sesi terhubung', async () => {
+    vi.mocked(listUsersRequest).mockResolvedValueOnce([
+      { id: 'u1', name: 'Pak Budi', email: 'budi@warung.id', role: 'owner', is_active: true },
+      { id: 'u2', name: 'Rina Kasir', email: 'rina@warung.id', role: 'staff', is_active: true },
+    ]);
+    vi.mocked(listInvitationsRequest).mockResolvedValueOnce([]);
+    render(
+      <Policy
+        role="owner"
+        session={{
+          token: 'tok',
+          user: { id: 'u1', email: 'budi@warung.id', name: 'Pak Budi', role: 'owner' },
+          store: { id: 's1', name: 'Warung Nyata', slug: 'warung-nyata' },
+          role: { name: 'owner' },
+        }}
+      />,
+    );
+    expect(await screen.findByText(/Rina Kasir/)).toBeInTheDocument();
+    expect(screen.getByText('Warung Nyata')).toBeInTheDocument();
   });
 });

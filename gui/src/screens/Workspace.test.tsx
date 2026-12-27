@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Workspace } from './Workspace';
 
 describe('Workspace (shell ala Docker)', () => {
@@ -12,8 +12,8 @@ describe('Workspace (shell ala Docker)', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Tamu')).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: /^masuk$/i }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('button', { name: /^masuk$/i }),
+    ).toBeInTheDocument();
   });
 
   it('tamu dapat membuka semua interface lewat sidebar', async () => {
@@ -51,5 +51,25 @@ describe('Workspace (shell ala Docker)', () => {
     expect(
       screen.getByRole('heading', { name: /pesanan aktif/i }),
     ).toBeInTheDocument();
+  });
+
+  it('memanggil onLogin saat tombol Masuk diklik', async () => {
+    const user = userEvent.setup();
+    const onLogin = vi.fn();
+    render(
+      <Workspace role="guest" namaUsaha="Warung Bakso Berkah" onLogin={onLogin} />,
+    );
+    await user.click(screen.getByRole('button', { name: /^masuk$/i }));
+    expect(onLogin).toHaveBeenCalled();
+  });
+
+  it('menampilkan tombol Keluar saat sudah masuk', async () => {
+    const user = userEvent.setup();
+    const onLogout = vi.fn();
+    render(
+      <Workspace role="owner" namaUsaha="Warung Bakso Berkah" onLogout={onLogout} />,
+    );
+    await user.click(screen.getByRole('button', { name: /keluar/i }));
+    expect(onLogout).toHaveBeenCalled();
   });
 });
