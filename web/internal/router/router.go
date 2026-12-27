@@ -117,6 +117,7 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies) {
 		RedirectURL: cfg.GoogleRedirectURL,
 		FrontendURL: cfg.FrontendURL,
 	})
+	joinRequestHandler := handler.NewJoinRequestHandler(authService)
 
 	storeService := service.NewStoreService(deps.Stores)
 	storeHandler := handler.NewStoreHandler(storeService, v)
@@ -131,6 +132,7 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies) {
 
 	// Protected: a valid bearer token is required for everything below.
 	auth.Get("/me", middleware.Auth(authService), authHandler.Me)
+	auth.Get("/join-status", middleware.Auth(authService), joinRequestHandler.Status)
 	auth.Post("/logout", middleware.Auth(authService), authHandler.Logout)
 
 	store := api.Group("/store", middleware.Auth(authService), middleware.RequirePermission("workspace.manage"))
@@ -140,6 +142,9 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies) {
 	invitationHandler := handler.NewInvitationHandler(deps.Invites, deps.Users, v, cfg.FrontendURL)
 	invitations.Post("", invitationHandler.Create)
 	invitations.Get("", invitationHandler.List)
+	invitations.Get("/join-requests", joinRequestHandler.ListPending)
+	invitations.Post("/join-requests/:id/approve", joinRequestHandler.Approve)
+	invitations.Post("/join-requests/:id/reject", joinRequestHandler.Reject)
 
 	users := api.Group("/users", middleware.Auth(authService), middleware.RequirePermission("user.manage"))
 	users.Get("", userHandler.List)

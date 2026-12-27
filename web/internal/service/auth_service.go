@@ -78,6 +78,7 @@ type SessionResult struct {
 	Store       model.Store   `json:"store"`
 	Role        model.Role    `json:"role"`
 	Workspace   WorkspaceInfo `json:"workspace"`
+	JoinStatus  string        `json:"join_status,omitempty"`
 }
 
 // WorkspaceInfo is a convenience subset for the client shell.
@@ -113,6 +114,9 @@ type AuthService interface {
 	Register(ctx context.Context, input RegisterInput) (SessionResult, error)
 	Login(ctx context.Context, input LoginInput) (SessionResult, error)
 	GoogleLogin(ctx context.Context, code, inviteCode string) (SessionResult, error)
+	JoinRequestStatus(ctx context.Context, storeID, userID string) (string, error)
+	ListJoinRequests(ctx context.Context, storeID string) ([]model.StoreJoinRequest, error)
+	ReviewJoinRequest(ctx context.Context, storeID, requestID, reviewerID string, approve bool, note string) (model.StoreJoinRequest, bool, error)
 	Authenticate(ctx context.Context, token string) (Principal, error)
 	Logout(ctx context.Context, sessionID string) error
 	ListDevices(ctx context.Context, principal Principal) ([]model.Session, error)
@@ -313,28 +317,17 @@ func (s *authService) registerStaff(ctx context.Context, input RegisterInput, em
 	if !found {
 		return SessionResult{}, repository.ErrStoreNotFound
 	}
-	if err := s.roles.EnsureSystemRoles(ctx, store.ID); err != nil {
-		return SessionResult{}, err
-	}
-	roleModel, ok, err := s.roles.FindByName(ctx, store.ID, "staff")
-	if err != nil {
-		return SessionResult{}, err
-	}
-	if !ok {
-		return SessionResult{}, ErrInvalidRole
-	}
-
-	user, err := s.invites.RedeemStaff(ctx, code, email, model.User{
+	user, request, err := s.invites.RequestStaffJoin(ctx, code, email, model.User{
 		StoreID:         invite.StoreID,
 		Email:           email,
 		PasswordHash:    passwordHash,
 		Name:            strings.TrimSpace(input.Name),
-		Role:            "staff",
+		Role:            "pending",
 		ApprovalPinHash: pinHash,
 		IsActive:        true,
 		CreatedAt:       now,
 		UpdatedAt:       now,
-	}, roleModel.ID)
+	})
 	if errors.Is(err, repository.ErrDuplicateEmail) {
 		return SessionResult{}, ErrEmailTaken
 	}
@@ -352,7 +345,8 @@ func (s *authService) registerStaff(ctx context.Context, input RegisterInput, em
 	if err != nil {
 		return SessionResult{}, err
 	}
-	result := sessionResult(session.token, session.session, user, store, roleModel)
+	result := sessionResult(session.token, session.session, user, store, model.Role{})
+	result.JoinStatus = request.Status
 	return result, nil
 }
 
@@ -406,7 +400,7 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (SessionResul
 		return SessionResult{}, repository.ErrStoreNotFound
 	}
 
-	role, _, err := s.roles.FindUserRole(ctx, user.StoreID, user.ID)
+	role, hasRole, err := s.roles.FindUserRole(ctx, user.StoreID, user.ID)
 	if err != nil {
 		return SessionResult{}, err
 	}
@@ -415,7 +409,50 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (SessionResul
 	if err != nil {
 		return SessionResult{}, err
 	}
-	return sessionResult(session.token, session.session, user, store, role), nil
+	result := sessionResult(session.token, session.session, user, store, role)
+	if !hasRole {
+		request, found, err := s.invites.FindJoinRequestByUser(ctx, user.StoreID, user.ID)
+		if err != nil {
+			return SessionResult{}, err
+		}
+		if found {
+			result.JoinStatus = request.Status
+		}
+	}
+	return result, nil
+}
+
+func (s *authService) JoinRequestStatus(ctx context.Context, storeID, userID string) (string, error) {
+	request, found, err := s.invites.FindJoinRequestByUser(ctx, storeID, userID)
+	if err != nil {
+		return "", err
+	}
+	if !found {
+		return "", nil
+	}
+	return request.Status, nil
+}
+
+func (s *authService) ListJoinRequests(ctx context.Context, storeID string) ([]model.StoreJoinRequest, error) {
+	return s.invites.ListPendingJoinRequests(ctx, storeID)
+}
+
+func (s *authService) ReviewJoinRequest(ctx context.Context, storeID, requestID, reviewerID string, approve bool, note string) (model.StoreJoinRequest, bool, error) {
+	roleID := ""
+	if approve {
+		if err := s.roles.EnsureSystemRoles(ctx, storeID); err != nil {
+			return model.StoreJoinRequest{}, false, err
+		}
+		staffRole, found, err := s.roles.FindByName(ctx, storeID, "staff")
+		if err != nil {
+			return model.StoreJoinRequest{}, false, err
+		}
+		if !found {
+			return model.StoreJoinRequest{}, false, ErrInvalidRole
+		}
+		roleID = staffRole.ID
+	}
+	return s.invites.ReviewJoinRequest(ctx, storeID, requestID, reviewerID, roleID, approve, note)
 }
 
 func (s *authService) selectLoginUser(ctx context.Context, matches []model.User, storeSlug string) (model.User, error) {

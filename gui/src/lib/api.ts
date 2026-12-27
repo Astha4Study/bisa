@@ -120,6 +120,16 @@ export type InvitationItem = {
   link?: string;
 };
 
+export type JoinRequest = {
+  id: string;
+  user_id: string;
+  invite_id: string;
+  name: string;
+  email: string;
+  status: 'pending' | 'approved' | 'rejected';
+  requested_at: string;
+};
+
 async function authedRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getToken();
   const headers = new Headers(options.headers);
@@ -152,6 +162,20 @@ export async function listUsersRequest(): Promise<UserItem[]> {
 
 export async function listInvitationsRequest(): Promise<InvitationItem[]> {
   return authedRequest<InvitationItem[]>('/api/v1/invitations');
+}
+
+export async function listJoinRequestsRequest(): Promise<JoinRequest[]> {
+  return authedRequest<JoinRequest[]>('/api/v1/invitations/join-requests');
+}
+
+export async function reviewJoinRequestRequest(
+  id: string,
+  decision: 'approve' | 'reject',
+): Promise<JoinRequest> {
+  return authedRequest<JoinRequest>(
+    `/api/v1/invitations/join-requests/${encodeURIComponent(id)}/${decision}`,
+    { method: 'POST' },
+  );
 }
 
 export async function createInvitationRequest(email: string, permissions: string[]): Promise<InvitationItem> {

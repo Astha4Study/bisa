@@ -22,6 +22,8 @@ var (
 	ErrInviteInactive      = errors.New("invite is expired, revoked, or exhausted")
 	ErrInviteExists        = errors.New("invite code already exists")
 	ErrInviteEmailMismatch = errors.New("invite email does not match")
+	ErrJoinRequestNotFound = errors.New("join request not found")
+	ErrJoinRequestDecided  = errors.New("join request is no longer pending")
 )
 
 // InviteRepository defines store-scoped invite persistence. Codes are stored
@@ -30,9 +32,12 @@ type InviteRepository interface {
 	Create(ctx context.Context, invite model.StoreInvite, code string) (model.StoreInvite, error)
 	FindByCode(ctx context.Context, code string) (model.StoreInvite, bool, error)
 	Consume(ctx context.Context, inviteID string) error
-	// RedeemStaff consumes the invite and creates the staff user with the given
-	// role atomically in one transaction.
-	RedeemStaff(ctx context.Context, code, email string, user model.User, roleID string) (model.User, error)
+	// RequestStaffJoin consumes the invite and creates a staff account with a
+	// pending request, without assigning workspace permissions.
+	RequestStaffJoin(ctx context.Context, code, email string, user model.User) (model.User, model.StoreJoinRequest, error)
+	FindJoinRequestByUser(ctx context.Context, storeID, userID string) (model.StoreJoinRequest, bool, error)
+	ListPendingJoinRequests(ctx context.Context, storeID string) ([]model.StoreJoinRequest, error)
+	ReviewJoinRequest(ctx context.Context, storeID, requestID, reviewerID, roleID string, approve bool, note string) (model.StoreJoinRequest, bool, error)
 	List(ctx context.Context, storeID string) ([]model.StoreInvite, error)
 	Revoke(ctx context.Context, storeID, inviteID string) (model.StoreInvite, bool, error)
 }
@@ -45,17 +50,19 @@ func HashInviteCode(code string) string {
 
 // InMemoryInviteRepository is an in-memory InviteRepository used by tests.
 type InMemoryInviteRepository struct {
-	mu      sync.RWMutex
-	invites map[string]model.StoreInvite
-	hashes  map[string]string // code hash -> invite ID
-	users   *InMemoryUserRepository
-	roles   *InMemoryRoleRepository
+	mu           sync.RWMutex
+	invites      map[string]model.StoreInvite
+	hashes       map[string]string // code hash -> invite ID
+	users        *InMemoryUserRepository
+	roles        *InMemoryRoleRepository
+	joinRequests map[string]model.StoreJoinRequest
 }
 
 func NewInMemoryInviteRepository() *InMemoryInviteRepository {
 	return &InMemoryInviteRepository{
-		invites: make(map[string]model.StoreInvite),
-		hashes:  make(map[string]string),
+		invites:      make(map[string]model.StoreInvite),
+		hashes:       make(map[string]string),
+		joinRequests: make(map[string]model.StoreJoinRequest),
 	}
 }
 

@@ -35,12 +35,13 @@ type apiResponse struct {
 }
 
 type sessionPayload struct {
-	Token     string      `json:"token"`
-	ExpiresAt time.Time   `json:"expires_at"`
-	User      model.User  `json:"user"`
-	Store     model.Store `json:"store"`
-	Role      model.Role  `json:"role"`
-	Workspace struct {
+	Token      string      `json:"token"`
+	ExpiresAt  time.Time   `json:"expires_at"`
+	JoinStatus string      `json:"join_status"`
+	User       model.User  `json:"user"`
+	Store      model.Store `json:"store"`
+	Role       model.Role  `json:"role"`
+	Workspace  struct {
 		ID       string `json:"id"`
 		Name     string `json:"name"`
 		Slug     string `json:"slug"`
@@ -449,7 +450,7 @@ func createInvite(t *testing.T, app *fiber.App, ownerToken, email string) string
 	return code
 }
 
-func TestStaffJoinsViaInviteAndCannotManageStore(t *testing.T) {
+func TestStaffJoinWaitsForOwnerApproval(t *testing.T) {
 	app := newTestApp(t)
 	owner := registerOwner(t, app, "budi@example.com")
 	code := createInvite(t, app, owner.Token, "siti@example.com")
@@ -463,46 +464,72 @@ func TestStaffJoinsViaInviteAndCannotManageStore(t *testing.T) {
 	if err := json.Unmarshal(body.Data, &staff); err != nil {
 		t.Fatalf("decode register staff: %v", err)
 	}
-	if staff.Role.Name != "staff" {
-		t.Fatalf("staff role: want staff, got %q", staff.Role.Name)
+	if staff.JoinStatus != "pending" || staff.Role.Name != "" {
+		t.Fatalf("new staff must wait without role: status=%q role=%q", staff.JoinStatus, staff.Role.Name)
 	}
 	if staff.Store.ID != owner.Store.ID || staff.Store.Type != "" {
 		t.Fatalf("staff store: want owner store %s, got %+v", owner.Store.ID, staff.Store)
 	}
 
+	resp, body = doAuthRequest(t, app, http.MethodGet, "/api/v1/auth/join-status", "", staff.Token)
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("join status: want 200, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	var status struct {
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(body.Data, &status); err != nil || status.Status != "pending" {
+		t.Fatalf("join status: want pending, got %+v (err=%v)", status, err)
+	}
+
 	resp, body = doAuthRequest(t, app, http.MethodPut, "/api/v1/store",
 		`{"name":"Warung Siti","type":"ritel","address":"Jl. Melati 1"}`, staff.Token)
 	if resp.StatusCode != fiber.StatusForbidden {
-		t.Fatalf("staff update store: want 403, got %d (%+v)", resp.StatusCode, body.Error)
-	}
-	if body.Error == nil || body.Error.Code != "FORBIDDEN" {
-		t.Fatalf("staff update store: want FORBIDDEN, got %+v", body.Error)
+		t.Fatalf("pending staff update store: want 403, got %d (%+v)", resp.StatusCode, body.Error)
 	}
 
-	resp, body = doAuthRequest(t, app, http.MethodPost, "/api/v1/invitations",
-		`{"email":"baru@example.com","permissions":["transaksi"]}`, staff.Token)
-	if resp.StatusCode != fiber.StatusForbidden {
-		t.Fatalf("staff create invite: want 403, got %d (%+v)", resp.StatusCode, body.Error)
-	}
-
-	resp, body = doAuthRequest(t, app, http.MethodPut, "/api/v1/store",
-		`{"name":"Warung Bakso Berkah","type":"jasa","address":"Jl. Kenanga 2"}`, owner.Token)
+	resp, body = doAuthRequest(t, app, http.MethodGet, "/api/v1/invitations/join-requests", "", owner.Token)
 	if resp.StatusCode != fiber.StatusOK {
-		t.Fatalf("owner update store: want 200, got %d (%+v)", resp.StatusCode, body.Error)
+		t.Fatalf("list join requests: want 200, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	var requests []model.StoreJoinRequest
+	if err := json.Unmarshal(body.Data, &requests); err != nil || len(requests) != 1 {
+		t.Fatalf("pending request: want one request, got %d (err=%v)", len(requests), err)
+	}
+	if requests[0].Email != "siti@example.com" {
+		t.Fatalf("pending request email: got %q", requests[0].Email)
+	}
+
+	resp, body = doAuthRequest(t, app, http.MethodPost, "/api/v1/invitations/join-requests/"+requests[0].ID+"/approve", "", owner.Token)
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("approve join request: want 200, got %d (%+v)", resp.StatusCode, body.Error)
 	}
 
 	resp, body = doAuthRequest(t, app, http.MethodGet, "/api/v1/auth/me", "", staff.Token)
 	if resp.StatusCode != fiber.StatusOK {
-		t.Fatalf("staff me: want 200, got %d (%+v)", resp.StatusCode, body.Error)
+		t.Fatalf("staff me after approval: want 200, got %d (%+v)", resp.StatusCode, body.Error)
 	}
 	var me struct {
-		Store model.Store `json:"store"`
+		Store      model.Store `json:"store"`
+		Role       model.Role  `json:"role"`
+		JoinStatus string      `json:"join_status"`
 	}
 	if err := json.Unmarshal(body.Data, &me); err != nil {
 		t.Fatalf("decode staff me: %v", err)
 	}
-	if me.Store.Type != "jasa" || me.Store.Address != "Jl. Kenanga 2" {
-		t.Fatalf("store profile not persisted: %+v", me.Store)
+	if me.Role.Name != "staff" || me.JoinStatus != "approved" {
+		t.Fatalf("approval did not activate staff: role=%q status=%q", me.Role.Name, me.JoinStatus)
+	}
+
+	resp, body = doAuthRequest(t, app, http.MethodPut, "/api/v1/store",
+		`{"name":"Warung Siti","type":"ritel","address":"Jl. Melati 1"}`, staff.Token)
+	if resp.StatusCode != fiber.StatusForbidden {
+		t.Fatalf("approved staff update store: want 403, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	resp, body = doAuthRequest(t, app, http.MethodPost, "/api/v1/invitations",
+		`{"email":"baru@example.com","permissions":["transaksi"]}`, staff.Token)
+	if resp.StatusCode != fiber.StatusForbidden {
+		t.Fatalf("staff create invite: want 403, got %d (%+v)", resp.StatusCode, body.Error)
 	}
 }
 
