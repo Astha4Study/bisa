@@ -9,6 +9,8 @@ import {
   MenuIcon,
   MessageSquareIcon,
   MonitorSmartphoneIcon,
+  MoreVerticalIcon,
+  Trash2Icon,
   PlusIcon,
   SearchIcon,
   SettingsIcon,
@@ -59,6 +61,7 @@ interface AppShellProps {
   riwayatChat?: RiwayatChatItem[];
   chatAktif?: string | null;
   onPilihChat?: (id: string) => void;
+  onHapusChat?: (id: string) => void;
   children: ReactNode;
 }
 
@@ -101,9 +104,11 @@ export function AppShell({
   riwayatChat = [],
   chatAktif,
   onPilihChat,
+  onHapusChat,
   children,
 }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [menuChatId, setMenuChatId] = useState<string | null>(null);
   const namaTampil = namaPengguna || 'Owner UMKM';
   const emailTampil = emailPengguna || 'owner@bisa.app';
   const inisial = namaTampil.trim().charAt(0).toUpperCase() || 'B';
@@ -287,23 +292,54 @@ export function AppShell({
                   Riwayat Chat
                 </span>
                 {riwayatChat.map((item) => (
-                  <button
-                    className={cn(
-                      'flex items-center gap-2 rounded-md px-2 py-1.5 text-left font-sans text-xs transition',
-                      chatAktif === item.id
-                        ? 'bg-muted text-foreground'
-                        : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                    )}
-                    key={item.id}
-                    onClick={() => {
-                      onPilihChat?.(item.id);
-                      setSidebarOpen(false);
-                    }}
-                    type="button"
-                  >
-                    <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground/50" />
-                    <span className="truncate">{item.judul}</span>
-                  </button>
+                  <div className="relative flex items-center gap-1" key={item.id}>
+                    <button
+                      className={cn(
+                        'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left font-sans text-xs transition',
+                        chatAktif === item.id
+                          ? 'bg-muted text-foreground'
+                          : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                      )}
+                      onClick={() => {
+                        onPilihChat?.(item.id);
+                        setSidebarOpen(false);
+                      }}
+                      type="button"
+                    >
+                      <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground/50" />
+                      <span className="truncate">{item.judul}</span>
+                    </button>
+                    {onHapusChat ? (
+                      <button
+                        aria-expanded={menuChatId === item.id}
+                        aria-label={`Menu chat ${item.judul}`}
+                        className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setMenuChatId((cur) => (cur === item.id ? null : item.id));
+                        }}
+                        type="button"
+                      >
+                        <MoreVerticalIcon className="size-3.5" />
+                      </button>
+                    ) : null}
+                    {menuChatId === item.id && onHapusChat ? (
+                      <div className="absolute top-full right-0 z-50 mt-1 w-28 rounded-md border bg-card p-1 shadow-md">
+                        <button
+                          className="flex w-full items-center gap-1.5 rounded-sm px-2 py-1.5 text-left font-sans text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setMenuChatId(null);
+                            onHapusChat(item.id);
+                          }}
+                          type="button"
+                        >
+                          <Trash2Icon className="size-3.5" />
+                          Hapus
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
                 ))}
               </div>
             ) : null}

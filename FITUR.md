@@ -48,3 +48,12 @@
 - Layout GUI responsif: sidebar jadi drawer, padding dan teks menyesuaikan ukuran window.
 - Halaman Folder & Database mengikuti k.html: bridge console, telemetri, folder lokal, dan log sinkronisasi.
 - Tambah Folder (owner & admin) memilih folder lalu tiap file di dalamnya jadi kartu sumber; staff tidak bisa.
+- Halaman Chat Agent memanggil API Golang /api/v1/chat ke Kenari dengan pilihan model lewat select.
+- Chat Agent memakai streaming SSE dari API Golang ke model Kenari.
+- Orkestrasi Agen Utama memakai LLM tool calling (kumpulkan_data, susun_aksi) maksimal 4 putaran.
+- Tool data CSV: read_header, preview_rows, profile_data, filter_rows, aggregate_data, join_tables, check_low_stock, list_receivables.
+- Tool data lanjutan (list_files..execute_action) dan manajer sub-agent (max 2 aktif, timeout 60 dtk, stop/retry).
+- Tool format file: inspect_file, detect_header, preview_rows, read_rows, search_data, read_formulas (csv/tsv/txt/xlsx/xlsm/ods).
+- Tool data bisa diarahkan ke folder sumber terpilih (NewToolboxFolder) dan diuji pada folder tmp nyata.
+- Tool calling data dijalankan lokal dari folder Sumber Database & Folder Lokal yang dipilih.
+- Riwayat chat & context tersimpan di SQLite; anggaran token dinamis per model dengan pemadatan otomatis.

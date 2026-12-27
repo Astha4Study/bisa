@@ -27,4 +27,22 @@ describe('DesktopSync', () => {
       screen.getByRole('button', { name: /tambah folder/i }),
     ).toBeEnabled();
   });
+
+  it('memuat folder tersimpan dari localStorage', async () => {
+    localStorage.setItem(
+      'bisa.local.sources',
+      JSON.stringify([
+        {
+          id: 1,
+          folder: 'C:/BISA/pos/',
+          file_name: 'kasir.db',
+          file_path: 'C:/BISA/pos/kasir.db',
+          enabled: true,
+        },
+      ]),
+    );
+    render(<DesktopSync role="admin" />);
+    expect((await screen.findAllByText('kasir.db')).length).toBeGreaterThan(0);
+    localStorage.removeItem('bisa.local.sources');
+  });
 });

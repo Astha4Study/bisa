@@ -194,3 +194,124 @@ export async function registerDeviceRequest(
     body: JSON.stringify({ name, type }),
   });
 }
+
+export interface ChatModelOption {
+  models: string[];
+  default: string;
+}
+
+export async function chatModelsRequest(): Promise<ChatModelOption> {
+  return authedRequest<ChatModelOption>('/api/v1/chat/models');
+}
+
+export interface ChatResponse {
+  reply: string;
+  model: string;
+  thinking?: string[];
+  sub_agents?: { name: string; result: string }[];
+}
+
+export async function chatRequest(
+  messages: { role: 'user' | 'assistant' | 'system'; content: string }[],
+  model?: string,
+  mode: 'chat' | 'agen' = 'agen',
+): Promise<ChatResponse> {
+  return authedRequest<ChatResponse>('/api/v1/chat', {
+    method: 'POST',
+    body: JSON.stringify({ messages, model, mode }),
+  });
+}
+
+export type ChatPlanTask = {
+  id: string;
+  agent: string;
+  tujuan: string;
+  tools?: string[];
+  depends_on?: string[];
+};
+
+export type ChatStreamEvent =
+  | { type: 'delta'; content: string }
+  | { type: 'intent'; intent: string }
+  | { type: 'plan'; tasks: ChatPlanTask[] }
+  | { type: 'thinking'; steps: string[] }
+  | { type: 'status'; stage: string; status: string }
+  | {
+      type: 'agent_status';
+      id: string;
+      agent: string;
+      tool?: string;
+      tujuan?: string;
+      status: string;
+      hasil?: string;
+    }
+  | {
+      type: 'done';
+      content: string;
+      model?: string;
+      intent?: string;
+      needs_approval?: boolean;
+      action_label?: string;
+      tools_called?: string[];
+      context_tokens?: number;
+      context_limit?: number;
+    }
+  | { type: 'error'; message: string }
+  | { type: 'sub_agents'; sub_agents: { name: string; result: string }[] };
+
+export async function chatStreamRequest(
+  messages: { role: 'user' | 'assistant' | 'system'; content: string }[],
+  options: {
+    model?: string;
+    mode?: 'chat' | 'agen';
+    onEvent: (event: ChatStreamEvent) => void;
+    signal?: AbortSignal;
+    folders?: string[];
+  },
+): Promise<void> {
+  const token = getToken();
+  const headers = new Headers({ 'Content-Type': 'application/json' });
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const response = await fetch(`${API_BASE}/api/v1/chat/stream`, {
+    method: 'POST',
+    headers,
+    signal: options.signal,
+    body: JSON.stringify({
+      messages,
+      model: options.model,
+      mode: options.mode ?? 'agen',
+      store_id: getStoredSession()?.store?.id ?? '',
+      folders: options.folders ?? [],
+    }),
+  });
+  if (!response.ok || !response.body) {
+    const payload = (await response.json().catch(() => null)) as {
+      error?: { message?: string };
+    } | null;
+    throw new Error(payload?.error?.message ?? 'Streaming gagal dimulai.');
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx = buffer.indexOf('\n\n');
+    while (idx >= 0) {
+      const block = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      for (const line of block.split('\n')) {
+        if (!line.startsWith('data:')) continue;
+        const raw = line.slice(5).trim();
+        if (!raw) continue;
+        try {
+          options.onEvent(JSON.parse(raw) as ChatStreamEvent);
+        } catch {
+          // abaikan chunk rusak
+        }
+      }
+      idx = buffer.indexOf('\n\n');
+    }
+  }
+}

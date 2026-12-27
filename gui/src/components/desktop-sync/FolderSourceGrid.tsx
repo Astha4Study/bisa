@@ -3,6 +3,7 @@ import {
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
+  Trash2Icon,
   XIcon,
 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
@@ -25,6 +26,7 @@ export interface FolderSourceGridProps {
   canManage: boolean;
   onToggle: (name: string, checked: boolean) => void;
   onAdd: (folder: string, name: string, files: string[]) => void;
+  onDelete?: (name: string) => void;
 }
 
 function formatUkuran(bytes?: number) {
@@ -40,6 +42,7 @@ export function FolderSourceGrid({
   canManage,
   onToggle,
   onAdd,
+  onDelete,
 }: FolderSourceGridProps) {
   const [formTerbuka, setFormTerbuka] = useState(false);
   const [pathBaru, setPathBaru] = useState('D:\\Gudang\\stok\\');
@@ -65,6 +68,12 @@ export function FolderSourceGrid({
       const hasil = await open({ directory: true, multiple: false });
       if (typeof hasil === 'string' && hasil) {
         setPathBaru(hasil.endsWith('\\') ? hasil : `${hasil}\\`);
+        try {
+          const { invoke } = await import('@tauri-apps/api/core');
+          await invoke('register_folder_root', { folder: hasil });
+        } catch {
+          // abaikan di fallback browser
+        }
         void bacaFileFolder(hasil);
       }
       return;
@@ -240,13 +249,30 @@ export function FolderSourceGrid({
                       </span>
                     </div>
                   </div>
-                  <Checkbox
-                    aria-label={s.name}
-                    checked={aktif[s.name] ?? true}
-                    className="mt-1"
-                    disabled={!canManage}
-                    onChange={(e) => onToggle(s.name, e.target.checked)}
-                  />
+                  <div className="mt-1 flex shrink-0 items-center gap-1.5">
+                    <Checkbox
+                      aria-label={s.name}
+                      checked={aktif[s.name] ?? true}
+                      disabled={!canManage}
+                      onChange={(e) => onToggle(s.name, e.target.checked)}
+                    />
+                    {onDelete ? (
+                      <button
+                        aria-label={`Hapus ${s.name}`}
+                        className="inline-flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-950/40"
+                        disabled={!canManage}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          onDelete(s.name);
+                        }}
+                        title="Hapus sumber"
+                        type="button"
+                      >
+                        <Trash2Icon className="size-3.5" />
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 rounded-sm border bg-card px-3 py-2">

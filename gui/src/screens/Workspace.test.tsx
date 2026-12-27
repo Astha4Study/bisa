@@ -7,10 +7,9 @@ describe('Workspace (shell ala Docker)', () => {
   it('membuka halaman chat sebagai tamu tanpa login', () => {
     render(<Workspace role="guest" namaUsaha="Warung Bakso Berkah" />);
 
+    expect(screen.getByRole('heading', { name: /ada yang bisa dibantu/i })).toBeInTheDocument();
     expect(
-      screen.getByText(
-        /cek stok daging bakso dan mi kuning, lalu carikan harga pemasok/i,
-      ),
+      screen.getByPlaceholderText('Tanya apa saja tentang penjualan atau stok Anda...'),
     ).toBeInTheDocument();
     expect(screen.getByText('Tamu')).toBeInTheDocument();
     expect(
@@ -76,5 +75,21 @@ describe('Workspace (shell ala Docker)', () => {
     await user.click(screen.getByRole('button', { name: /menu pengguna/i }));
     await user.click(await screen.findByRole('menuitem', { name: /keluar/i }));
     expect(onLogout).toHaveBeenCalled();
+  });
+});
+
+describe('Sidebar riwayat chat', () => {
+  it('menampilkan titik tiga dan bisa menghapus riwayat', async () => {
+    localStorage.setItem(
+      'bisa.conversations',
+      JSON.stringify([{ id: 1, title: 'Cek stok gudang' }]),
+    );
+    const user = userEvent.setup();
+    render(<Workspace role="guest" namaUsaha="Warung Bakso Berkah" />);
+    expect(await screen.findByText('Cek stok gudang')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /menu chat cek stok gudang/i }));
+    await user.click(screen.getByRole('button', { name: /hapus/i }));
+    expect(screen.queryByText('Cek stok gudang')).not.toBeInTheDocument();
+    localStorage.removeItem('bisa.conversations');
   });
 });

@@ -15,6 +15,7 @@ export interface SumberLokal {
   icon: LucideIcon;
   status: 'Synced' | 'Menunggu Gate' | 'Watcher Aktif';
   files?: string[];
+  dbId?: number;
 }
 
 export interface LogSync {

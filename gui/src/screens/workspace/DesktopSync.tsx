@@ -1,5 +1,5 @@
 import { RefreshCwIcon } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ButtonPrimary } from '@/components/pixel-button';
 import { EngineBridgeCard } from '@/components/desktop-sync/EngineBridgeCard';
 import { EngineTelemetryStrip } from '@/components/desktop-sync/EngineTelemetryStrip';
@@ -11,7 +11,35 @@ import {
   sumberAwal,
   type SumberLokal,
 } from '@/components/desktop-sync/desktop-sync-data';
+import { isTauriRuntime } from '@/lib/api';
 import { permissionsFor, type PeranAktif } from '@/lib/rbac';
+
+interface SavedSource {
+  id: number;
+  folder: string;
+  file_name: string;
+  file_path: string;
+  enabled: boolean;
+}
+
+function mapSaved(rows: SavedSource[]): SumberLokal[] {
+  return rows.map((r) => {
+    const ext = r.file_name.split('.').pop()?.toLowerCase() ?? '';
+    return {
+      id: `db-${r.id}`,
+      dbId: r.id,
+      name: r.file_name,
+      folder: r.folder,
+      kind: 'Sumber Baru Lokal',
+      schema: ext ? `File .${ext}` : 'Watcher Aktif',
+      count: 'Read-Only',
+      icon: ikonUntukFile(r.file_name),
+      status: 'Synced',
+    };
+  });
+}
+
+const LOCAL_KEY = 'bisa.local.sources';
 
 export function DesktopSync({ role }: { role: PeranAktif }) {
   const izin = permissionsFor(role);
@@ -42,37 +70,129 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
     );
   }
 
-  function tambahFolder(folder: string, _name: string, files: string[] = []) {
+  useEffect(() => {
+    async function muat() {
+      if (isTauriRuntime()) {
+        try {
+          const { invoke } = await import('@tauri-apps/api/core');
+          const rows = await invoke<SavedSource[]>('list_saved_sources');
+          const mapped = mapSaved(rows);
+          setSumber(mapped);
+          setAktif(
+            Object.fromEntries(mapped.map((s, i) => [s.name, rows[i]?.enabled ?? true])),
+          );
+          return;
+        } catch {
+          // lanjut fallback localStorage
+        }
+      }
+      try {
+        const raw = localStorage.getItem(LOCAL_KEY);
+        if (raw) {
+          const rows = JSON.parse(raw) as SavedSource[];
+          const mapped = mapSaved(rows);
+          setSumber(mapped);
+          setAktif(
+            Object.fromEntries(mapped.map((s, i) => [s.name, rows[i]?.enabled ?? true])),
+          );
+        }
+      } catch {
+        // abaikan data rusak
+      }
+    }
+    void muat();
+  }, []);
+
+  async function tambahFolder(folder: string, _name: string, files: string[] = []) {
     if (files.length === 0) {
       setStatusMsg(`Folder ${folder} tidak berisi file`);
       return;
     }
+    if (isTauriRuntime()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const rows = await invoke<SavedSource[]>('add_saved_folder', { folder, files });
+        const mapped = mapSaved(rows);
+        setSumber(mapped);
+        setAktif((prev) => {
+          const next = { ...prev };
+          for (const item of mapped) if (!(item.name in next)) next[item.name] = true;
+          return next;
+        });
+        setStatusMsg(`${files.length} file dari ${folder} ditambahkan ke engine`);
+        return;
+      } catch (err) {
+        setStatusMsg(`Gagal menyimpan folder: ${String(err)}`);
+        return;
+      }
+    }
     const sekarang = Date.now();
-    const baru: SumberLokal[] = files.map((filePath, i) => {
-      const namaFile = filePath.split(/[\\/]/).pop() || filePath;
-      const ext = namaFile.split('.').pop()?.toLowerCase() ?? '';
-      return {
-        id: `sumber-${sekarang}-${i}`,
-        name: namaFile,
-        folder,
-        kind: 'Sumber Baru Lokal',
-        schema: ext ? `File .${ext}` : 'Watcher Aktif',
-        count: 'Read-Only',
-        icon: ikonUntukFile(namaFile),
-        status: 'Synced',
-      };
-    });
-    setSumber((prev) => [...prev, ...baru]);
+    const rows: SavedSource[] = files.map((filePath, i) => ({
+      id: sekarang + i,
+      folder,
+      file_name: filePath.split(/[\/]/).pop() || filePath,
+      file_path: filePath,
+      enabled: true,
+    }));
+    try {
+      const prev = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? '[]') as SavedSource[];
+      localStorage.setItem(LOCAL_KEY, JSON.stringify([...prev, ...rows]));
+    } catch {
+      // abaikan
+    }
+    const mapped = mapSaved(rows);
+    setSumber((prev) => [...prev, ...mapped]);
     setAktif((prev) => {
       const next = { ...prev };
-      for (const item of baru) next[item.name] = true;
+      for (const item of mapped) next[item.name] = true;
       return next;
     });
     setStatusMsg(`${files.length} file dari ${folder} ditambahkan ke engine`);
   }
 
+  async function hapusSumber(name: string) {
+    const item = sumber.find((s) => s.name === name);
+    if (!item) return;
+    if (item.dbId != null && isTauriRuntime()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const rows = await invoke<SavedSource[]>('delete_saved_source', { id: item.dbId });
+        setSumber(mapSaved(rows));
+        setAktif((prev) => {
+          const next = { ...prev };
+          delete next[name];
+          return next;
+        });
+        setStatusMsg(`${name} dihapus dari engine`);
+        return;
+      } catch (err) {
+        setStatusMsg(`Gagal menghapus sumber: ${String(err)}`);
+        return;
+      }
+    }
+    try {
+      const prev = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? '[]') as SavedSource[];
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(prev.filter((r) => r.id !== item.dbId)));
+    } catch {
+      // abaikan
+    }
+    setSumber((prev) => prev.filter((s) => s.name !== name));
+    setAktif((prev) => {
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+    setStatusMsg(`${name} dihapus dari engine`);
+  }
+
   function toggleSumber(name: string, checked: boolean) {
     setAktif((prev) => ({ ...prev, [name]: checked }));
+    const item = sumber.find((s) => s.name === name);
+    if (item?.dbId != null && isTauriRuntime()) {
+      void import('@tauri-apps/api/core').then(({ invoke }) =>
+        invoke('set_source_enabled', { id: item.dbId, enabled: checked }).catch(() => undefined),
+      );
+    }
   }
 
   return (
@@ -119,6 +239,7 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
             aktif={aktif}
             canManage={izin.canManageLocalSources}
             onAdd={tambahFolder}
+            onDelete={(name) => void hapusSumber(name)}
             onToggle={toggleSumber}
             sumber={sumber}
           />

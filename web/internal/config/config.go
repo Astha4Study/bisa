@@ -33,6 +33,9 @@ type Config struct {
 	GoogleClientSecret string
 	GoogleRedirectURL  string
 	FrontendURL        string
+	KenariAPIKey       string
+	KenariBaseURL      string
+	KenariModel        string
 }
 
 // Load reads .env (optional) and the process environment into a Config.
@@ -51,7 +54,7 @@ func Load() (*Config, error) {
 		IdleTimeout:        getDuration("IDLE_TIMEOUT", 60*time.Second),
 		ShutdownTimeout:    getDuration("SHUTDOWN_TIMEOUT", 10*time.Second),
 		BodyLimit:          getInt("BODY_LIMIT_MB", 4) * 1024 * 1024,
-		CORSAllowOrigins:   getEnv("CORS_ALLOW_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"),
+		CORSAllowOrigins:   getEnv("CORS_ALLOW_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://localhost:5174,http://127.0.0.1:5174"),
 		RateLimitMax:       getInt("RATE_LIMIT_MAX", 100),
 		RateLimitWindow:    getDuration("RATE_LIMIT_WINDOW", time.Minute),
 		ClientDist:         getEnv("CLIENT_DIST", "./client/dist"),
@@ -61,6 +64,9 @@ func Load() (*Config, error) {
 		GoogleClientSecret: getEnv("GOOGLE_CLIENT_SECRET", ""),
 		GoogleRedirectURL:  getEnv("GOOGLE_REDIRECT_URL", "http://localhost:8080/api/v1/auth/google/callback"),
 		FrontendURL:        strings.TrimRight(getEnv("FRONTEND_URL", "http://localhost:3000"), "/"),
+		KenariAPIKey:       getEnv("KENARI_API_KEY", ""),
+		KenariBaseURL:      strings.TrimRight(getEnv("KENARI_BASE_URL", "https://kenari.id/v1"), "/"),
+		KenariModel:        getEnv("KENARI_MODEL", "kenari-free"),
 	}
 
 	if _, err := strconv.Atoi(cfg.Port); err != nil {

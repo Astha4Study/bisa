@@ -1,604 +1,390 @@
 import {
-  ArrowRightIcon,
   ArrowUpIcon,
-  BrainIcon,
   ChevronDownIcon,
   ChevronUpIcon,
   CircleCheckIcon,
-  HourglassIcon,
-  LoaderCircleIcon,
-  MicIcon,
   PlusIcon,
-  RotateCcwIcon,
   SparklesIcon,
+  SquareIcon,
+  TerminalIcon,
 } from 'lucide-react';
-import {
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { useEffect, useRef, useState } from 'react';
 import avatarAgen from '@/assets/illustration/agent-owner.png';
-import { Textarea } from '@/components/ui/input';
+import { Markdown } from '@/components/Markdown';
+import { SelectBasic } from '@/components/ui/select-basic';
+import { isTauriRuntime } from '@/lib/api';
+import { chatModelsRequest, chatStreamRequest } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 export type ModeChat = 'chat' | 'agen';
 
-interface PayloadSimulasi {
-  userText: string;
-  sub1Name: string;
-  sub1Done: string;
-  sub2Name: string;
-  sub2Done: string;
-  finalReply: ReactNode;
-  actionLabel: string;
+interface Step {
+  id: string;
+  agent: string;
+  tool?: string;
+  tujuan: string;
+  status: string;
+  hasil?: string;
 }
 
-const PRESETS: Record<1 | 2 | 3, PayloadSimulasi> = {
-  1: {
-    userText:
-      'Cek stok daging bakso dan mi kuning, lalu carikan harga pemasok termurah untuk restock.',
-    sub1Name: 'Sub-Agent 01 • Stok Gudang',
-    sub1Done:
-      'Daging giling sisa 4,2 kg (perlu +15 kg), mi kuning sisa 3 pak (perlu +20 pak).',
-    sub2Name: 'Sub-Agent 02 • Harga Pemasok',
-    sub2Done:
-      'Membandingkan 3 pemasok: UD Sumber Segar termurah Rp 1.890.000 (hemat Rp 145.000).',
-    finalReply: (
-      <>
-        Stok daging bakso dan mi kuning sudah di bawah batas aman. Setelah
-        membandingkan 3 pemasok di belakang layar, saya merekomendasikan PO
-        #STK-091 ke <strong>UD Sumber Segar</strong> senilai{' '}
-        <strong>Rp 1.890.000</strong> (hemat Rp 145.000).
-      </>
-    ),
-    actionLabel: 'Setujui PO #STK-091',
-  },
-  2: {
-    userText:
-      'Audit semua transaksi diskon kasir hari ini dan cocokkan dengan batas aturan Policy.',
-    sub1Name: 'Sub-Agent 01 • Log Kasir POS',
-    sub1Done:
-      'Memindai 134 struk hari ini → ditemukan 1 diskon manual 85% pada #TRX-892.',
-    sub2Name: 'Sub-Agent 02 • Aturan Policy',
-    sub2Done:
-      'Batas diskon kasir maksimal 20% tanpa PIN; di atas 20% wajib verifikasi Owner.',
-    finalReply: (
-      <>
-        Dari 134 struk hari ini, ditemukan{' '}
-        <strong>1 transaksi anomali (#TRX-892)</strong> dengan diskon manual 85%
-        (selisih Rp 425.000) yang melampaui batas Policy 20%. Transaksi ditahan
-        sementara menunggu verifikasi Anda.
-      </>
-    ),
-    actionLabel: 'Kunci & Audit #TRX-892',
-  },
-  3: {
-    userText:
-      'Ringkas total omzet hari ini dan hitung bahan baku yang paling cepat habis.',
-    sub1Name: 'Sub-Agent 01 • Rekap Kasir',
-    sub1Done:
-      'Total 134 transaksi selesai • Omzet kotor Rp 4.850.000 (QRIS 62%, Tunai 38%).',
-    sub2Name: 'Sub-Agent 02 • Analisis Menu',
-    sub2Done:
-      'Menu terlaris: Bakso Urat Spesial (74 porsi) • Pemakaian kuah kaldu naik 28%.',
-    finalReply: (
-      <>
-        Omzet hari ini mencapai <strong>Rp 4.850.000</strong> dari 134 transaksi
-        (62% QRIS, 38% Tunai). Menu paling laris adalah{' '}
-        <strong>Bakso Urat Spesial (74 porsi)</strong>, sehingga stok daging urat
-        dan kaldu disarankan ditambah 25% untuk besok.
-      </>
-    ),
-    actionLabel: 'Simpan Ringkasan Harian',
-  },
-};
+interface Turn {
+  id: number;
+  userText: string;
+  reply: string;
+  steps: Step[];
+  selesai: boolean;
+  error?: string;
+  needsApproval?: boolean;
+  actionLabel?: string;
+}
 
-const saranCepat = [
-  { id: 1 as const, label: 'Cek stok & harga pemasok' },
-  { id: 2 as const, label: 'Audit diskon kasir hari ini' },
-  { id: 3 as const, label: 'Ringkas omzet harian' },
+interface FileItem {
+  name: string;
+  size?: number;
+  mod_time?: string;
+}
+
+const CHIPS = [
+  { label: 'Ringkas omzet penjualan.csv', prompt: 'Ringkas omzet dari penjualan.csv' },
+  { label: 'Cek stok menipis', prompt: 'Cek item menipis di produk_stok.csv' },
+  { label: 'Bandingkan 2 file penjualan', prompt: 'Bandingkan penjualan.csv dan penjualan_toko.xlsx' },
 ];
 
-interface TurnSimulasiData {
-  id: number;
-  payload: PayloadSimulasi;
-  statis: boolean;
-}
-
-interface ChatHomeProps {
-  onKirim?: (teks: string, mode: ModeChat) => void;
-  resetToken?: number;
-}
-
-const pillNetral =
-  'shrink-0 rounded-full border border-border bg-card px-2 py-0.5 font-label text-xs text-muted-foreground';
-const pillAmber =
-  'shrink-0 rounded-full bg-amber-50 px-2 py-0.5 font-label text-xs text-amber-800 dark:bg-amber-950/60 dark:text-amber-200';
 const pillEmerald =
-  'shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 font-label text-xs text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200';
-const pillBiru =
-  'shrink-0 rounded-full bg-blue-50 px-2 py-0.5 font-label text-xs text-blue-800 dark:bg-blue-950/60 dark:text-blue-200';
+  'font-label text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200';
+const pillBlue =
+  'font-label text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-200';
+const pillSlate =
+  'font-label text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border';
 
-function BarisSubAgent({
-  nama,
-  deskripsi,
-  progres,
-  selesai,
-  aktif,
-  varian,
-  labelStatus,
-}: {
-  nama: string;
-  deskripsi: string;
-  progres: number;
-  selesai: boolean;
-  aktif: boolean;
-  varian: 'biru' | 'amber';
-  labelStatus: string;
-}) {
-  const warnaBar = selesai
-    ? 'bg-emerald-500'
-    : varian === 'biru'
-      ? 'bg-blue-600'
-      : 'bg-amber-500';
+function ambilSumber(): Promise<{ folders: string[]; count: number }> {
+  return (async () => {
+    try {
+      if (isTauriRuntime()) {
+        const { invoke } = await import('@tauri-apps/api/core');
+        const rows = await invoke<{ folder: string }[]>('list_saved_sources');
+        return {
+          folders: Array.from(new Set(rows.map((r) => r.folder).filter(Boolean))),
+          count: rows.length,
+        };
+      }
+    } catch {
+      // fallback localStorage
+    }
+    try {
+      const raw = localStorage.getItem('bisa.local.sources');
+      if (raw) {
+        const rows = JSON.parse(raw) as { folder: string }[];
+        return {
+          folders: Array.from(new Set(rows.map((r) => r.folder).filter(Boolean))),
+          count: rows.length,
+        };
+      }
+    } catch {
+      // abaikan
+    }
+    return { folders: [], count: 0 };
+  })();
+}
 
+function parseListFiles(hasil?: string): FileItem[] {
+  if (!hasil) return [];
+  try {
+    const parsed = JSON.parse(hasil);
+    if (Array.isArray(parsed)) return parsed as FileItem[];
+  } catch {
+    // bukan JSON list file
+  }
+  return [];
+}
+
+function formatSize(bytes?: number) {
+  if (bytes == null) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace('.', ',')} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
+
+function formatTime(iso?: string) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} WIB`;
+}
+
+function TracePill({ steps }: { steps: Step[] }) {
+  const [open, setOpen] = useState(false);
+  const agentName = steps[0]?.agent || 'Pengumpul Data';
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <div className="flex items-center gap-1.5">
-            {selesai ? (
-              <CircleCheckIcon className="size-4 shrink-0 text-emerald-500" />
-            ) : aktif ? (
-              <LoaderCircleIcon
-                className={cn(
-                  'spin-slow size-4 shrink-0',
-                  varian === 'biru' ? 'text-blue-600' : 'text-amber-500',
-                )}
-              />
-            ) : (
-              <HourglassIcon className="size-4 shrink-0 text-muted-foreground" />
-            )}
-            <span className="truncate font-label text-xs font-medium text-foreground">
-              {nama}
-            </span>
-          </div>
-          <p className="font-sans text-[13px] leading-5 text-muted-foreground tabular-nums">
-            {deskripsi}
-          </p>
+    <div className="overflow-hidden rounded-md border border-border bg-card">
+      <button
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50"
+        onClick={() => setOpen((v) => !v)}
+        type="button"
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <TerminalIcon className="size-4 shrink-0 text-blue-600" />
+          <span className="truncate font-label text-xs text-foreground">
+            {agentName} • {steps.length} tool call{steps.length > 1 ? 's' : ''}
+          </span>
         </div>
-        <span
-          className={cn(
-            selesai ? pillEmerald : aktif ? pillAmber : pillNetral,
-          )}
-        >
-          {labelStatus}
-        </span>
-      </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
-        <div
-          className={cn(
-            'h-full rounded-full transition-all duration-300',
-            warnaBar,
-          )}
-          style={{ width: `${progres}%` }}
-        />
-      </div>
+        {open ? (
+          <ChevronUpIcon className="size-4 shrink-0 text-muted-foreground" />
+        ) : (
+          <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
+        )}
+      </button>
+      {open ? (
+        <div className="flex flex-col gap-2 border-t border-border bg-muted/30 px-3.5 py-2.5">
+          {steps.map((s) => (
+            <div className="flex items-center justify-between gap-3" key={s.id}>
+              <div className="flex min-w-0 items-center gap-2">
+                {s.status === 'selesai' ? (
+                  <CircleCheckIcon className="size-3.5 shrink-0 text-emerald-600" />
+                ) : (
+                  <span className="size-2 shrink-0 rounded-full bg-blue-600" />
+                )}
+                <span className="truncate font-label text-xs text-foreground">
+                  {s.tool || s.agent}
+                </span>
+                <span className="truncate font-label text-xs text-muted-foreground">
+                  {s.tujuan || 'folder_sumber/'}
+                </span>
+              </div>
+              <span className="shrink-0 font-label text-xs text-muted-foreground tabular-nums">
+                {s.status === 'selesai' ? 'Selesai' : s.status === 'gagal' ? 'Gagal' : 'Berjalan'}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function TurnSimulasi({
-  payload,
-  statis,
-  onPutarUlang,
-}: {
-  payload: PayloadSimulasi;
-  statis: boolean;
-  onPutarUlang?: () => void;
-}) {
-  const [detik, setDetik] = useState(0);
-  const [faseLabel, setFaseLabel] = useState('Thinking');
-  const [selesai, setSelesai] = useState(false);
-  const [thinkStep2, setThinkStep2] = useState(statis);
-  const [thinkSelesai, setThinkSelesai] = useState(statis);
-  const [thinkOpen, setThinkOpen] = useState(!statis);
-  const [procOpen, setProcOpen] = useState(true);
-  const [procFase, setProcFase] = useState<'antre' | 'memproses' | 'selesai'>(
-    statis ? 'memproses' : 'antre',
+function FileListCard({ files }: { files: FileItem[] }) {
+  return (
+    <div className="flex flex-col gap-3 rounded-lg rounded-tl-sm border border-border bg-card p-4 shadow-sm">
+      <p className="font-sans text-[15px] leading-6 text-foreground">
+        Tersedia <strong>{files.length} file</strong> di folder sumber Anda:
+      </p>
+      <div className="divide-y divide-border rounded-md border border-border bg-muted/30">
+        {files.map((f) => (
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5" key={f.name}>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="font-label text-xs font-medium text-blue-600">FILE</span>
+              <span className="truncate font-label text-xs font-medium text-foreground">
+                {f.name}
+              </span>
+            </div>
+            <span className="shrink-0 font-label text-xs text-muted-foreground tabular-nums">
+              {formatSize(f.size)}
+              {f.mod_time ? ` • ${formatTime(f.mod_time)}` : ''}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="font-sans text-[15px] leading-6 text-muted-foreground">
+        Semuanya siap dibaca. File mana yang ingin Anda periksa atau analisis?
+      </p>
+    </div>
   );
-  const [sub1, setSub1] = useState({
-    progres: statis ? 72 : 8,
-    deskripsi: statis
-      ? 'Membaca kartu stok gudang & menghitung selisih batas aman...'
-      : 'Menunggu delegasi Agen Utama...',
-    selesai: false,
-  });
-  const [sub2, setSub2] = useState({
-    progres: statis ? 45 : 8,
-    deskripsi: statis
-      ? 'Membandingkan katalog harga dari 3 pemasok lokal...'
-      : 'Menunggu delegasi Agen Utama...',
-    selesai: false,
-  });
-  const [finalTerlihat, setFinalTerlihat] = useState(false);
-  const [aksiTerkonfirmasi, setAksiTerkonfirmasi] = useState(false);
+}
 
-  useEffect(() => {
-    if (statis) return;
-
-    const mulai = Date.now();
-    let procInterval: number | undefined;
-
-    const timerElapsed = window.setInterval(() => {
-      setDetik((Date.now() - mulai) / 1000);
-    }, 100);
-
-    const t1 = window.setTimeout(() => {
-      setThinkStep2(true);
-    }, 450);
-
-    const t2 = window.setTimeout(() => {
-      setFaseLabel('Memproses');
-      setThinkSelesai(true);
-      setThinkOpen(false);
-      setProcFase('memproses');
-
-      let p1Val = 18;
-      let p2Val = 12;
-      const sub1Steps = [
-        'Membuka database lokal POS...',
-        'Menghitung selisih & validasi data...',
-        'Menyusun ringkasan sub-tugas...',
-      ];
-      const sub2Steps = [
-        'Mengambil data pembanding paralel...',
-        'Mencocokkan aturan & estimasi...',
-        'Menyiapkan hasil sub-tugas...',
-      ];
-      let stepIdx = 0;
-
-      const updateParallelProgress = () => {
-        if (p1Val < 95) {
-          setSub1({
-            progres: p1Val,
-            deskripsi: sub1Steps[Math.min(stepIdx, sub1Steps.length - 1)],
-            selesai: false,
-          });
-        }
-        if (p2Val < 95) {
-          setSub2({
-            progres: p2Val,
-            deskripsi: sub2Steps[Math.min(stepIdx, sub2Steps.length - 1)],
-            selesai: false,
-          });
-        }
-        stepIdx += 1;
-        p1Val = Math.min(92, p1Val + 24);
-        p2Val = Math.min(88, p2Val + 20);
-      };
-
-      updateParallelProgress();
-      procInterval = window.setInterval(updateParallelProgress, 320);
-    }, 900);
-
-    const t3 = window.setTimeout(() => {
-      setSub1({
-        progres: 100,
-        deskripsi: payload.sub1Done,
-        selesai: true,
-      });
-    }, 1900);
-
-    const t4 = window.setTimeout(() => {
-      if (procInterval) clearInterval(procInterval);
-      setSub2({
-        progres: 100,
-        deskripsi: payload.sub2Done,
-        selesai: true,
-      });
-    }, 2350);
-
-    const t5 = window.setTimeout(() => {
-      clearInterval(timerElapsed);
-      setProcFase('selesai');
-      setProcOpen(false);
-      setFinalTerlihat(true);
-      setSelesai(true);
-    }, 2650);
-
-    return () => {
-      clearInterval(timerElapsed);
-      if (procInterval) clearInterval(procInterval);
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
-      clearTimeout(t4);
-      clearTimeout(t5);
-    };
-  }, [payload, statis]);
-
-  const teksElapsed = selesai
-    ? 'Selesai • 2.7 dtk'
-    : statis
-      ? 'Thinking & Memproses • 1.2 dtk'
-      : `${faseLabel} • ${detik.toFixed(1)} dtk`;
-
-  const aktifMemproses = procFase === 'memproses';
+function TurnAgen({
+  turn,
+  tampilkanThinking,
+  onSetuju,
+  onRetry,
+}: {
+  turn: Turn;
+  tampilkanThinking: boolean;
+  onSetuju: (id: number) => void;
+  onRetry: (teks: string) => void;
+}) {
+  const fileStep = turn.steps.find((s) => s.tool === 'list_files' && s.status === 'selesai');
+  const files = parseListFiles(fileStep?.hasil);
+  const menunggu = !turn.selesai && !turn.reply && !turn.error;
+  const terkonfirmasi = turn.needsApproval && turn.actionLabel === 'Dikonfirmasi';
 
   return (
     <div className="flex items-start gap-3">
-      <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-border bg-card">
-        <img
-          alt="Agen Utama BISA"
-          className="pixelated size-full object-cover"
-          src={avatarAgen}
-        />
+      <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-card">
+        <img alt="Agen Utama BISA" className="size-full object-cover" src={avatarAgen} />
       </div>
-
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="font-label text-xs font-medium text-foreground">
-              Agen Utama BISA
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-label text-xs text-foreground">Agen Utama BISA</span>
+          <span className={turn.selesai ? pillEmerald : pillBlue}>
+            {menunggu ? `Memproses • ${turn.steps.length} tool call` : turn.selesai ? 'Selesai' : 'Memproses'}
+          </span>
+        </div>
+
+        {turn.steps.length > 0 && tampilkanThinking ? <TracePill steps={turn.steps} /> : null}
+
+        {menunggu ? (
+          <div className="inline-flex items-center gap-2.5 self-start rounded-lg rounded-tl-sm border border-border bg-card px-4 py-3 shadow-sm">
+            <span className="size-3.5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+            <span className="font-label text-xs text-muted-foreground tabular-nums">
+              {turn.steps[turn.steps.length - 1]?.tool || 'agen'}
+              {turn.steps[turn.steps.length - 1]?.tujuan
+                ? ` — ${turn.steps[turn.steps.length - 1].tujuan}`
+                : ' — Memproses...'}
             </span>
-            <span
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-label text-xs tabular-nums',
-                selesai ? pillEmerald : pillBiru,
-              )}
-            >
-              {selesai ? null : (
-                <span
-                  aria-hidden="true"
+          </div>
+        ) : null}
+
+        {files.length > 0 ? <FileListCard files={files} /> : null}
+
+        {turn.reply ? (
+          <div className="flex flex-col gap-3 rounded-lg rounded-tl-sm border border-border bg-card p-4 shadow-sm">
+            <div className="font-sans text-[15px] leading-6 text-foreground">
+              <Markdown text={turn.reply} />
+            </div>
+            {turn.needsApproval ? (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
                   className={cn(
-                    'size-1.5 rounded-full pulse-dot',
-                    selesai ? 'bg-emerald-500' : 'bg-blue-600',
+                    'inline-flex shrink-0 items-center gap-1.5 rounded-sm border px-3.5 py-2 transition-transform',
+                    terkonfirmasi
+                      ? 'border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+                      : 'border-2 border-foreground bg-blue-600 text-white shadow-[2px_2px_0_#0f172a] hover:translate-x-px hover:translate-y-px dark:shadow-[2px_2px_0_#93c5fd]',
                   )}
-                />
-              )}
-              <span>{teksElapsed}</span>
-            </span>
+                  disabled={terkonfirmasi}
+                  onClick={() => onSetuju(turn.id)}
+                  type="button"
+                >
+                  <CircleCheckIcon className="size-4" />
+                  <span className="whitespace-nowrap font-label text-xs font-medium">
+                    {terkonfirmasi ? 'Dikonfirmasi' : turn.actionLabel || 'Setujui Draf Aksi'}
+                  </span>
+                </button>
+                <span className="font-label text-xs text-muted-foreground">
+                  {terkonfirmasi
+                    ? 'Draf disetujui Owner'
+                    : 'Draf menunggu persetujuan Owner (tidak dikirim otomatis)'}
+                </span>
+              </div>
+            ) : null}
           </div>
-          {statis && onPutarUlang ? (
+        ) : null}
+
+        {turn.error ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 font-sans text-xs text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+            <span>{turn.error}</span>
             <button
-              className="inline-flex items-center gap-1 rounded-sm border border-border bg-card px-2.5 py-1 text-muted-foreground transition-colors hover:border-blue-600 hover:text-foreground"
-              onClick={onPutarUlang}
+              className="rounded-sm border border-red-300 bg-card px-2 py-1 font-label text-[11px] text-red-700 hover:bg-red-100 dark:border-red-700 dark:text-red-300"
+              onClick={() => onRetry(turn.userText)}
               type="button"
             >
-              <RotateCcwIcon className="size-4" />
-              <span className="font-label text-xs font-medium">
-                Putar Ulang
-              </span>
+              Coba lagi
             </button>
-          ) : null}
-        </div>
-
-        <div
-          className={cn(
-            'overflow-hidden rounded-[12px] border bg-card',
-            thinkSelesai ? 'border-border' : 'border-blue-600/40',
-          )}
-        >
-          <button
-            aria-expanded={thinkOpen}
-            className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50"
-            onClick={() => setThinkOpen((buka) => !buka)}
-            type="button"
-          >
-            <div className="flex min-w-0 items-center gap-2">
-              {thinkSelesai ? (
-                <CircleCheckIcon className="size-4 shrink-0 text-emerald-500" />
-              ) : (
-                <BrainIcon className="size-4 shrink-0 text-blue-600" />
-              )}
-              <span className="truncate font-label text-xs font-medium text-foreground">
-                {thinkSelesai
-                  ? 'Thinking selesai • Rencana orkestrasi siap'
-                  : 'Thinking — Menganalisis permintaan...'}
-              </span>
-              <span
-                className={cn(
-                  'hidden shrink-0 sm:inline-block',
-                  thinkSelesai ? pillEmerald : pillBiru,
-                )}
-              >
-                {thinkSelesai ? 'Selesai' : 'Berpikir'}
-              </span>
-            </div>
-            {thinkOpen ? (
-              <ChevronUpIcon className="size-4 shrink-0 text-muted-foreground" />
-            ) : (
-              <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
-            )}
-          </button>
-
-          <div
-            className="flex flex-col gap-2 border-t border-border bg-muted/40 px-3.5 py-3"
-            hidden={!thinkOpen}
-          >
-            <div className="flex items-start gap-2">
-              {thinkStep2 ? (
-                <CircleCheckIcon className="mt-0.5 size-4 shrink-0 text-emerald-500" />
-              ) : (
-                <ArrowRightIcon className="pulse-dot mt-0.5 size-4 shrink-0 text-blue-600" />
-              )}
-              <p
-                className={cn(
-                  'font-sans text-[13px] leading-5',
-                  statis ? 'text-muted-foreground' : 'text-foreground',
-                )}
-              >
-                {statis
-                  ? '1. Memahami maksud: cek sisa stok daging bakso & mi kuning, lalu bandingkan harga restock.'
-                  : '1. Memahami maksud & parameter permintaan pengguna.'}
-              </p>
-            </div>
-            <div
-              className="flex items-start gap-2"
-              hidden={!thinkStep2}
-            >
-              <CircleCheckIcon
-                className={cn(
-                  'mt-0.5 size-4 shrink-0',
-                  thinkStep2 ? 'text-emerald-500' : 'text-blue-600',
-                )}
-              />
-              <p
-                className={cn(
-                  'font-sans text-[13px] leading-5',
-                  statis ? 'text-muted-foreground' : 'text-foreground',
-                )}
-              >
-                {statis
-                  ? '2. Memecah tugas ke 2 Sub-Agent paralel (Stok Gudang + Harga Pemasok) agar lebih cepat.'
-                  : `2. Menugaskan ${payload.sub1Name} & ${payload.sub2Name} secara paralel.`}
-              </p>
-            </div>
           </div>
-        </div>
-
-        <div
-          className={cn(
-            'overflow-hidden rounded-[12px] border bg-card',
-            aktifMemproses ? 'border-amber-500/50' : 'border-border',
-          )}
-        >
-          <button
-            aria-expanded={procOpen}
-            className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50"
-            onClick={() => setProcOpen((buka) => !buka)}
-            type="button"
-          >
-            <div className="flex min-w-0 items-center gap-2">
-              {procFase === 'selesai' ? (
-                <CircleCheckIcon className="size-4 shrink-0 text-emerald-500" />
-              ) : procFase === 'memproses' ? (
-                <LoaderCircleIcon className="spin-slow size-4 shrink-0 text-blue-600" />
-              ) : (
-                <HourglassIcon className="size-4 shrink-0 text-muted-foreground" />
-              )}
-              <span className="truncate font-label text-xs font-medium text-foreground">
-                {procFase === 'selesai'
-                  ? '2 Sub-Agent selesai di belakang layar'
-                  : procFase === 'memproses'
-                    ? '2 Sub-Agent sedang memproses di belakang layar...'
-                    : 'Menunggu rencana Thinking selesai...'}
-              </span>
-              <span
-                className={cn(
-                  'hidden shrink-0 sm:inline-block',
-                  procFase === 'selesai'
-                    ? pillEmerald
-                    : procFase === 'memproses'
-                      ? pillAmber
-                      : 'bg-muted text-muted-foreground',
-                )}
-              >
-                {procFase === 'selesai'
-                  ? 'Terproses'
-                  : procFase === 'memproses'
-                    ? 'Memproses'
-                    : 'Antre'}
-              </span>
-            </div>
-            {procOpen ? (
-              <ChevronUpIcon className="size-4 shrink-0 text-muted-foreground" />
-            ) : (
-              <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
-            )}
-          </button>
-
-          <div
-            className="flex flex-col gap-3 border-t border-border bg-muted/40 px-3.5 py-3"
-            hidden={!procOpen}
-          >
-            <BarisSubAgent
-              aktif={aktifMemproses}
-              deskripsi={sub1.deskripsi}
-              labelStatus={
-                sub1.selesai
-                  ? 'Selesai'
-                  : aktifMemproses
-                    ? `Proses ${sub1.progres}%`
-                    : 'Siap'
-              }
-              nama={payload.sub1Name}
-              progres={sub1.progres}
-              selesai={sub1.selesai}
-              varian="biru"
-            />
-            <div className="h-px bg-border" />
-            <BarisSubAgent
-              aktif={aktifMemproses}
-              deskripsi={sub2.deskripsi}
-              labelStatus={
-                sub2.selesai
-                  ? 'Selesai'
-                  : aktifMemproses
-                    ? `Proses ${sub2.progres}%`
-                    : 'Siap'
-              }
-              nama={payload.sub2Name}
-              progres={sub2.progres}
-              selesai={sub2.selesai}
-              varian="amber"
-            />
-          </div>
-        </div>
-
-        <div
-          className="flex flex-col gap-3 rounded-[16px] rounded-tl-sm border border-border bg-card p-4 shadow-sm"
-          hidden={!finalTerlihat}
-        >
-          <p className="font-sans text-[15px] leading-6 text-foreground text-pretty tabular-nums">
-            {payload.finalReply}
-          </p>
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <button
-              className={cn(
-                'inline-flex shrink-0 items-center gap-1.5 rounded-sm border px-3.5 py-2 transition-transform',
-                aksiTerkonfirmasi
-                  ? 'border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
-                  : 'border-2 border-foreground bg-blue-600 text-white shadow-[2px_2px_0_#0f172a] hover:translate-x-px hover:translate-y-px hover:shadow-[1px_1px_0_#0f172a] dark:shadow-[2px_2px_0_#93c5fd] dark:hover:shadow-[1px_1px_0_#93c5fd]',
-              )}
-              disabled={aksiTerkonfirmasi}
-              onClick={() => setAksiTerkonfirmasi(true)}
-              type="button"
-            >
-              <CircleCheckIcon className="size-4" />
-              <span className="whitespace-nowrap font-label text-xs font-medium">
-                {aksiTerkonfirmasi ? 'Dikonfirmasi' : payload.actionLabel}
-              </span>
-            </button>
-            <span className="font-label text-xs text-muted-foreground">
-              {aksiTerkonfirmasi
-                ? 'Dieksekusi & dicatat ke Audit Log'
-                : 'Menunggu konfirmasi Anda'}
-            </span>
-          </div>
-        </div>
+        ) : null}
       </div>
     </div>
   );
 }
 
-export function ChatHome({ onKirim, resetToken }: ChatHomeProps) {
-  const [mode, setMode] = useState<ModeChat>('agen');
+const CONV_KEY = 'bisa.conversations';
+
+interface ChatRow {
+  role: string;
+  content: string;
+}
+
+interface ConvRow {
+  id: number;
+  title: string;
+}
+
+function chatKey(id: number | string) {
+  return `bisa.chat.${id}`;
+}
+
+async function muatRiwayatChat(id: number | string): Promise<ChatRow[]> {
+  try {
+    if (isTauriRuntime()) {
+      const { invoke } = await import('@tauri-apps/api/core');
+      const rows = await invoke<ChatRow[]>('list_chat_messages', { conversationId: Number(id) });
+      return rows.map((r) => ({ role: r.role, content: r.content }));
+    }
+  } catch {
+    // fallback localStorage
+  }
+  try {
+    const raw = localStorage.getItem(chatKey(id));
+    if (raw) return JSON.parse(raw) as ChatRow[];
+  } catch {
+    // abaikan
+  }
+  return [];
+}
+
+async function simpanChat(id: number | string, role: string, content: string) {
+  if (!content.trim()) return;
+  try {
+    if (isTauriRuntime()) {
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('save_chat_message', { conversationId: Number(id), role, content });
+      return;
+    }
+  } catch {
+    // fallback
+  }
+  try {
+    const rows = await muatRiwayatChat(id);
+    rows.push({ role, content });
+    localStorage.setItem(chatKey(id), JSON.stringify(rows));
+  } catch {
+    // abaikan
+  }
+}
+
+async function buatPercakapan(title: string): Promise<number> {
+  try {
+    if (isTauriRuntime()) {
+      const { invoke } = await import('@tauri-apps/api/core');
+      return await invoke<number>('create_conversation', { title });
+    }
+  } catch {
+    // fallback
+  }
+  const id = Date.now();
+  try {
+    const rows = JSON.parse(localStorage.getItem(CONV_KEY) ?? '[]') as ConvRow[];
+    rows.unshift({ id, title });
+    localStorage.setItem(CONV_KEY, JSON.stringify(rows));
+  } catch {
+    // abaikan
+  }
+  return id;
+}
+
+export function ChatHome({
+  onKirim,
+  resetToken,
+  conversationId = null,
+  onConversationCreated,
+}: ChatHomeProps) {
   const [teks, setTeks] = useState('');
-  const [turns, setTurns] = useState<TurnSimulasiData[]>([
-    { id: 0, payload: PRESETS[1], statis: true },
-  ]);
+  const [mengirim, setMengirim] = useState(false);
+  const [model, setModel] = useState('kenari-free');
+  const [daftarModel, setDaftarModel] = useState<string[]>(['kenari-free']);
+  const [tampilkanThinking, setTampilkanThinking] = useState(true);
+  const [konteks, setKonteks] = useState({ tokens: 0, limit: 128000 });
+  const [turns, setTurns] = useState<Turn[]>([]);
   const nextId = useRef(1);
-  const formRef = useRef<HTMLFormElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const resetAwal = useRef(true);
 
   function resetChat() {
     setTurns([]);
     setTeks('');
-    textareaRef.current?.focus();
+    inputRef.current?.focus();
   }
 
   useEffect(() => {
@@ -609,227 +395,323 @@ export function ChatHome({ onKirim, resetToken }: ChatHomeProps) {
     resetChat();
   }, [resetToken]);
 
-  function jalankanSimulasi(
-    payload: PayloadSimulasi,
-    teksKirim: string,
-  ) {
-    onKirim?.(teksKirim, mode);
+  const convNum = conversationId && /^\d+$/.test(conversationId) ? Number(conversationId) : null;
+  useEffect(() => {
+    if (convNum == null) return;
+    void muatRiwayatChat(convNum).then((rows) => {
+      const hasil: Turn[] = [];
+      let id = 1;
+      for (let i = 0; i < rows.length; i++) {
+        if (rows[i].role === 'user') {
+          const next = rows[i + 1]?.role === 'assistant' ? rows[i + 1].content : '';
+          hasil.push({ id: id++, userText: rows[i].content, reply: next, steps: [], selesai: true });
+          if (next) i++;
+        }
+      }
+      setTurns(hasil);
+      nextId.current = id;
+    });
+  }, [convNum]);
+
+  useEffect(() => {
+    chatModelsRequest()
+      .then((res) => {
+        if (res.models?.length) {
+          setDaftarModel(res.models);
+          if (res.default) setModel(res.default);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    const el = threadRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [turns]);
+
+  async function kirimPesan(teksKirim: string) {
+    const bersih = teksKirim.trim();
+    if (!bersih || mengirim) return;
+    setMengirim(true);
+    setTeks('');
+    const id = nextId.current++;
     setTurns((prev) => [
       ...prev,
-      { id: nextId.current++, payload, statis: false },
+      { id, userText: bersih, reply: '', steps: [], selesai: false },
     ]);
-  }
+    onKirim?.(bersih, 'agen');
 
-  function putarUlang() {
-    setTurns([
-      { id: nextId.current++, payload: PRESETS[1], statis: false },
-    ]);
+    const { folders } = await ambilSumber();
+    let convId = convNum;
+    if (convId == null) {
+      const judul = bersih.length > 42 ? `${bersih.slice(0, 42)}�` : bersih;
+      convId = await buatPercakapan(judul);
+      onConversationCreated?.(convId, judul);
+    }
+    void simpanChat(convId, 'user', bersih);
+    let balasan = '';
+    let steps: Step[] = [];
+    const perbarui = (patch: Partial<Turn>) => {
+      setTurns((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+    };
+    const controller = new AbortController();
+    abortRef.current = controller;
+    let timedOut = false;
+    const watchdog = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 60000);
+
+    try {
+      const riwayat = turns.flatMap((t) => [
+        { role: 'user' as const, content: t.userText },
+        ...(t.reply ? [{ role: 'assistant' as const, content: t.reply }] : []),
+      ]);
+      await chatStreamRequest([...riwayat, { role: 'user', content: bersih }], {
+        model,
+        mode: 'agen',
+        folders,
+        signal: controller.signal,
+        onEvent: (ev) => {
+          if (ev.type === 'agent_status') {
+            const ada = steps.some((s) => s.id === ev.id);
+            if (ada) {
+              steps = steps.map((s) =>
+                s.id === ev.id
+                  ? {
+                      ...s,
+                      agent: ev.agent || s.agent,
+                      tool: ev.tool ?? s.tool,
+                      status: ev.status,
+                      hasil: ev.hasil ?? s.hasil,
+                    }
+                  : s,
+              );
+            } else {
+              steps = [
+                ...steps,
+                {
+                  id: ev.id,
+                  agent: ev.agent,
+                  tool: ev.tool,
+                  tujuan: ev.tujuan ?? '',
+                  status: ev.status,
+                  hasil: ev.hasil,
+                },
+              ];
+            }
+            perbarui({ steps });
+          } else if (ev.type === 'delta') {
+            balasan += ev.content;
+            perbarui({ reply: balasan });
+          } else if (ev.type === 'done') {
+            balasan = ev.content || balasan;
+            perbarui({
+              reply: balasan,
+              selesai: true,
+              needsApproval: ev.needs_approval ?? false,
+              actionLabel: ev.action_label,
+            });
+            if (ev.context_tokens != null) {
+              setKonteks({ tokens: ev.context_tokens, limit: ev.context_limit ?? 128000 });
+            }
+          } else if (ev.type === 'error') {
+            perbarui({ error: ev.message, selesai: true });
+          }
+        },
+      });
+      perbarui({ selesai: true });
+      if (balasan && convId != null) void simpanChat(convId, 'assistant', balasan);
+    } catch (err) {
+      const aborted = err instanceof DOMException && err.name === 'AbortError';
+      const pesan = timedOut
+        ? 'Waktu habis — proses dihentikan otomatis.'
+        : aborted
+          ? 'Proses dihentikan oleh pengguna.'
+          : `Gagal memproses permintaan: ${err instanceof Error ? err.message : 'kesalahan tidak diketahui'}`;
+      perbarui({
+        reply: balasan || pesan,
+        error: aborted || timedOut ? undefined : pesan,
+        selesai: true,
+      });
+    } finally {
+      window.clearTimeout(watchdog);
+      abortRef.current = null;
+      setMengirim(false);
+    }
   }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const bersih = teks.trim();
-    if (!bersih) return;
-    setTeks('');
-    const payload: PayloadSimulasi =
-      mode === 'chat'
-        ? {
-            userText: bersih,
-            sub1Name: 'Sub-Agent 01 • Konteks Ringkas',
-            sub1Done:
-              'Membaca ringkasan status usaha terbaru secara cepat.',
-            sub2Name: 'Sub-Agent 02 • Validasi Jawaban',
-            sub2Done:
-              'Menyesuaikan jawaban agar ringkas dan mudah dipahami.',
-            finalReply:
-              'Permintaan Anda sudah diproses oleh Agen Utama berdasarkan hasil kerja 2 Sub-Agent di belakang layar. Draf siap untuk Anda tinjau atau jalankan.',
-            actionLabel: 'Terapkan Rekomendasi',
-          }
-        : {
-            userText: bersih,
-            sub1Name: 'Sub-Agent 01 • Pengumpul Data',
-            sub1Done:
-              'Mengambil data relevan dari database lokal POS & stok.',
-            sub2Name: 'Sub-Agent 02 • Penyusun Aksi',
-            sub2Done:
-              'Menyiapkan draf rekomendasi & validasi aturan Policy.',
-            finalReply:
-              'Permintaan Anda sudah diproses oleh Agen Utama berdasarkan hasil kerja 2 Sub-Agent di belakang layar. Draf siap untuk Anda tinjau atau jalankan.',
-            actionLabel: 'Terapkan Rekomendasi',
-          };
-    jalankanSimulasi(payload, bersih);
+    void kirimPesan(teks);
   }
-
-  function kirimPreset(id: 1 | 2 | 3) {
-    jalankanSimulasi(PRESETS[id], PRESETS[id].userText);
-  }
-
-  function isiPetunjukSuara() {
-    const petunjuk =
-      'Tolong cek faktur pelanggan yang telat bayar minggu ini, lalu siapkan draf pesan WhatsApp yang sopan.';
-    setTeks(petunjuk);
-    textareaRef.current?.focus();
-  }
-
-  const kosong = turns.length === 0;
-
-  const composer = (
-    <div
-      className={cn(
-        'flex w-full flex-col items-center',
-        kosong
-          ? 'gap-3.5'
-          : 'sticky bottom-4 z-30 gap-2.5 pt-2 sm:bottom-8',
-      )}
-    >
-      <form
-        className="flex w-full flex-col gap-3 rounded-[24px] border border-border bg-card p-3 shadow-sm transition-shadow focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/15 sm:gap-4 sm:p-4"
-        onSubmit={submit}
-        ref={formRef}
-      >
-        <label className="sr-only" htmlFor="bisa-chat-input">
-          Tulis perintah untuk Agen Utama BISA
-        </label>
-        <Textarea
-          className="min-h-0 resize-none border-0 bg-transparent p-0 font-sans text-[15px] leading-6 text-foreground shadow-none placeholder:text-muted-foreground focus-visible:ring-0"
-          id="bisa-chat-input"
-          onChange={(e) => setTeks(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              formRef.current?.requestSubmit();
-            }
-          }}
-          placeholder="Tanya apa saja tentang usaha Anda..."
-          ref={textareaRef}
-          rows={2}
-          value={teks}
-        />
-
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="flex items-center gap-2">
-            <button
-              aria-label="Percakapan baru"
-              className="flex size-8 items-center justify-center rounded-full border border-border bg-muted/50 text-muted-foreground transition-colors hover:border-blue-600 hover:text-foreground"
-              onClick={resetChat}
-              title="Percakapan baru"
-              type="button"
-            >
-              <PlusIcon className="size-4" />
-            </button>
-
-            <div
-              aria-label="Mode percakapan"
-              className="inline-flex items-center rounded-full border border-border bg-muted/50 p-0.5"
-              role="group"
-            >
-              {(['chat', 'agen'] as const).map((opsi) => (
-                <button
-                  aria-pressed={mode === opsi}
-                  className={cn(
-                    'rounded-full px-3 py-1 font-label text-xs font-medium transition-colors',
-                    mode === opsi
-                      ? 'border border-border bg-card text-foreground shadow-sm'
-                      : 'text-muted-foreground',
-                  )}
-                  key={opsi}
-                  onClick={() => setMode(opsi)}
-                  type="button"
-                >
-                  {opsi === 'chat' ? 'Chat' : 'Agen'}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <span className="hidden font-label text-xs text-muted-foreground sm:inline">
-              BISA Agent 1.0
-            </span>
-            <button
-              aria-label="Input suara"
-              className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
-              onClick={isiPetunjukSuara}
-              title="Input suara"
-              type="button"
-            >
-              <MicIcon className="size-4" />
-            </button>
-            <button
-              aria-label="Kirim perintah"
-              className="flex size-9 shrink-0 items-center justify-center rounded-full border border-foreground bg-blue-600 text-white shadow-[2px_2px_0_#0f172a] transition-transform hover:translate-x-px hover:translate-y-px hover:shadow-[1px_1px_0_#0f172a] dark:shadow-[2px_2px_0_#93c5fd] dark:hover:shadow-[1px_1px_0_#93c5fd]"
-              type="submit"
-            >
-              <ArrowUpIcon className="size-4" />
-            </button>
-          </div>
-        </div>
-      </form>
-
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {saranCepat.map((item) => (
-          <button
-            className="rounded-full border border-border bg-card px-3.5 py-1.5 shadow-sm transition-colors hover:border-blue-600 hover:bg-blue-50 hover:text-blue-800 dark:hover:bg-blue-950/50 dark:hover:text-blue-200"
-            key={item.id}
-            onClick={() => kirimPreset(item.id)}
-            type="button"
-          >
-            <span className="font-label text-xs font-medium text-foreground">
-              {item.label}
-            </span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
 
   return (
-    <div
-      className={cn(
-        'mx-auto flex h-full w-full max-w-3xl flex-col px-4 py-4 sm:px-6 sm:py-6',
-        kosong ? 'justify-center' : 'justify-between gap-4',
-      )}
-    >
-      {kosong ? (
-        <section
-          aria-label="Mulai percakapan dengan BISA"
-          className="flex w-full flex-col items-center gap-5 py-6 text-center"
+    <div className={cn("mx-auto flex h-full w-full max-w-4xl flex-col", turns.length === 0 && "justify-center")}>
+      <main className={cn("mx-auto flex min-h-0 w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:px-6", turns.length === 0 ? "flex-none justify-center" : "flex-1")}>
+        <div
+          className="flex flex-1 flex-col gap-5 overflow-y-auto"
+          id="chat-thread"
+          ref={threadRef}
         >
-          <div className="flex size-12 items-center justify-center rounded-full border border-blue-600/25 bg-blue-50 shadow-sm dark:bg-blue-950/50">
-            <SparklesIcon className="size-6 text-blue-600" />
-          </div>
-          <div className="flex max-w-lg flex-col items-center gap-2">
-            <h1 className="font-title text-fluid-hero font-bold tracking-tight text-foreground">
-              Ada yang BISA dibantu?
-            </h1>
-            <p className="font-sans text-[15px] leading-6 text-muted-foreground text-pretty">
-              Tanya soal penjualan, stok, tagihan, atau minta agen menjalankan
-              tugas operasional usaha Anda.
-            </p>
-          </div>
-        </section>
-      ) : (
-        <div className="flex flex-1 flex-col gap-5 pb-6">
+          {turns.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 py-10 text-center">
+              <div className="flex size-12 items-center justify-center rounded-full border border-blue-600/25 bg-blue-50 shadow-sm dark:bg-blue-950/50">
+                <SparklesIcon className="size-5 text-blue-600" />
+              </div>
+              <div className="flex max-w-lg flex-col items-center gap-2">
+                <h1 className="font-title text-2xl font-semibold tracking-tight text-foreground">
+                  Ada yang bisa dibantu hari ini?
+                </h1>
+                <p className="font-sans text-sm text-muted-foreground">
+                  Tulis perintah untuk Agen Utama BISA. Sub-agent hanya berjalan jika Agen Utama memanggil tool.
+                </p>
+              </div>
+            </div>
+          ) : null}
           {turns.map((turn) => (
             <div className="flex flex-col gap-5" key={turn.id}>
               <div className="flex justify-end">
-                <div className="max-w-[85%] rounded-[16px] rounded-tr-sm bg-blue-600 px-4 py-3 text-white shadow-sm sm:max-w-lg">
-                  <p className="font-sans text-[15px] leading-6 text-pretty whitespace-pre-wrap">
-                    {turn.payload.userText}
-                  </p>
+                <div className="max-w-lg rounded-lg rounded-tr-sm bg-blue-600 px-4 py-3 text-white shadow-sm">
+                  <p className="whitespace-pre-wrap font-sans text-[15px] leading-6">{turn.userText}</p>
                 </div>
               </div>
-              <TurnSimulasi
-                onPutarUlang={turn.statis ? putarUlang : undefined}
-                payload={turn.payload}
-                statis={turn.statis}
+              <TurnAgen
+                tampilkanThinking={tampilkanThinking}
+                onRetry={(teksUlang) => void kirimPesan(teksUlang)}
+                onSetuju={(turnId) =>
+                  setTurns((prev) =>
+                    prev.map((t) =>
+                      t.id === turnId ? { ...t, actionLabel: 'Dikonfirmasi' } : t,
+                    ),
+                  )
+                }
+                turn={turn}
               />
             </div>
           ))}
         </div>
-      )}
+      </main>
 
-      {composer}
+      <footer className={cn("z-30 border-t border-border bg-muted/40", turns.length > 0 && "sticky bottom-0")}>
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-2.5 px-4 py-3.5 sm:px-6">
+          <form
+            className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-3 shadow-sm focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/20"
+            id="composer-form"
+            onSubmit={submit}
+          >
+            <label className="sr-only" htmlFor="chat-input">
+              Tulis pertanyaan tentang data usaha Anda
+            </label>
+            <input
+              className="w-full border-0 bg-transparent p-1 font-sans text-[15px] text-foreground placeholder:text-muted-foreground focus:ring-0 focus:outline-none"
+              id="chat-input"
+              onChange={(e) => setTeks(e.target.value)}
+              placeholder="Tanya apa saja tentang penjualan atau stok Anda..."
+              ref={inputRef}
+              type="text"
+              value={teks}
+            />
+            <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-1">
+              <div className="flex items-center gap-2">
+                <button
+                  aria-label="Chat Baru"
+                  className="inline-flex h-8 items-center gap-1 rounded-sm px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  onClick={resetChat}
+                  title="Chat Baru"
+                  type="button"
+                >
+                  <PlusIcon className="size-3.5" />
+                  <span className="font-label text-xs">Chat Baru</span>
+                </button>
+                <button
+                  aria-label="Lampirkan file"
+                  className="flex size-8 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  title="Lampirkan file"
+                  type="button"
+                >
+                  <PlusIcon className="size-4" />
+                </button>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-muted-foreground">
+                  <span className="font-label text-xs">Mode Agen</span>
+                </span>
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2.5 py-1 font-label text-xs text-muted-foreground tabular-nums"
+                  title="Pemakaian konteks"
+                >
+                  Konteks {(konteks.tokens / 1000).toFixed(1)}k / {(konteks.limit / 1000).toFixed(0)}k
+                </span>
+                <SelectBasic
+                  aria-label="Pilih model AI"
+                  className="w-auto"
+                  onChange={(e) => setModel(e.target.value)}
+                  selectClassName="h-8 rounded-full py-1 pr-7 pl-3 font-label text-xs"
+                  value={model}
+                >
+                  {daftarModel.map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </SelectBasic>
+                <button
+                  aria-pressed={tampilkanThinking}
+                  className={cn(
+                    'rounded-full border px-3 py-1 font-label text-xs font-medium transition-colors',
+                    tampilkanThinking
+                      ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200'
+                      : 'border-border bg-muted/50 text-muted-foreground',
+                  )}
+                  onClick={() => setTampilkanThinking((v) => !v)}
+                  type="button"
+                >
+                  Thinking {tampilkanThinking ? 'ON' : 'OFF'}
+                </button>
+              </div>
+              <div className="flex items-center">
+                {mengirim ? (
+                  <button
+                    className="inline-flex items-center gap-1.5 rounded-sm border-2 border-slate-900 bg-red-600 px-3.5 py-1.5 text-white shadow-[2px_2px_0_#0f172a] transition-transform hover:translate-x-px hover:translate-y-px dark:border-red-300"
+                    id="btn-stop"
+                    onClick={() => abortRef.current?.abort()}
+                    type="button"
+                  >
+                    <SquareIcon className="size-3.5" />
+                    <span className="font-label text-xs">Hentikan</span>
+                  </button>
+                ) : (
+                  <button
+                    className="inline-flex items-center gap-1.5 rounded-sm border-2 border-slate-900 bg-blue-600 px-4 py-1.5 text-white shadow-[2px_2px_0_#0f172a] transition-transform hover:translate-x-px hover:translate-y-px dark:border-blue-300"
+                    id="btn-send"
+                    type="submit"
+                  >
+                    <span className="font-label text-xs">Kirim</span>
+                    <ArrowUpIcon className="size-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </form>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {CHIPS.map((chip) => (
+              <button
+                className="quick-chip rounded-full border border-border bg-card px-3 py-1 transition-colors hover:border-blue-600 hover:bg-blue-50 hover:text-blue-800 dark:hover:bg-blue-950/50"
+                key={chip.label}
+                onClick={() => void kirimPesan(chip.prompt)}
+                type="button"
+              >
+                <span className="font-label text-xs">{chip.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </footer>
     </div>
   );
+}
+
+interface ChatHomeProps {
+  onKirim?: (teks: string, mode: ModeChat) => void;
+  resetToken?: number;
+  conversationId?: string | null;
+  onConversationCreated?: (id: number, title: string) => void;
 }

@@ -153,6 +153,16 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies) {
 	users.Put("/:id", userHandler.Update)
 	users.Delete("/:id", userHandler.Delete)
 
+	chatModels := []string{"kenari-free"}
+	if cfg.KenariModel != "" && cfg.KenariModel != "kenari-free" {
+		chatModels = append([]string{cfg.KenariModel}, chatModels...)
+	}
+	chatHandler := handler.NewChatHandler(cfg.KenariAPIKey, cfg.KenariBaseURL, cfg.KenariModel, chatModels)
+	chat := api.Group("/chat")
+	chat.Get("/models", chatHandler.Models)
+	chat.Post("", chatHandler.Chat)
+	chat.Post("/stream", chatHandler.ChatStream)
+
 	deviceHandler := handler.NewDeviceHandler(authService, v)
 	devices := api.Group("/devices", middleware.Auth(authService))
 	devices.Get("", deviceHandler.List)
