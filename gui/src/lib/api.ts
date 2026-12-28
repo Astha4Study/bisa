@@ -2,7 +2,7 @@ export type ApiRole = { name: string; description?: string; permissions?: string
 export type ApiSession = {
   token: string;
   expires_at?: string;
-  user: { id: string; email: string; name: string; role: string };
+  user: { id: string; email: string; name: string; role: string; avatar?: string };
   store: { id: string; name: string; slug: string; type?: string; address?: string; plan?: string };
   role: ApiRole;
 };

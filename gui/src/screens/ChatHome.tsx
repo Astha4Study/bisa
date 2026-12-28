@@ -1,6 +1,7 @@
-import { ArrowUpIcon, ChevronDownIcon, ChevronUpIcon, CircleCheckIcon, PaperclipIcon, SparklesIcon, SquareIcon, TerminalIcon } from "lucide-react";
+import { ArrowUpIcon, BotIcon, ChevronDownIcon, ChevronUpIcon, CircleCheckIcon, LayersIcon, Link2OffIcon, LogInIcon, PaperclipIcon, ShieldCheckIcon, SparklesIcon, SquareIcon, TerminalIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import avatarAgen from "@/assets/illustration/agent-owner.png";
+import belumLoginIllustration from "@/assets/illustration/belum-login-illustration.png";
 import { Markdown } from "@/components/Markdown";
 import { ButtonDanger, ButtonPrimary } from "@/components/pixel-button";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -40,6 +41,12 @@ const CHIPS = [
   { label: "Ringkas omzet penjualan.csv", prompt: "Ringkas omzet dari penjualan.csv" },
   { label: "Cek stok menipis", prompt: "Cek item menipis di produk_stok.csv" },
   { label: "Bandingkan 2 file penjualan", prompt: "Bandingkan penjualan.csv dan penjualan_toko.xlsx" },
+];
+
+const FITUR_TAMU = [
+  { ikon: BotIcon, judul: "Agen Utama", deskripsi: "Terima perintah bahasa alami dan rangkum keputusan siap pakai." },
+  { ikon: LayersIcon, judul: "2 Sub-Agent Paralel", deskripsi: "Cek data POS, stok gudang, dan draf pesan di belakang layar." },
+  { ikon: ShieldCheckIcon, judul: "Approval Gate", deskripsi: "Setiap aksi sensitif tetap terkunci menunggu persetujuan Owner." },
 ];
 
 const pillEmerald = "font-label text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200";
@@ -298,7 +305,7 @@ async function buatPercakapan(title: string): Promise<number> {
   return id;
 }
 
-export function ChatHome({ onKirim, resetToken, conversationId = null, onConversationCreated }: ChatHomeProps) {
+export function ChatHome({ onKirim, resetToken, conversationId = null, onConversationCreated, guest = false, onLogin }: ChatHomeProps) {
   const [teks, setTeks] = useState("");
   const [mengirim, setMengirim] = useState(false);
   const [model, setModel] = useState("kenari-free");
@@ -308,7 +315,7 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
   const [turns, setTurns] = useState<Turn[]>([]);
   const nextId = useRef(1);
   const inputRef = useRef<HTMLInputElement>(null);
-  const threadRef = useRef<HTMLElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const resetAwal = useRef(true);
 
@@ -328,7 +335,7 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
 
   const convNum = conversationId && /^\d+$/.test(conversationId) ? Number(conversationId) : null;
   useEffect(() => {
-    if (convNum == null) return;
+    if (convNum == null || guest) return;
     void muatRiwayatChat(convNum).then((rows) => {
       const hasil: Turn[] = [];
       let id = 1;
@@ -342,9 +349,10 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
       setTurns(hasil);
       nextId.current = id;
     });
-  }, [convNum]);
+  }, [convNum, guest]);
 
   useEffect(() => {
+    if (guest) return;
     chatModelsRequest()
       .then((res) => {
         if (res.models?.length) {
@@ -353,7 +361,7 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
         }
       })
       .catch(() => undefined);
-  }, []);
+  }, [guest]);
 
   useEffect(() => {
     const el = threadRef.current;
@@ -362,7 +370,7 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
 
   async function kirimPesan(teksKirim: string) {
     const bersih = teksKirim.trim();
-    if (!bersih || mengirim) return;
+    if (guest || !bersih || mengirim) return;
     setMengirim(true);
     setTeks("");
     const id = nextId.current++;
@@ -464,6 +472,7 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (guest) return;
     void kirimPesan(teks);
   }
 
@@ -474,9 +483,44 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
       {/* Hanya area ini yang di-scroll, jadi kotak chat selalu diam di bawah */}
-      <main className="min-h-0 flex-1 overflow-y-auto" id="chat-thread" ref={threadRef}>
-        <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col gap-5 px-4 py-6 sm:px-6">
-          {kosong ? (
+      <div className="min-h-0 flex-1 overflow-y-auto" id="chat-thread" ref={threadRef}>
+        <div className={cn("mx-auto flex min-h-full w-full flex-col gap-5 px-4 py-6 sm:px-6", guest ? "max-w-3xl py-8" : "max-w-4xl")}>
+          {guest ? (
+            <div className="flex flex-1 items-center justify-center">
+              <section className="flex w-full flex-col items-center gap-5 rounded-lg border bg-card p-6 text-center shadow-sm sm:p-8">
+                <div className="flex w-40 items-center justify-center sm:w-48">
+                  <img alt="Ilustrasi Agen Utama dan 2 Sub-Agent BISA menunggu koneksi login web" className="h-auto max-h-24 w-full object-contain [image-rendering:pixelated] sm:max-h-28" src={belumLoginIllustration} />
+                </div>
+
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+                  <Link2OffIcon className="size-4" />
+                  <span className="font-label text-xs">Belum Terhubung ke Web</span>
+                </div>
+
+                <div className="flex max-w-md flex-col gap-2">
+                  <h1 className="text-balance font-title text-2xl font-semibold tracking-tight text-foreground">Login untuk Menghubungkan Chat</h1>
+                  <p className="text-pretty font-sans text-sm text-muted-foreground">Hubungkan aplikasi dengan akun web BISA agar Agen Utama &amp; 2 Sub-Agent siap digunakan.</p>
+                </div>
+
+                <ButtonPrimary className="mt-1 h-8 gap-1.5 px-3 py-1 text-xs" onClick={onLogin} type="button">
+                  <LogInIcon className="size-3.5" />
+                  Login via Web
+                </ButtonPrimary>
+
+                <div className="mt-1 grid w-full grid-cols-1 gap-3 border-t border-border pt-5 text-left sm:grid-cols-3">
+                  {FITUR_TAMU.map(({ ikon: Ikon, judul, deskripsi }) => (
+                    <div className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3" key={judul}>
+                      <div className="flex items-center gap-1.5 text-blue-600">
+                        <Ikon className="size-4" />
+                        <span className="font-label text-xs font-medium text-foreground">{judul}</span>
+                      </div>
+                      <p className="text-balance font-sans text-xs leading-relaxed text-muted-foreground">{deskripsi}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          ) : kosong ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
               <div className="flex size-12 items-center justify-center rounded-full border border-blue-600/25 bg-blue-50 dark:bg-blue-950/50">
                 <SparklesIcon className="size-5 text-blue-600" />
@@ -485,7 +529,7 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
               <p className="max-w-lg font-sans text-sm text-muted-foreground">Tanyakan penjualan, stok, atau data usaha Anda.</p>
               <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
                 {CHIPS.map((chip) => (
-                  <button className="rounded border border-border px-3 py-1 font-label text-xs text-muted-foreground transition-colors hover:border-blue-600 hover:text-foreground" key={chip.label} onClick={() => void kirimPesan(chip.prompt)} type="button">
+                  <button className="cursor-pointer rounded border border-border px-3 py-1 font-label text-xs text-muted-foreground transition-colors hover:border-blue-600 hover:text-foreground" key={chip.label} onClick={() => void kirimPesan(chip.prompt)} type="button">
                     {chip.label}
                   </button>
                 ))}
@@ -503,19 +547,20 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
             </div>
           ))}
         </div>
-      </main>
+      </div>
 
-      <footer className="mx-auto w-full max-w-4xl shrink-0 px-4 pb-3 sm:px-6">
+      <footer className={cn("mx-auto w-full max-w-4xl shrink-0 px-4 pb-3 sm:px-6", guest && "opacity-60")}>
         <form className="rounded border-2 border-slate-900 bg-card px-2 py-1.5 shadow-[2px_2px_0_#0f172a] focus-within:border-blue-600 dark:border-slate-400 dark:shadow-[2px_2px_0_#94a3b8] dark:focus-within:border-blue-400" id="composer-form" onSubmit={submit}>
           <label className="sr-only" htmlFor="chat-input">
             Tulis pertanyaan tentang data usaha Anda
           </label>
-          <input autoComplete="off" className="h-9 w-full border-0 bg-transparent px-2 font-sans text-sm text-foreground placeholder:text-muted-foreground focus:ring-0 focus:outline-none" id="chat-input" onChange={(e) => setTeks(e.target.value)} placeholder="Tanya tentang penjualan atau stok..." ref={inputRef} type="text" value={teks} />
+          <input autoComplete="off" className="h-9 w-full border-0 bg-transparent px-2 font-sans text-sm text-foreground placeholder:text-muted-foreground focus:ring-0 focus:outline-none" disabled={guest} id="chat-input" onChange={(e) => setTeks(e.target.value)} placeholder={guest ? "Masuk untuk mulai bertanya..." : "Tanya tentang penjualan atau stok..."} ref={inputRef} type="text" value={teks} />
           <div className="flex items-center gap-2">
-            <button aria-label="Lampirkan file" className="flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground" title="Lampirkan file" type="button">
+            <button aria-label="Lampirkan file" className="flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none" disabled={guest} title="Lampirkan file" type="button">
               <PaperclipIcon className="size-4" />
             </button>
             <Select
+              disabled={guest}
               items={modelItems}
               onValueChange={(next) => {
                 if (next) setModel(next.value);
@@ -535,7 +580,7 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
                 </SelectGroup>
               </SelectContent>
             </Select>
-            <button aria-pressed={tampilkanThinking} className={cn("h-7 shrink-0 whitespace-nowrap rounded px-2 font-label text-xs transition-colors", tampilkanThinking ? "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200" : "text-muted-foreground hover:bg-muted")} onClick={() => setTampilkanThinking((v) => !v)} type="button">
+            <button aria-pressed={tampilkanThinking} className={cn("h-7 shrink-0 whitespace-nowrap rounded px-2 font-label text-xs transition-colors disabled:pointer-events-none", tampilkanThinking ? "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200" : "text-muted-foreground hover:bg-muted")} disabled={guest} onClick={() => setTampilkanThinking((v) => !v)} type="button">
               Thinking
             </button>
             <span className="ml-auto hidden whitespace-nowrap font-label text-[11px] tabular-nums text-muted-foreground sm:inline" title="Pemakaian konteks">
@@ -546,7 +591,7 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
                 <SquareIcon className="size-3.5" />
               </ButtonDanger>
             ) : (
-              <ButtonPrimary aria-label="Kirim" className="ml-auto size-8 shrink-0 px-0 py-0 sm:ml-0" disabled={!teks.trim()} id="btn-send" title="Kirim" type="submit">
+              <ButtonPrimary aria-label="Kirim" className="ml-auto size-8 shrink-0 px-0 py-0 sm:ml-0" disabled={guest || !teks.trim()} id="btn-send" title="Kirim" type="submit">
                 <ArrowUpIcon className="size-4" />
               </ButtonPrimary>
             )}
@@ -562,4 +607,6 @@ interface ChatHomeProps {
   resetToken?: number;
   conversationId?: string | null;
   onConversationCreated?: (id: number, title: string) => void;
+  guest?: boolean;
+  onLogin?: () => void;
 }

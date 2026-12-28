@@ -150,15 +150,18 @@ export async function register(input: {
   return session;
 }
 
-export async function login(input: {
-  email: string;
-  password: string;
-}): Promise<Session> {
+export async function login(
+  input: {
+    email: string;
+    password: string;
+  },
+  remember = true,
+): Promise<Session> {
   const session = await apiRequest<Session>('/api/v1/auth/login', {
     method: 'POST',
     body: JSON.stringify(input),
   });
-  saveSession(session);
+  saveSession(session, remember);
   return session;
 }
 
@@ -334,18 +337,38 @@ export function subscribeSession(listener: () => void): () => void {
   return () => window.removeEventListener(SESSION_EVENT, listener);
 }
 
-export function saveSession(session: Session): void {
-  localStorage.setItem(TOKEN_KEY, session.token);
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+function sessionStorageTarget(remember?: boolean): Storage {
+  if (remember === true) return localStorage;
+  if (remember === false) return sessionStorage;
+  if (localStorage.getItem(TOKEN_KEY) || localStorage.getItem(SESSION_KEY)) {
+    return localStorage;
+  }
+  return sessionStorage.getItem(TOKEN_KEY) ||
+    sessionStorage.getItem(SESSION_KEY)
+    ? sessionStorage
+    : localStorage;
+}
+
+export function saveSession(session: Session, remember?: boolean): void {
+  const target = sessionStorageTarget(remember);
+  const other = target === localStorage ? sessionStorage : localStorage;
+  other.removeItem(TOKEN_KEY);
+  other.removeItem(SESSION_KEY);
+  target.setItem(TOKEN_KEY, session.token);
+  target.setItem(SESSION_KEY, JSON.stringify(session));
   emitSessionChange();
 }
 
+function readSessionItem(key: string): string | null {
+  return localStorage.getItem(key) ?? sessionStorage.getItem(key);
+}
+
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  return readSessionItem(TOKEN_KEY);
 }
 
 export function getSession(): Session | null {
-  const raw = localStorage.getItem(SESSION_KEY);
+  const raw = readSessionItem(SESSION_KEY);
   if (!raw) {
     return null;
   }
@@ -357,8 +380,10 @@ export function getSession(): Session | null {
 }
 
 export function clearSession(): void {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(SESSION_KEY);
+  for (const storage of [localStorage, sessionStorage]) {
+    storage.removeItem(TOKEN_KEY);
+    storage.removeItem(SESSION_KEY);
+  }
   localStorage.removeItem(DEVICE_KEY);
   emitSessionChange();
 }
@@ -417,16 +442,4 @@ export async function revokeDevice(id: string): Promise<void> {
   return apiRequest<void>(`/api/v1/devices/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
-}
-
-
-export async function fetchInvitationEmailTemplate(): Promise<string> {
-  const token = getToken();
-  const response = await fetch(`${API_BASE}/api/v1/invitations/email-template`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-  if (!response.ok) {
-    throw new Error("Gagal memuat template email undangan.");
-  }
-  return response.text();
 }

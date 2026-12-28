@@ -25,6 +25,7 @@ import {
   reviewJoinRequestRequest,
   type UserItem,
 } from '@/lib/api';
+import { useNamaPerangkat } from '@/lib/perangkat';
 import { permissionsFor, type PeranAktif } from '@/lib/rbac';
 
 interface PolicyProps {
@@ -77,6 +78,7 @@ const akses = [
 ];
 
 export function Policy({ role, session = null }: PolicyProps) {
+  const namaPerangkat = useNamaPerangkat();
   const izin = permissionsFor(role);
   const editable = izin.canEditPolicy;
   const [anggota, setAnggota] = useState<UserItem[]>([]);
@@ -586,7 +588,7 @@ export function Policy({ role, session = null }: PolicyProps) {
             </div>
             <div className="flex flex-col gap-0.5">
               <span className="font-label text-xs text-foreground">
-                LAPTOP-KASIR-01
+                {namaPerangkat}
               </span>
               <Badge tone="emerald">
                 <KeyRoundIcon className="size-3" />

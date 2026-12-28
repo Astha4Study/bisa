@@ -1,5 +1,6 @@
 import { MoonIcon, SunIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { tombolKotak } from '@/components/pixel-button';
 import { applyTheme, type Theme, initialTheme } from '@/lib/theme';
 
 export function ThemeSwitcher() {
@@ -12,7 +13,7 @@ export function ThemeSwitcher() {
   return (
     <button
       aria-label={theme === 'dark' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}
-      className="inline-flex size-8 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition hover:bg-muted hover:text-foreground"
+      className={tombolKotak}
       onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
       type="button"
     >

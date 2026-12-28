@@ -197,32 +197,34 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
 
   return (
     <div className="flex min-h-full w-full flex-col">
-      <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-4 border-b bg-card px-5 py-3.5 lg:px-8">
-        <div className="flex flex-col gap-0.5">
-          <h1 className="font-title text-xl font-semibold tracking-tight text-foreground">
-            Pengelola Folder &amp; Engine Lokal
-          </h1>
-          <span className="font-sans text-sm text-muted-foreground">
-            Tambah dan pantau folder database POS lokal yang dikirim aman ke
-            workspace BISA
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <ButtonPrimary
-            className="px-4 py-2"
-            onClick={sinkronkanSekarang}
-            type="button"
-          >
-            <RefreshCwIcon className="size-4" />
-            <span className="font-label text-xs whitespace-nowrap">
-              Sinkronkan Sekarang
+      <header className="sticky top-0 z-30 border-b bg-card">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+          <div className="flex flex-col gap-0.5">
+            <h1 className="font-title text-xl font-semibold tracking-tight text-foreground">
+              Pengelola Folder &amp; Engine Lokal
+            </h1>
+            <span className="font-sans text-sm text-muted-foreground">
+              Tambah dan pantau folder database POS lokal yang dikirim aman ke
+              workspace BISA
             </span>
-          </ButtonPrimary>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <ButtonPrimary
+              className="px-4 py-2"
+              onClick={sinkronkanSekarang}
+              type="button"
+            >
+              <RefreshCwIcon className="size-4" />
+              <span className="font-label text-xs whitespace-nowrap">
+                Sinkronkan Sekarang
+              </span>
+            </ButtonPrimary>
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-5 lg:p-8">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-4 sm:px-6 sm:py-6">
         <div id="status-bridge">
           <EngineBridgeCard
             folderCount={sumber.length}

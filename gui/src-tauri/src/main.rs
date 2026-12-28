@@ -228,6 +228,16 @@ fn delete_saved_source(id: i64, db: State<Db>) -> Result<Vec<SavedSource>, Strin
     query_sources(&conn)
 }
 
+#[tauri::command]
+fn get_device_name() -> String {
+    std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .ok()
+        .map(|nama| nama.trim().to_string())
+        .filter(|nama| !nama.is_empty())
+        .unwrap_or_else(|| "Perangkat ini".to_string())
+}
+
 #[derive(Serialize)]
 struct ChatMessageRow {
     id: i64,
@@ -319,6 +329,7 @@ fn main() {
             set_source_enabled,
             register_folder_root,
             delete_saved_source,
+            get_device_name,
             list_chat_messages,
             save_chat_message,
             clear_chat_messages,

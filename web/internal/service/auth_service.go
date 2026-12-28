@@ -152,7 +152,7 @@ func NewAuthService(
 	google GoogleOAuthConfig,
 ) AuthService {
 	if sessionTTL <= 0 {
-		sessionTTL = 7 * 24 * time.Hour
+		sessionTTL = 30 * 24 * time.Hour
 	}
 	return &authService{
 		users:      users,

@@ -91,7 +91,10 @@ function RouteComponent() {
     setGalat(null);
     setMemproses(true);
     try {
-      const session = await login({ email: email.trim(), password: sandi });
+      const session = await login(
+        { email: email.trim(), password: sandi },
+        ingatSaya,
+      );
       if (desktop) {
         setSesiTerkirim(true);
         window.location.href = desktopAuthUrl(session.token);

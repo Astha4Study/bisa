@@ -82,3 +82,8 @@
 - Tool data bisa diarahkan ke folder sumber terpilih (NewToolboxFolder) dan diuji pada folder tmp nyata.
 - Tool calling data dijalankan lokal dari folder Sumber Database & Folder Lokal yang dipilih.
 - Riwayat chat & context tersimpan di SQLite; anggaran token dinamis per model dengan pemadatan otomatis.
+- Tamu hanya dapat membuka Chat Agent; menu lain disembunyikan dan akses halaman lain ditolak.
+- Chat Agent tamu menampilkan kartu login (ilustrasi, status belum terhubung, 3 fitur) dengan composer nonaktif.
+- Chip saran seperti Ringkas omzet penjualan.csv dapat diklik untuk mengirim prompt.
+- Sesi login bertahan 30 hari di backend; Ingat saya di web menyimpan sesi di localStorage atau sessionStorage.
+- Tombol switcher tema dan ikon header memakai gaya kotak pixel border-2 dengan warna netral seperti semula.

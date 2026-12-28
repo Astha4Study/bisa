@@ -61,7 +61,7 @@ func Load() (*Config, error) {
 		RateLimitWindow:    getDuration("RATE_LIMIT_WINDOW", time.Minute),
 		ClientDist:         getEnv("CLIENT_DIST", "./client/dist"),
 		ServeClient:        getBool("SERVE_CLIENT", true),
-		SessionTTL:         getDuration("SESSION_TTL", 7*24*time.Hour),
+		SessionTTL:         getDuration("SESSION_TTL", 30*24*time.Hour),
 		GoogleClientID:     getEnv("GOOGLE_CLIENT_ID", ""),
 		GoogleClientSecret: getEnv("GOOGLE_CLIENT_SECRET", ""),
 		GoogleRedirectURL:  getEnv("GOOGLE_REDIRECT_URL", "http://localhost:8080/api/v1/auth/google/callback"),

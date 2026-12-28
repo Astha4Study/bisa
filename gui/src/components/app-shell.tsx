@@ -1,10 +1,11 @@
 import { BellIcon, CircleHelpIcon, ExternalLinkIcon, FileSearchIcon, GaugeIcon, HandIcon, LogOutIcon, MenuIcon, MessageSquareIcon, MonitorSmartphoneIcon, MoreHorizontalIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon, Trash2Icon, XIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Logo } from "@/components/logo";
-import { ButtonPrimary } from "@/components/pixel-button";
+import { ButtonPrimary, tombolKotak } from "@/components/pixel-button";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Badge } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { srcAvatarProfil } from "@/lib/avatar-profil";
 import { navGroups, type Screen } from "@/lib/nav";
 import { type PeranAktif, roleLabel } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,7 @@ interface AppShellProps {
   namaUsaha: string;
   namaPengguna?: string;
   emailPengguna?: string;
+  avatarPengguna?: string;
   halaman: Screen;
   onNavigate: (screen: Screen) => void;
   onLogin?: () => void;
@@ -46,16 +48,24 @@ interface AppShellProps {
   children: ReactNode;
 }
 
-// Policy hanya diakses lewat ikon gear di topbar
-const grupSidebar = navGroups.map((grup) => ({ ...grup, items: grup.items.filter((item) => item.screen !== "policy") })).filter((grup) => grup.items.length > 0);
+// Policy hanya diakses lewat ikon gear di topbar; tamu hanya boleh membuka Chat Agent.
+function grupSidebarUntuk(role: PeranAktif) {
+  return navGroups
+    .map((grup) => ({
+      ...grup,
+      items: grup.items.filter((item) => (role === "guest" ? item.screen === "chat" : item.screen !== "policy")),
+    }))
+    .filter((grup) => grup.items.length > 0);
+}
 
-export function AppShell({ role, namaUsaha, namaPengguna, emailPengguna, halaman, onNavigate, onLogin, onLogout, onChatBaru, riwayatChat = [], chatAktif, onPilihChat, onHapusChat, children }: AppShellProps) {
+export function AppShell({ role, namaUsaha, namaPengguna, emailPengguna, avatarPengguna, halaman, onNavigate, onLogin, onLogout, onChatBaru, riwayatChat = [], chatAktif, onPilihChat, onHapusChat, children }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [ciut, setCiut] = useState(false);
   const namaTampil = namaPengguna || "Owner UMKM";
   const emailTampil = emailPengguna || "owner@bisa.app";
-  const inisial = namaTampil.trim().charAt(0).toUpperCase() || "B";
+  const avatarTampil = srcAvatarProfil(avatarPengguna);
   const diChat = halaman === "chat";
+  const grupSidebar = grupSidebarUntuk(role);
 
   // Teks memudar saat sidebar diciutkan (hanya di layar besar)
   const teks = cn("truncate transition-opacity", halus, ciut && "lg:opacity-0");
@@ -63,6 +73,7 @@ export function AppShell({ role, namaUsaha, namaPengguna, emailPengguna, halaman
   const lipat = cn("overflow-hidden transition-[max-height,opacity,visibility]", halus, ciut ? "lg:invisible lg:max-h-0 lg:opacity-0" : "max-h-40");
 
   function pilihHalaman(screen: Screen) {
+    if (role === "guest" && screen !== "chat") return;
     onNavigate(screen);
     setDrawerOpen(false);
   }
@@ -190,7 +201,7 @@ export function AppShell({ role, namaUsaha, namaPengguna, emailPengguna, halaman
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-card px-2.5" data-tauri-drag-region>
-            <button aria-controls="app-sidebar" aria-expanded={drawerOpen} aria-label="Buka menu" className={cn(tombolIkon, "lg:hidden")} onClick={() => setDrawerOpen(true)} type="button">
+            <button aria-controls="app-sidebar" aria-expanded={drawerOpen} aria-label="Buka menu" className={cn(tombolKotak, "lg:hidden")} onClick={() => setDrawerOpen(true)} type="button">
               <MenuIcon className="size-4" />
             </button>
 
@@ -204,16 +215,18 @@ export function AppShell({ role, namaUsaha, namaPengguna, emailPengguna, halaman
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-1">
-              <button aria-label="Bantuan" className={cn(tombolIkon, "hidden sm:inline-flex")} type="button">
+            <div className="flex shrink-0 items-center gap-2">
+              <button aria-label="Bantuan" className={cn(tombolKotak, "hidden sm:inline-flex")} type="button">
                 <CircleHelpIcon className="size-4" />
               </button>
-              <button aria-label="Notifikasi" className={cn(tombolIkon, "hidden sm:inline-flex")} type="button">
+              <button aria-label="Notifikasi" className={cn(tombolKotak, "hidden sm:inline-flex")} type="button">
                 <BellIcon className="size-4" />
               </button>
-              <button aria-label="Pengaturan" className={tombolIkon} onClick={() => pilihHalaman("policy")} type="button">
-                <SettingsIcon className="size-4" />
-              </button>
+              {role === "guest" ? null : (
+                <button aria-label="Pengaturan" className={tombolKotak} onClick={() => pilihHalaman("policy")} type="button">
+                  <SettingsIcon className="size-4" />
+                </button>
+              )}
               <ThemeSwitcher />
               {role === "guest" ? (
                 <ButtonPrimary className="h-8 rounded px-3 py-1 text-xs" onClick={onLogin}>
@@ -222,13 +235,16 @@ export function AppShell({ role, namaUsaha, namaPengguna, emailPengguna, halaman
               ) : (
                 <DropdownMenu>
                   <DropdownMenuTrigger render={<button aria-label="Menu pengguna" className={tombolIkon} type="button" />}>
-                    <span className="inline-flex size-7 items-center justify-center rounded border bg-muted font-label text-xs font-medium text-foreground">{inisial}</span>
+                    <img alt="Avatar profil akun" className="size-7 rounded-full border bg-muted/40 object-cover" height={32} src={avatarTampil} width={32} />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-60 rounded font-sans">
                     <DropdownMenuGroup>
-                      <DropdownMenuLabel className="pointer-events-none">
-                        <span className="block truncate font-medium text-foreground">{namaTampil}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{emailTampil}</span>
+                      <DropdownMenuLabel className="pointer-events-none flex items-center gap-2">
+                        <img alt="" className="size-8 shrink-0 rounded-full border bg-muted/40 object-cover" height={32} src={avatarTampil} width={32} />
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium text-foreground">{namaTampil}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{emailTampil}</span>
+                        </span>
                       </DropdownMenuLabel>
                     </DropdownMenuGroup>
                     <DropdownMenuSeparator />
@@ -244,7 +260,7 @@ export function AppShell({ role, namaUsaha, namaPengguna, emailPengguna, halaman
             </div>
           </header>
 
-          <main className={cn("min-h-0 flex-1 overflow-y-auto", !diChat && "bg-grid")}>{children}</main>
+          <main className="bg-grid min-h-0 flex-1 overflow-y-auto">{children}</main>
         </div>
       </div>
 

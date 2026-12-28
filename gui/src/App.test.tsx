@@ -60,16 +60,14 @@ describe('App flow terhubung ke backend', () => {
   });
   afterEach(() => localStorage.clear());
 
-  it('tamu langsung melihat chat dan bisa membuka login tanpa redirect browser', async () => {
+  it('tamu melihat pemberitahuan login di Chat Agent dan bisa membuka login', async () => {
     const user = userEvent.setup();
     render(<App />);
 
     expect(
-      screen.getByText(
-        /cek stok daging bakso dan mi kuning, lalu carikan harga pemasok/i,
-      ),
+      screen.getByRole('heading', { name: /login untuk menghubungkan chat/i }),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^masuk$/i }));
+    await user.click(screen.getAllByRole('button', { name: /^masuk$/i })[0]);
     expect(
       screen.getByRole('heading', { name: /masuk ke bisa desktop/i }),
     ).toBeInTheDocument();
@@ -80,7 +78,7 @@ describe('App flow terhubung ke backend', () => {
     apiMocks.loginRequest.mockResolvedValueOnce(sesi);
     render(<App />);
 
-    await user.click(screen.getByRole('button', { name: /^masuk$/i }));
+    await user.click(screen.getAllByRole('button', { name: /^masuk$/i })[0]);
     await user.type(screen.getByLabelText('Email'), 'owner@example.com');
     await user.type(screen.getByLabelText('Kata sandi'), 'rahasia123');
     await user.click(screen.getByRole('button', { name: 'Masuk' }));
@@ -117,7 +115,7 @@ describe('App flow terhubung ke backend', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(screen.getByRole('button', { name: /^masuk$/i }));
+    await user.click(screen.getAllByRole('button', { name: /^masuk$/i })[0]);
 
     expect(openUrlMock).toHaveBeenCalledWith(
       expect.stringContaining('/login?desktop=1'),

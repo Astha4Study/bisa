@@ -28,7 +28,6 @@ import { Route as WorkspaceWorkspaceAiCreditsIndexRouteImport } from './routes/_
 import { Route as WorkspaceWorkspaceApprovalGateIndexRouteImport } from './routes/_workspace/workspace/approval-gate/index'
 import { Route as WorkspaceWorkspaceAuditLogIndexRouteImport } from './routes/_workspace/workspace/audit-log/index'
 import { Route as WorkspaceWorkspaceDesktopSyncIndexRouteImport } from './routes/_workspace/workspace/desktop-sync/index'
-import { Route as WorkspaceWorkspaceEmailTemplateIndexRouteImport } from './routes/_workspace/workspace/email-template/index'
 import { Route as WorkspaceWorkspacePolicyIndexRouteImport } from './routes/_workspace/workspace/policy/index'
 import { Route as WorkspaceWorkspaceSettingsIndexRouteImport } from './routes/_workspace/workspace/settings/index'
 import { Route as WorkspaceWorkspaceTasksIndexRouteImport } from './routes/_workspace/workspace/tasks/index'
@@ -133,12 +132,6 @@ const WorkspaceWorkspaceDesktopSyncIndexRoute =
     path: '/workspace/desktop-sync/',
     getParentRoute: () => WorkspaceRouteRoute,
   } as any)
-const WorkspaceWorkspaceEmailTemplateIndexRoute =
-  WorkspaceWorkspaceEmailTemplateIndexRouteImport.update({
-    id: '/workspace/email-template/',
-    path: '/workspace/email-template/',
-    getParentRoute: () => WorkspaceRouteRoute,
-  } as any)
 const WorkspaceWorkspacePolicyIndexRoute =
   WorkspaceWorkspacePolicyIndexRouteImport.update({
     id: '/workspace/policy/',
@@ -175,7 +168,6 @@ export interface FileRoutesByFullPath {
   '/workspace/approval-gate/': typeof WorkspaceWorkspaceApprovalGateIndexRoute
   '/workspace/audit-log/': typeof WorkspaceWorkspaceAuditLogIndexRoute
   '/workspace/desktop-sync/': typeof WorkspaceWorkspaceDesktopSyncIndexRoute
-  '/workspace/email-template/': typeof WorkspaceWorkspaceEmailTemplateIndexRoute
   '/workspace/policy/': typeof WorkspaceWorkspacePolicyIndexRoute
   '/workspace/settings/': typeof WorkspaceWorkspaceSettingsIndexRoute
   '/workspace/tasks/': typeof WorkspaceWorkspaceTasksIndexRoute
@@ -197,7 +189,6 @@ export interface FileRoutesByTo {
   '/workspace/approval-gate': typeof WorkspaceWorkspaceApprovalGateIndexRoute
   '/workspace/audit-log': typeof WorkspaceWorkspaceAuditLogIndexRoute
   '/workspace/desktop-sync': typeof WorkspaceWorkspaceDesktopSyncIndexRoute
-  '/workspace/email-template': typeof WorkspaceWorkspaceEmailTemplateIndexRoute
   '/workspace/policy': typeof WorkspaceWorkspacePolicyIndexRoute
   '/workspace/settings': typeof WorkspaceWorkspaceSettingsIndexRoute
   '/workspace/tasks': typeof WorkspaceWorkspaceTasksIndexRoute
@@ -223,7 +214,6 @@ export interface FileRoutesById {
   '/_workspace/workspace/approval-gate/': typeof WorkspaceWorkspaceApprovalGateIndexRoute
   '/_workspace/workspace/audit-log/': typeof WorkspaceWorkspaceAuditLogIndexRoute
   '/_workspace/workspace/desktop-sync/': typeof WorkspaceWorkspaceDesktopSyncIndexRoute
-  '/_workspace/workspace/email-template/': typeof WorkspaceWorkspaceEmailTemplateIndexRoute
   '/_workspace/workspace/policy/': typeof WorkspaceWorkspacePolicyIndexRoute
   '/_workspace/workspace/settings/': typeof WorkspaceWorkspaceSettingsIndexRoute
   '/_workspace/workspace/tasks/': typeof WorkspaceWorkspaceTasksIndexRoute
@@ -247,7 +237,6 @@ export interface FileRouteTypes {
     | '/workspace/approval-gate/'
     | '/workspace/audit-log/'
     | '/workspace/desktop-sync/'
-    | '/workspace/email-template/'
     | '/workspace/policy/'
     | '/workspace/settings/'
     | '/workspace/tasks/'
@@ -269,7 +258,6 @@ export interface FileRouteTypes {
     | '/workspace/approval-gate'
     | '/workspace/audit-log'
     | '/workspace/desktop-sync'
-    | '/workspace/email-template'
     | '/workspace/policy'
     | '/workspace/settings'
     | '/workspace/tasks'
@@ -294,7 +282,6 @@ export interface FileRouteTypes {
     | '/_workspace/workspace/approval-gate/'
     | '/_workspace/workspace/audit-log/'
     | '/_workspace/workspace/desktop-sync/'
-    | '/_workspace/workspace/email-template/'
     | '/_workspace/workspace/policy/'
     | '/_workspace/workspace/settings/'
     | '/_workspace/workspace/tasks/'
@@ -441,13 +428,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceWorkspaceDesktopSyncIndexRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
-    '/_workspace/workspace/email-template/': {
-      id: '/_workspace/workspace/email-template/'
-      path: '/workspace/email-template'
-      fullPath: '/workspace/email-template/'
-      preLoaderRoute: typeof WorkspaceWorkspaceEmailTemplateIndexRouteImport
-      parentRoute: typeof WorkspaceRouteRoute
-    }
     '/_workspace/workspace/policy/': {
       id: '/_workspace/workspace/policy/'
       path: '/workspace/policy'
@@ -520,7 +500,6 @@ interface WorkspaceRouteRouteChildren {
   WorkspaceWorkspaceApprovalGateIndexRoute: typeof WorkspaceWorkspaceApprovalGateIndexRoute
   WorkspaceWorkspaceAuditLogIndexRoute: typeof WorkspaceWorkspaceAuditLogIndexRoute
   WorkspaceWorkspaceDesktopSyncIndexRoute: typeof WorkspaceWorkspaceDesktopSyncIndexRoute
-  WorkspaceWorkspaceEmailTemplateIndexRoute: typeof WorkspaceWorkspaceEmailTemplateIndexRoute
   WorkspaceWorkspacePolicyIndexRoute: typeof WorkspaceWorkspacePolicyIndexRoute
   WorkspaceWorkspaceSettingsIndexRoute: typeof WorkspaceWorkspaceSettingsIndexRoute
   WorkspaceWorkspaceTasksIndexRoute: typeof WorkspaceWorkspaceTasksIndexRoute
@@ -534,8 +513,6 @@ const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceWorkspaceAuditLogIndexRoute: WorkspaceWorkspaceAuditLogIndexRoute,
   WorkspaceWorkspaceDesktopSyncIndexRoute:
     WorkspaceWorkspaceDesktopSyncIndexRoute,
-  WorkspaceWorkspaceEmailTemplateIndexRoute:
-    WorkspaceWorkspaceEmailTemplateIndexRoute,
   WorkspaceWorkspacePolicyIndexRoute: WorkspaceWorkspacePolicyIndexRoute,
   WorkspaceWorkspaceSettingsIndexRoute: WorkspaceWorkspaceSettingsIndexRoute,
   WorkspaceWorkspaceTasksIndexRoute: WorkspaceWorkspaceTasksIndexRoute,

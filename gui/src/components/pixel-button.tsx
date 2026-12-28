@@ -15,6 +15,9 @@ const variants = {
     'border-transparent bg-transparent text-muted-foreground shadow-none hover:bg-muted hover:text-foreground dark:border-transparent dark:bg-transparent dark:text-muted-foreground dark:shadow-none',
 } as const;
 
+export const tombolKotak =
+  'inline-flex size-8 shrink-0 items-center justify-center rounded border-2 border-slate-900 bg-card text-muted-foreground shadow-[2px_2px_0_#0f172a] transition hover:translate-x-px hover:translate-y-px hover:bg-muted hover:text-foreground hover:shadow-[1px_1px_0_#0f172a] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600 disabled:pointer-events-none disabled:opacity-50 dark:border-slate-400 dark:shadow-[2px_2px_0_#94a3b8] dark:hover:shadow-[1px_1px_0_#94a3b8]';
+
 type ButtonProps = {
   className?: string;
   children?: ReactNode;
