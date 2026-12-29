@@ -8,7 +8,7 @@ import {
 } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 
-export type SyncStatus = 'success' | 'pending';
+export type SyncStatus = 'success' | 'pending' | 'failed';
 
 export type SyncLogEntry = {
   id: string;
@@ -26,11 +26,13 @@ export type SyncLogEntry = {
 const statusStyles: Record<SyncStatus, string> = {
   success: 'text-emerald-700 dark:text-emerald-300',
   pending: 'text-amber-700 dark:text-amber-300',
+  failed: 'text-red-700 dark:text-red-300',
 };
 
 const statusLabels: Record<SyncStatus, string> = {
   success: 'Berhasil',
   pending: 'Menunggu Gate',
+  failed: 'Gagal',
 };
 
 export function SyncLogTable({ entries }: { entries: SyncLogEntry[] }) {

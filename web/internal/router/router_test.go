@@ -60,6 +60,7 @@ func newTestApp(t *testing.T) *fiber.App {
 		Roles:          roles,
 		Invites:        repository.NewInMemoryInviteRepositoryWithUsers(users, roles),
 		Sessions:       repository.NewInMemorySessionRepository(),
+		DesktopSync:    repository.NewInMemoryDesktopSyncRepository(),
 		SessionTTL:     time.Hour,
 		DefaultStoreID: "00000000-0000-4000-8000-000000000001",
 	})

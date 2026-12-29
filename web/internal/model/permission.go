@@ -13,6 +13,7 @@ var PermissionCatalog = []Permission{
 	{Key: "task.manage", Description: "Jalankan dan kelola agent task"},
 	{Key: "approval.decide", Description: "Putuskan approval gate"},
 	{Key: "audit.read", Description: "Lihat audit log"},
+	{Key: "desktop.sync", Description: "Sinkronkan sumber lokal desktop dengan workspace"},
 }
 
 // SystemRole is a built-in RBAC role definition seeded per store.
@@ -30,7 +31,7 @@ var SystemRoles = []SystemRole{
 		Permissions: []string{
 			"workspace.manage", "user.manage", "role.manage", "invite.manage",
 			"transaction.read", "transaction.write", "task.manage",
-			"approval.decide", "audit.read",
+			"approval.decide", "audit.read", "desktop.sync",
 		},
 	},
 	{

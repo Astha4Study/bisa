@@ -13,6 +13,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 
 	"bisa/internal/config"
+	"bisa/internal/database"
 	"bisa/internal/repository"
 	"bisa/internal/router"
 )
@@ -50,6 +51,19 @@ func main() {
 		log.Fatalf("connect to PostgreSQL: %v", err)
 	}
 
+	// Apply pending SQL migrations at startup so the API schema always matches
+	// the code (e.g. desktop sync tables), without a separate migrate step.
+	migrationsDir := strings.TrimSpace(os.Getenv("MIGRATIONS_DIR"))
+	if migrationsDir == "" {
+		migrationsDir = "./migrations"
+	}
+	if applied, err := database.Run(startupCtx, db, migrationsDir); err != nil {
+		cancelStartup()
+		log.Fatalf("apply migrations: %v", err)
+	} else if applied > 0 {
+		log.Printf("applied %d pending migration(s)", applied)
+	}
+
 	storeID, err := ensureDevelopmentStore(startupCtx, db)
 	if err == nil {
 		err = ensureUserAvatarColumn(startupCtx, db)
@@ -65,6 +79,7 @@ func main() {
 		Roles:          repository.NewPostgresRoleRepository(db),
 		Invites:        repository.NewPostgresInviteRepository(db),
 		Sessions:       repository.NewPostgresSessionRepository(db),
+		DesktopSync:    repository.NewPostgresDesktopSyncRepository(db),
 		SessionTTL:     cfg.SessionTTL,
 		DefaultStoreID: storeID,
 	})

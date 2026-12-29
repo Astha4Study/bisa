@@ -1,4 +1,4 @@
-import { ChevronRightIcon, HandIcon, LockIcon, ShieldCheckIcon, XIcon } from "lucide-react";
+import { ChevronRightIcon, HandIcon, LockIcon, ShieldCheckIcon, TimerIcon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import approvalIllustration from "@/assets/illustration/approval-illustration.png";
 import { ButtonDanger, ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
@@ -6,6 +6,7 @@ import { Badge, Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { validateGateDecision } from "@/lib/gate";
 import { permissionsFor, type PeranAktif } from "@/lib/rbac";
+import { cn } from "@/lib/utils";
 
 // 'PIN' = kartu sudah disetujui di antrean dan menunggu PIN Owner.
 type StatusTiket = "Menunggu" | "PIN" | "Setujui" | "Tolak";
@@ -64,6 +65,19 @@ function formatSisa(detik: number) {
   return `${menit}:${String(sisa).padStart(2, "0")}`;
 }
 
+function toneHeader(status: StatusTiket) {
+  switch (status) {
+    case "Setujui":
+      return "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200";
+    case "Tolak":
+      return "bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-200";
+    case "PIN":
+      return "bg-blue-50 text-blue-800 dark:bg-blue-950/40 dark:text-blue-200";
+    default:
+      return "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200";
+  }
+}
+
 function badgeTone(status: StatusTiket) {
   switch (status) {
     case "Setujui":
@@ -107,6 +121,13 @@ export function ApprovalGate({ role }: { role: PeranAktif }) {
     setLangkah("antrean");
     setError("Sesi PIN kedaluwarsa. Kartu dikembalikan ke antrean.");
   }, [langkah, menungguPin.length, sisaDetik]);
+
+  // Antrean Approval Gate kosong: otomatis pindah ke keputusan PIN Owner.
+  useEffect(() => {
+    if (langkah === "antrean" && menunggu.length === 0 && menungguPin.length > 0) {
+      setLangkah("pin");
+    }
+  }, [langkah, menunggu.length, menungguPin.length]);
 
   // Setujui satu kartu: pindah ke langkah PIN, lompat otomatis bila antrean habis.
   function setujui(id: string) {
@@ -185,55 +206,61 @@ export function ApprovalGate({ role }: { role: PeranAktif }) {
 
   function kartu(t: Tiket, mode: "antrean" | "pin") {
     return (
-      <article className="flex flex-col gap-4 px-4 py-4 sm:px-5 sm:py-5" key={t.id}>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2 font-label text-xs text-muted-foreground">
-            <span>{t.agent}</span>
-            <span>•</span>
-            <span>{t.waktu}</span>
+      <article className="flex flex-col justify-between overflow-hidden rounded-md border bg-card" key={t.id}>
+        <div>
+          <div className={cn("flex items-center justify-between gap-2 border-b px-4 py-2", toneHeader(t.status))}>
+            <span className="inline-flex items-center gap-1.5">
+              <TimerIcon className="size-3.5" />
+              <span className="font-label text-xs">{t.agent}</span>
+            </span>
+            <span className="font-label text-xs tabular-nums">{t.waktu}</span>
           </div>
+
+          <div className="flex flex-col gap-3 p-4">
+            <div className="flex flex-col gap-1">
+              <span className="font-label text-xs text-amber-700 dark:text-amber-400">{t.pemicu}</span>
+              <h3 className="font-title text-sm font-semibold tracking-tight text-foreground">{t.title}</h3>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 rounded-sm border bg-muted/40 p-3">
+              <div className="flex flex-col gap-0.5">
+                <span className="font-label text-xs text-muted-foreground">{t.primary.label}</span>
+                <span className="font-sans text-sm font-medium text-foreground tabular-nums">{t.primary.value}</span>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <span className="font-label text-xs text-muted-foreground">{t.secondary.label}</span>
+                <span className="font-sans text-sm text-foreground">{t.secondary.value}</span>
+              </div>
+            </div>
+
+            <div className="rounded-sm border bg-muted/40 px-3 py-2">
+              <span className="font-label text-xs text-muted-foreground">Jejak Penalaran</span>
+              <p className="font-mono text-xs text-foreground">{t.penalaran}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/20 px-4 py-3">
           <Badge tone={badgeTone(t.status)}>{labelStatus[t.status]}</Badge>
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <span className="font-label text-xs text-amber-700 dark:text-amber-400">{t.pemicu}</span>
-          <h3 className="font-title text-base font-semibold tracking-tight text-foreground">{t.title}</h3>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-md border bg-muted/40 px-3 py-2">
-            <span className="font-label text-xs text-muted-foreground">{t.primary.label}</span>
-            <p className="font-title text-sm font-semibold text-foreground tabular-nums">{t.primary.value}</p>
-          </div>
-          <div className="rounded-md border bg-muted/40 px-3 py-2">
-            <span className="font-label text-xs text-muted-foreground">{t.secondary.label}</span>
-            <p className="font-title text-sm font-semibold text-foreground">{t.secondary.value}</p>
-          </div>
-        </div>
-
-        <div className="rounded-md border bg-muted/40 px-3 py-2">
-          <span className="font-label text-xs text-muted-foreground">Jejak Penalaran</span>
-          <p className="font-mono text-xs text-foreground">{t.penalaran}</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {mode === "antrean" ? (
-            <>
-              <ButtonSecondary disabled={!izin.canApproveGate} onClick={() => tolak(t.id)}>
+          <div className="flex flex-wrap items-center gap-2">
+            {mode === "antrean" ? (
+              <>
+                <ButtonSecondary disabled={!izin.canApproveGate} onClick={() => tolak(t.id)}>
+                  <XIcon className="size-4" />
+                  Tolak
+                </ButtonSecondary>
+                <ButtonPrimary disabled={!izin.canApproveGate} onClick={() => setujui(t.id)}>
+                  <ShieldCheckIcon className="size-4" />
+                  Setujui
+                </ButtonPrimary>
+              </>
+            ) : (
+              <ButtonDanger onClick={() => batalkan(t.id)}>
                 <XIcon className="size-4" />
-                Tolak
-              </ButtonSecondary>
-              <ButtonPrimary disabled={!izin.canApproveGate} onClick={() => setujui(t.id)}>
-                <ShieldCheckIcon className="size-4" />
-                Setujui
-              </ButtonPrimary>
-            </>
-          ) : (
-            <ButtonDanger onClick={() => batalkan(t.id)}>
-              <XIcon className="size-4" />
-              Batalkan
-            </ButtonDanger>
-          )}
+                Batalkan
+              </ButtonDanger>
+            )}
+          </div>
         </div>
       </article>
     );
@@ -296,10 +323,10 @@ export function ApprovalGate({ role }: { role: PeranAktif }) {
       {error ? <p className="border-b bg-red-50 px-4 py-3 font-sans text-sm text-red-700 sm:px-5 dark:bg-red-950/40 dark:text-red-300">{error}</p> : null}
 
       {langkah === "antrean" ? (
-        <div className="flex flex-col divide-y">{menunggu.map((t) => kartu(t, "antrean"))}</div>
+        <div className="grid grid-cols-1 gap-4 p-4 sm:p-5 md:grid-cols-2">{menunggu.map((t) => kartu(t, "antrean"))}</div>
       ) : (
         <div className="flex flex-col">
-          <div className="flex flex-col divide-y">{menungguPin.map((t) => kartu(t, "pin"))}</div>
+          <div className="grid grid-cols-1 gap-4 p-4 sm:p-5 md:grid-cols-2">{menungguPin.map((t) => kartu(t, "pin"))}</div>
           <div className="flex flex-wrap items-end justify-between gap-3 border-t bg-muted/40 px-4 py-4 sm:px-5">
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="font-title text-sm font-semibold text-foreground">{menungguPin.length} tiket menunggu PIN</span>

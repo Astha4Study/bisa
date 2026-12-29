@@ -234,13 +234,13 @@ export function AppShell({ role, namaUsaha, namaPengguna, emailPengguna, avatarP
                 </ButtonPrimary>
               ) : (
                 <DropdownMenu>
-                  <DropdownMenuTrigger render={<button aria-label="Menu pengguna" className={tombolIkon} type="button" />}>
-                    <img alt="Avatar profil akun" className="size-7 rounded-full border bg-muted/40 object-cover" height={32} src={avatarTampil} width={32} />
+                  <DropdownMenuTrigger render={<button aria-label="Menu pengguna" className={tombolKotak} type="button" />}>
+                    <img alt="Avatar profil akun" className="size-full rounded-xs object-cover" height={32} src={avatarTampil} width={32} />
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-60 rounded font-sans">
+                  <DropdownMenuContent align="end" className="w-60 rounded font-sans" sideOffset={8}>
                     <DropdownMenuGroup>
                       <DropdownMenuLabel className="pointer-events-none flex items-center gap-2">
-                        <img alt="" className="size-8 shrink-0 rounded-full border bg-muted/40 object-cover" height={32} src={avatarTampil} width={32} />
+                        <img alt="" className="size-8 shrink-0 rounded-sm border bg-muted/40 object-cover" height={32} src={avatarTampil} width={32} />
                         <span className="min-w-0">
                           <span className="block truncate font-medium text-foreground">{namaTampil}</span>
                           <span className="block truncate text-xs text-muted-foreground">{emailTampil}</span>

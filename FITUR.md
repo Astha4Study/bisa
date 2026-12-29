@@ -3,6 +3,10 @@
 - Login email & password dengan sesi bearer token dan logout.
 - Login dan registrasi via Google OAuth.
 - Login Google dari Tauri lewat browser lalu sesi dikirim ke desktop via deep link bisa://.
+- Login GUI ala Docker Desktop: progres 4 langkah (buka browser, menunggu, verifikasi, terhubung).
+- GUI mendorong sumber, jumlah baris & log sinkron ke /api/v1/desktop/* saat login dan pilih file.
+- Web tetap menampilkan data meski GUI tutup; sumber disegarkan otomatis, Tambah Database localhost ada.
+- Status desktop terhubung diambil dari data akun; tombol Sinkronkan Sekarang tidak muncul lagi saat reload.
 - Registrasi mandiri hanya untuk pemilik usaha; usaha & workspace baru dibuat otomatis.
 - Staf mendaftar lewat undangan email yang cocok dan menunggu persetujuan owner sebelum akses workspace.
 - Email yang sudah terdaftar tidak dapat diundang atau dipakai mendaftar sebagai staf.
@@ -27,6 +31,7 @@
 - Tombol Edit di kartu identitas mengubah nama, jenis, dan alamat usaha; status perangkat, agen, enkripsi otomatis.
 - Kartu Hak Akses di web hanya menampilkan staf dan undangan dari server; tambah/undang staf dilakukan di GUI desktop.
 - Approval Gate dua langkah: Setujui memindahkan kartu ke Keputusan PIN Owner, Tolak menolak tiket.
+- Tiket Approval Gate GUI tampil grid 2 kolom; antrean kosong otomatis pindah ke langkah Keputusan PIN Owner.
 - Panel PIN terbuka otomatis saat antrean Ditahan habis; Batalkan Semua (danger) mengembalikan kartu.
 - Tiap kartu di langkah PIN punya tombol Batalkan sendiri; langkah kosong terkunci dan tidak bisa dibuka.
 - Persetujuan massal memakai alert dialog untuk memasukkan PIN Owner (Enter untuk konfirmasi).
@@ -35,6 +40,11 @@
 - Owner GUI dapat melihat, menyetujui, atau menolak antrean staf yang meminta bergabung.
 - Kartu aturan gate di web hanya-baca dengan bahasa awam dan penanda "perlu dicek" atau "Aman".
 - Kartu jembatan desktop menampilkan "Belum terhubung" bila desktop belum dipasangkan, tanpa data palsu.
+- Folder Mapping & Log Sinkronisasi web membaca /desktop/sources dan /desktop/logs, bukan data contoh.
+- Error chat tampil sebagai kartu pemberitahuan ala aplikasi AI dengan ikon, judul kontekstual, saran, dan tombol Coba lagi pixel.
+- Jembatan desktop web menampilkan nama perangkat; tombol Sinkronkan Sekarang hilang setelah sinkron dan muncul lagi setelah login baru.
+- EngineCard GUI memakai ilustrasi lokal + animasi GSAP sama seperti web, port & PID nyata, latensi dan waktu sinkron dinamis.
+- Tombol Jeda Watcher pindah ke header; telemetri menghitung baris SQLite/CSV aktif; filter log polos tanpa uppercase.
 - Setelah tombol Unduh .exe di workspace diklik, tombol itu hilang dan status unduh disimpan di browser.
 - Jumlah sumber kasir lokal dihitung dari data sumber; tampil "Belum ada sumber" bila kosong.
 - Tombol Tambah Database membuka dialog MySQL/PostgreSQL/SQLite dengan host, port, dan nama database.
@@ -72,6 +82,8 @@
 - Menu sidebar Pengaturan berisi Pengaturan Policy; ikon gear di footer mengarah ke /workspace/settings.
 - Jenis usaha di onboarding dan tab Profil memakai sumber opsi yang sama: Ritel/Toko, Jasa/Layanan, atau tulis sendiri.
 - Halaman Folder & Database mengikuti k.html: bridge console, telemetri, folder lokal, dan log sinkronisasi.
+- Form Tambah Folder default ke root C:\; dialog dibuka dari path aktif; tombol Simpan saja, Batal menempel di tombol Tambah Folder.
+- Pilih File membuka dialog multi-pilih khusus file data, path folder terkunci otomatis, file bisa dicentang, kartu sumber gaya web.
 - Tambah Folder (owner & admin) memilih folder lalu tiap file di dalamnya jadi kartu sumber; staff tidak bisa.
 - Halaman Chat Agent memanggil API Golang /api/v1/chat ke Kenari dengan pilihan model lewat select.
 - Chat Agent memakai streaming SSE dari API Golang ke model Kenari.
@@ -87,3 +99,6 @@
 - Chip saran seperti Ringkas omzet penjualan.csv dapat diklik untuk mengirim prompt.
 - Sesi login bertahan 30 hari di backend; Ingat saya di web menyimpan sesi di localStorage atau sessionStorage.
 - Tombol switcher tema dan ikon header memakai gaya kotak pixel border-2 dengan warna netral seperti semula.
+- Policy GUI: Hak Akses & Peran menyatukan anggota, undangan, dan permintaan bergabung; tombol Tambah Staff membuka baris email.
+- Log sinkronisasi tersimpan nyata di SQLite (tambah/hapus/aktif/sinkron), kartu sumber menampilkan schema dan jumlah baris asli.
+- Saat log kosong, tabel log diisi otomatis dari sumber yang terkoneksi; file Excel dibaca nyata untuk nama sheet dan jumlah baris.

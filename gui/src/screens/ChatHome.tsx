@@ -1,9 +1,9 @@
-import { ArrowUpIcon, BotIcon, ChevronDownIcon, ChevronUpIcon, CircleCheckIcon, LayersIcon, Link2OffIcon, LogInIcon, PaperclipIcon, ShieldCheckIcon, SparklesIcon, SquareIcon, TerminalIcon } from "lucide-react";
+import { ArrowUpIcon, BotIcon, ChevronDownIcon, ChevronUpIcon, CircleCheckIcon, LayersIcon, Link2OffIcon, LogInIcon, PaperclipIcon, RefreshCwIcon, ShieldCheckIcon, SparklesIcon, SquareIcon, TerminalIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import avatarAgen from "@/assets/illustration/agent-owner.png";
 import belumLoginIllustration from "@/assets/illustration/belum-login-illustration.png";
 import { Markdown } from "@/components/Markdown";
-import { ButtonDanger, ButtonPrimary } from "@/components/pixel-button";
+import { ButtonDanger, ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { isTauriRuntime } from "@/lib/api";
 import { chatModelsRequest, chatStreamRequest } from "@/lib/api";
@@ -217,14 +217,39 @@ function TurnAgen({ turn, tampilkanThinking, onSetuju, onRetry }: { turn: Turn; 
           </div>
         ) : null}
 
-        {turn.error ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 font-sans text-xs text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-            <span>{turn.error}</span>
-            <button className="rounded-sm border border-red-300 bg-card px-2 py-1 font-label text-[11px] text-red-700 hover:bg-red-100 dark:border-red-700 dark:text-red-300" onClick={() => onRetry(turn.userText)} type="button">
-              Coba lagi
-            </button>
-          </div>
-        ) : null}
+        {turn.error ? (() => {
+          const pesan = turn.error.toLowerCase();
+          const judul = pesan.includes("limit") || pesan.includes("kuota") || pesan.includes("token")
+            ? "Batas pemakaian tercapai"
+            : pesan.includes("model")
+              ? "Model tidak tersedia"
+              : "Terjadi kendala";
+          const saran = pesan.includes("limit") || pesan.includes("kuota") || pesan.includes("token")
+            ? "Tunggu beberapa saat atau pilih model lain, lalu coba lagi."
+            : "Coba lagi beberapa saat lagi atau pilih model lain.";
+          return (
+            <div className="flex items-start gap-3 rounded-xl border border-amber-200/80 bg-amber-50/60 p-3.5 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/25 sm:p-4">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+                <TriangleAlertIcon className="size-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="font-title text-sm font-semibold text-foreground">{judul}</p>
+                <p className="mt-0.5 text-pretty font-sans text-xs leading-relaxed text-muted-foreground">
+                  {turn.error}
+                </p>
+                <p className="mt-1 text-pretty font-sans text-xs leading-relaxed text-muted-foreground/80">{saran}</p>
+              </div>
+              <ButtonSecondary
+                className="shrink-0 gap-1.5 px-3 py-1.5 text-xs"
+                onClick={() => onRetry(turn.userText)}
+                type="button"
+              >
+                <RefreshCwIcon className="size-3.5" />
+                Coba lagi
+              </ButtonSecondary>
+            </div>
+          );
+        })() : null}
       </div>
     </div>
   );
@@ -318,6 +343,7 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
   const threadRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const resetAwal = useRef(true);
+  const convBaruRef = useRef<number | null>(null);
 
   function resetChat() {
     setTurns([]);
@@ -336,6 +362,11 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
   const convNum = conversationId && /^\d+$/.test(conversationId) ? Number(conversationId) : null;
   useEffect(() => {
     if (convNum == null || guest) return;
+    // percakapan yang baru dibuat dari kirim pesan sudah punya giliran berjalan; jangan timpa riwayat
+    if (convBaruRef.current === convNum) {
+      convBaruRef.current = null;
+      return;
+    }
     void muatRiwayatChat(convNum).then((rows) => {
       const hasil: Turn[] = [];
       let id = 1;
@@ -382,6 +413,7 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
     if (convId == null) {
       const judul = bersih.length > 42 ? `${bersih.slice(0, 42)}…` : bersih;
       convId = await buatPercakapan(judul);
+      convBaruRef.current = convId;
       onConversationCreated?.(convId, judul);
     }
     void simpanChat(convId, "user", bersih);

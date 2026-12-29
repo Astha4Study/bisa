@@ -5,15 +5,21 @@ import {
   WifiIcon,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { telemetriEngine } from './desktop-sync-data';
+import { buatTelemetriEngine } from './desktop-sync-data';
 
 const ikonTelemetri = [WifiIcon, DatabaseIcon, ClockIcon, ShieldCheckIcon];
 
-export function EngineTelemetryStrip() {
+export function EngineTelemetryStrip({
+  totalBaris,
+  sumberAktif,
+}: {
+  totalBaris: number;
+  sumberAktif: number;
+}) {
   return (
     <Card>
       <div className="grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
-        {telemetriEngine.map((item, i) => {
+        {buatTelemetriEngine(totalBaris, sumberAktif).map((item, i) => {
           const Icon = ikonTelemetri[i] ?? WifiIcon;
           return (
             <div className="flex flex-col gap-1 px-4 py-3.5" key={item.label}>

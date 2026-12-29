@@ -145,6 +145,7 @@ export async function register(input: {
     method: 'POST',
     body: JSON.stringify(input),
   });
+  resetDeviceConnection();
   saveSession(session);
   clearRegisterDraft();
   return session;
@@ -161,6 +162,7 @@ export async function login(
     method: 'POST',
     body: JSON.stringify(input),
   });
+  resetDeviceConnection();
   saveSession(session, remember);
   return session;
 }
@@ -320,6 +322,7 @@ export async function completeGoogleLogin(token: string): Promise<Session> {
       plan: store.plan,
     },
   };
+  resetDeviceConnection();
   saveSession(session);
   return session;
 }
@@ -356,7 +359,14 @@ export function saveSession(session: Session, remember?: boolean): void {
   other.removeItem(SESSION_KEY);
   target.setItem(TOKEN_KEY, session.token);
   target.setItem(SESSION_KEY, JSON.stringify(session));
+  // DEVICE_KEY tidak dihapus di sini: saveSession juga dipanggil saat refresh
+  // sesi (/auth/me). Reset hanya dilakukan saat login/registrasi baru.
   emitSessionChange();
+}
+
+/** Login baru di perangkat/browser ini wajib sinkron ulang. */
+export function resetDeviceConnection(): void {
+  localStorage.removeItem(DEVICE_KEY);
 }
 
 function readSessionItem(key: string): string | null {
@@ -391,6 +401,11 @@ export function clearSession(): void {
 // shortcut: pairing desktop belum diverifikasi server; ganti ke status dari API saat endpoint device tersedia.
 export function isDeviceConnected(): boolean {
   return localStorage.getItem(DEVICE_KEY) === '1';
+}
+
+export function markDeviceConnected(): void {
+  localStorage.setItem(DEVICE_KEY, '1');
+  emitSessionChange();
 }
 
 // shortcut: status unduh hanya catatan lokal browser; ganti ke endpoint unduhan saat tersedia.
@@ -442,4 +457,45 @@ export async function revokeDevice(id: string): Promise<void> {
   return apiRequest<void>(`/api/v1/devices/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
+}
+
+export type DesktopSource = {
+  id: string;
+  folder: string;
+  file_name: string;
+  file_path: string;
+  kind: string;
+  schema: string;
+  rows: number;
+  enabled: boolean;
+  updated_at: string;
+};
+
+export type DesktopSyncLog = {
+  id: string;
+  source: string;
+  folder: string;
+  change: string;
+  detail: string;
+  status: string;
+  duration_ms: number;
+  size_bytes: number;
+  created_at: string;
+};
+
+export async function listDesktopSources(): Promise<DesktopSource[]> {
+  return apiRequest<DesktopSource[]>('/api/v1/desktop/sources');
+}
+
+export async function saveDesktopSources(
+  sources: Omit<DesktopSource, 'updated_at'>[],
+): Promise<DesktopSource[]> {
+  return apiRequest<DesktopSource[]>('/api/v1/desktop/sources', {
+    method: 'POST',
+    body: JSON.stringify({ sources }),
+  });
+}
+
+export async function listDesktopLogs(): Promise<DesktopSyncLog[]> {
+  return apiRequest<DesktopSyncLog[]>('/api/v1/desktop/logs');
 }

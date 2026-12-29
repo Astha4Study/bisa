@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatHome } from './ChatHome';
 
@@ -171,6 +172,50 @@ describe('ChatHome k3', () => {
     await user.click(screen.getByRole('button', { name: /ringkas omzet penjualan\.csv/i }));
     expect(await screen.findByText('balasan dari model')).toBeInTheDocument();
     expect(screen.getByText('Ringkas omzet dari penjualan.csv')).toBeInTheDocument();
+  });
+
+  it('tetap menampilkan giliran agen saat percakapan baru dibuat', async () => {
+    let lepasStream: (() => void) | null = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/api/v1/chat/stream')) {
+          return new Promise<Response>((resolve) => {
+            lepasStream = () =>
+              resolve(
+                new Response(
+                  sseEvents.map((e) => `data: ${e}\n\n`).join(''),
+                  { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+                ),
+              );
+          });
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify({ success: false }), { status: 404 }),
+        );
+      }),
+    );
+    function Harness() {
+      const [conv, setConv] = useState<string | null>(null);
+      return (
+        <ChatHome
+          conversationId={conv}
+          onConversationCreated={(id) => setConv(String(id))}
+        />
+      );
+    }
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.type(
+      screen.getByPlaceholderText('Tanya tentang penjualan atau stok...'),
+      'halo',
+    );
+    await user.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText('Memproses • 0 tool call')).toBeInTheDocument();
+    await waitFor(() => expect(lepasStream).not.toBeNull());
+    lepasStream!();
+    expect(await screen.findByText('balasan dari model')).toBeInTheDocument();
   });
 });
 

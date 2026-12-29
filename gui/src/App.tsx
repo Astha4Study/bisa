@@ -1,6 +1,4 @@
-import { useEffect, useState } from 'react';
-import { Logo } from '@/components/logo';
-import { ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
+import { useEffect, useRef, useState } from 'react';
 import {
   type ApiSession,
   clearSession,
@@ -14,6 +12,8 @@ import {
   registerDeviceRequest,
   storeSession,
 } from '@/lib/api';
+import { sinkronkanDesktopKeServer } from '@/lib/desktop-sync-bridge';
+import { LoginProgress, type LoginStep } from '@/screens/LoginProgress';
 import { LoginScreen } from '@/screens/LoginScreen';
 import { Workspace } from '@/screens/Workspace';
 
@@ -35,6 +35,20 @@ function namaPerangkatDesktop(): string {
   return `BISA Desktop • ${os}`;
 }
 
+async function daftarkanPerangkatDesktop(): Promise<void> {
+  let nama = namaPerangkatDesktop();
+  if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      const host = (await invoke<string>('get_device_name')).trim();
+      if (host) nama = host;
+    } catch {
+      // pakai nama cadangan bila command gagal
+    }
+  }
+  await registerDeviceRequest(nama, 'desktop').catch(() => undefined);
+}
+
 function extractToken(urls: string[]): string | null {
   for (const raw of urls) {
     try {
@@ -51,6 +65,17 @@ export function App() {
   const [session, setSession] = useState<ApiSession | null>(null);
   const [tampilan, setTampilan] = useState<Tampilan>('workspace');
   const [galat, setGalat] = useState('');
+  const [loginStep, setLoginStep] = useState<LoginStep>('membuka');
+  const masukTimer = useRef<number | null>(null);
+
+  function bersihkanTimerLogin() {
+    if (masukTimer.current !== null) {
+      window.clearTimeout(masukTimer.current);
+      masukTimer.current = null;
+    }
+  }
+
+  useEffect(() => bersihkanTimerLogin, []);
 
   useEffect(() => {
     const token = getToken();
@@ -70,9 +95,8 @@ export function App() {
         storeSession(fresh);
         setSession(fresh);
         if (isTauriRuntime()) {
-          void registerDeviceRequest(namaPerangkatDesktop(), 'desktop').catch(
-            () => undefined,
-          );
+          void daftarkanPerangkatDesktop();
+          void sinkronkanDesktopKeServer();
         }
       })
       .catch(() => {
@@ -89,6 +113,10 @@ export function App() {
     let unlisten: (() => void) | undefined;
 
     async function terimaToken(token: string) {
+      bersihkanTimerLogin();
+      setGalat('');
+      setTampilan('menunggu');
+      setLoginStep('memverifikasi');
       try {
         const me = await meWithToken(token);
         const next: ApiSession = {
@@ -100,15 +128,19 @@ export function App() {
         storeSession(next);
         setSession(next);
         setGalat('');
-        setTampilan('workspace');
-        void registerDeviceRequest(namaPerangkatDesktop(), 'desktop').catch(
-          () => undefined,
-        );
+        setLoginStep('terhubung');
+        await daftarkanPerangkatDesktop();
+        void sinkronkanDesktopKeServer();
+        masukTimer.current = window.setTimeout(() => {
+          masukTimer.current = null;
+          setTampilan('workspace');
+        }, 450);
       } catch {
         clearSession();
         setGalat(
           'Token login tidak valid atau kedaluwarsa. Silakan buka ulang halaman login.',
         );
+        setLoginStep('menunggu');
         setTampilan('menunggu');
       }
     }
@@ -138,17 +170,22 @@ export function App() {
       setTampilan('login');
       return;
     }
+    bersihkanTimerLogin();
     setGalat('');
     setTampilan('menunggu');
+    setLoginStep('membuka');
     try {
       const { openUrl } = await import('@tauri-apps/plugin-opener');
       await openUrl(WEB_LOGIN_URL);
+      setLoginStep((prev) => (prev === 'membuka' ? 'menunggu' : prev));
     } catch {
       setGalat('Tidak dapat membuka browser. Jalankan ulang atau buka manual.');
+      setLoginStep('menunggu');
     }
   }
 
   async function handleLogout() {
+    bersihkanTimerLogin();
     await logoutRequest().catch(() => undefined);
     clearSession();
     setSession(null);
@@ -170,42 +207,16 @@ export function App() {
 
   if (tampilan === 'menunggu') {
     return (
-      <div className="bg-grid flex min-h-screen items-center justify-center px-4 py-8 sm:py-10">
-        <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-lg border bg-card p-5 text-center shadow-sm sm:p-6">
-          <Logo />
-          <h1 className="font-title text-fluid-page font-semibold tracking-tight text-foreground">
-            Menunggu login di browser…
-          </h1>
-          <p className="font-sans text-sm text-muted-foreground">
-            Selesaikan login di halaman web BISA yang terbuka di browser. Setelah
-            berhasil, sesi akan otomatis dikirim kembali ke aplikasi desktop ini.
-          </p>
-          {galat ? (
-            <p
-              className="rounded-sm border border-red-300 bg-red-50 px-3 py-2 font-sans text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
-              role="alert"
-            >
-              {galat}
-            </p>
-          ) : null}
-          <div className="mt-1 flex w-full flex-col gap-2">
-            <ButtonPrimary
-              className="w-full"
-              onClick={() => void bukaLoginBrowser()}
-              type="button"
-            >
-              Buka ulang halaman login
-            </ButtonPrimary>
-            <ButtonSecondary
-              className="w-full"
-              onClick={() => setTampilan('workspace')}
-              type="button"
-            >
-              Batalkan
-            </ButtonSecondary>
-          </div>
-        </div>
-      </div>
+      <LoginProgress
+        galat={galat}
+        onCancel={() => {
+          bersihkanTimerLogin();
+          setGalat('');
+          setTampilan('workspace');
+        }}
+        onOpenAgain={() => void bukaLoginBrowser()}
+        step={loginStep}
+      />
     );
   }
 

@@ -1,68 +1,118 @@
-import { useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import {
   SyncLogTable,
   type SyncLogEntry,
+  type SyncStatus,
 } from '@/components/table/sync-log-table';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  type DesktopSource,
+  type DesktopSyncLog,
+  listDesktopLogs,
+  listDesktopSources,
+} from '@/lib/auth';
 
-const entries: SyncLogEntry[] = [
-  {
-    id: 'SYNC-408',
-    time: '19:44 WIB',
-    date: '24 Des',
-    source: 'kasir_umkm.db',
-    folder: 'C:\\BISA\\pos\\',
-    change: '+14 struk transaksi baru',
-    detail: 'Checksum SHA-256 terverifikasi',
-    status: 'success',
-    duration: '14 ms',
-    size: '42 KB',
-  },
-  {
-    id: 'SYNC-407',
-    time: '19:30 WIB',
-    date: '24 Des',
-    source: 'laporan_penjualan.xlsx',
-    folder: 'D:\\Toko\\Rekap\\',
-    change: 'Pembaruan stok daging & mie',
-    detail: 'Sheet Harian & Stok dibaca ulang',
-    status: 'success',
-    duration: '28 ms',
-    size: '118 KB',
-  },
-  {
-    id: 'SYNC-406',
-    time: '19:00 WIB',
-    date: '24 Des',
-    source: 'faktur_pemasok.db',
-    folder: 'C:\\BISA\\faktur\\',
-    change: 'Cek jatuh tempo 12 faktur',
-    detail: '3 tagihan masuk antrean pengingat',
-    status: 'success',
-    duration: '19 ms',
-    size: '26 KB',
-  },
-  {
-    id: 'SYNC-405',
-    time: '16:15 WIB',
-    date: '24 Des',
-    source: 'kasir_umkm.db',
-    folder: 'C:\\BISA\\pos\\',
-    change: 'Deteksi anomali struk #TRX-892',
-    detail: 'Diteruskan ke Approval Gate Owner',
-    status: 'pending',
-    duration: '16 ms',
-    size: '38 KB',
-  },
-];
+function formatUkuran(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
-const sources = Array.from(new Set(entries.map((entry) => entry.source)));
+function statusDari(nilai: string): SyncStatus {
+  if (nilai === 'Gagal') return 'failed';
+  if (nilai === 'Menunggu Gate') return 'pending';
+  return 'success';
+}
+
+function mapLog(log: DesktopSyncLog): SyncLogEntry {
+  const dt = new Date(log.created_at);
+  const valid = !Number.isNaN(dt.getTime());
+  return {
+    id: log.id,
+    time: valid
+      ? dt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+      : '-',
+    date: valid
+      ? dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
+      : '-',
+    source: log.source,
+    folder: log.folder,
+    change: log.change,
+    detail: log.detail,
+    status: statusDari(log.status),
+    duration: `${log.duration_ms} ms`,
+    size: formatUkuran(log.size_bytes),
+  };
+}
+
+function logDariSumber(sumber: DesktopSource[]): SyncLogEntry[] {
+  return sumber.map((s) => ({
+    id: `sumber-${s.id}`,
+    time: 'Terkoneksi',
+    date: 'Aktif',
+    source: s.file_name,
+    folder: s.folder,
+    change: 'Sumber terhubung',
+    detail: `${s.schema || s.kind || 'Sumber lokal'} • ${s.rows} baris terbaca`,
+    status: 'success',
+    duration: '-',
+    size: '-',
+  }));
+}
 
 export default function RecentSync() {
   const [filter, setFilter] = useState('all');
+  const [logs, setLogs] = useState<SyncLogEntry[]>([]);
+  const [memuat, setMemuat] = useState(true);
+  const [galat, setGalat] = useState('');
+
+  useEffect(() => {
+    let aktif = true;
+    async function muat() {
+      setMemuat(true);
+      setGalat('');
+      try {
+        const [rowsLog, sumber] = await Promise.all([
+          listDesktopLogs(),
+          listDesktopSources().catch(() => [] as DesktopSource[]),
+        ]);
+        if (!aktif) return;
+        const mapped = rowsLog.map(mapLog);
+        const terpakai = new Set(mapped.map((l) => l.source));
+        setLogs([
+          ...mapped,
+          ...logDariSumber(sumber.filter((s) => !terpakai.has(s.file_name))),
+        ]);
+      } catch (error) {
+        if (!aktif) return;
+        setLogs([]);
+        setGalat(
+          error instanceof Error
+            ? error.message
+            : 'Gagal memuat log sinkronisasi.',
+        );
+      } finally {
+        if (aktif) setMemuat(false);
+      }
+    }
+    void muat();
+    return () => {
+      aktif = false;
+    };
+  }, []);
+
+  const sources = useMemo(
+    () => Array.from(new Set(logs.map((entry) => entry.source))),
+    [logs],
+  );
   const visible =
     filter === 'all'
-      ? entries
-      : entries.filter((entry) => entry.source === filter);
+      ? logs
+      : logs.filter((entry) => entry.source === filter);
 
   return (
     <section className="overflow-hidden rounded-lg border bg-card shadow-sm">
@@ -84,7 +134,7 @@ export default function RecentSync() {
             onChange={(event) => setFilter(event.target.value)}
             value={filter}
           >
-            <option value="all">Semua Sumber ({entries.length})</option>
+            <option value="all">Semua Sumber ({logs.length})</option>
             {sources.map((source) => (
               <option key={source} value={source}>
                 {source}
@@ -94,7 +144,29 @@ export default function RecentSync() {
         </div>
       </div>
 
-      <SyncLogTable entries={visible} />
+      {memuat ? (
+        <div className="p-5 lg:p-6">
+          <div className="flex flex-col gap-3">
+            {[1, 2, 3].map((key) => (
+              <Skeleton className="h-12 w-full rounded-sm" key={key} />
+            ))}
+          </div>
+        </div>
+      ) : galat ? (
+        <p
+          className="px-5 py-6 font-sans text-sm text-red-700 dark:text-red-300 lg:px-6"
+          role="alert"
+        >
+          {galat}
+        </p>
+      ) : visible.length === 0 ? (
+        <p className="px-5 py-6 font-sans text-sm text-muted-foreground lg:px-6">
+          Belum ada log sinkronisasi. Sinkronkan dari aplikasi desktop untuk
+          mengirim data ke akun ini.
+        </p>
+      ) : (
+        <SyncLogTable entries={visible} />
+      )}
     </section>
   );
 }

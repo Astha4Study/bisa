@@ -36,7 +36,7 @@ export function Overview({ namaUsaha, role, session = null, onNavigate }: Overvi
               <Badge tone="slate">Peran: {roleLabel(role)}</Badge>
               {session ? <Badge tone="emerald">Terhubung ke backend</Badge> : null}
             </div>
-            <h1 className="break-words font-title text-fluid-page font-semibold tracking-tight text-foreground">{namaUsaha}</h1>
+            <h1 className="wrap-break-word font-title text-fluid-page font-semibold tracking-tight text-foreground">{namaUsaha}</h1>
             <p className="max-w-xl font-sans text-sm text-muted-foreground">Workspace agen AI untuk operasional harian UMKM. Semua data lokal dibaca lewat Local Data Connector yang diizinkan.</p>
             <div className="flex items-center gap-2 font-label text-xs text-muted-foreground">
               <ClockIcon className="size-3.5" />
