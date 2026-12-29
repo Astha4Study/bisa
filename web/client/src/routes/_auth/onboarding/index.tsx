@@ -212,7 +212,7 @@ function RouteComponent() {
 
         {galat ? (
           <p
-            className="rounded-sm border border-red-300 bg-red-50 px-3 py-2 font-sans text-sm text-red-700"
+            className="rounded-sm border border-red-300 bg-red-50 px-3 py-2 font-sans text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
             role="alert"
           >
             {galat}

@@ -4,6 +4,7 @@
 - Login dan registrasi via Google OAuth.
 - Login Google dari Tauri lewat browser lalu sesi dikirim ke desktop via deep link bisa://.
 - Login GUI ala Docker Desktop: progres 4 langkah (buka browser, menunggu, verifikasi, terhubung).
+- Dark mode landing, halaman auth, dan workspace memakai token warna yang sama (card, border, muted, foreground).
 - GUI mendorong sumber, jumlah baris & log sinkron ke /api/v1/desktop/* saat login dan pilih file.
 - Web tetap menampilkan data meski GUI tutup; sumber disegarkan otomatis, Tambah Database localhost ada.
 - Status desktop terhubung diambil dari data akun; tombol Sinkronkan Sekarang tidak muncul lagi saat reload.

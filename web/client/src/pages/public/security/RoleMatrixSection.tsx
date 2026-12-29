@@ -17,13 +17,13 @@ const roles: {
 }[] = [
   {
     label: 'Owner',
-    badge: 'bg-blue-50 text-blue-700',
+    badge: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
     icon: UserStar,
     highlight: true,
   },
   {
     label: 'Staff',
-    badge: 'bg-emerald-50 text-emerald-700',
+    badge: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
     icon: UserCog,
   },
 ];
@@ -36,23 +36,23 @@ const access: Record<
 > = {
   allowed: {
     icon: CheckCircle2,
-    className: 'bg-emerald-50 text-emerald-700',
+    className: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
   },
   primary: {
     icon: ShieldCheck,
-    className: 'bg-blue-50 text-blue-700',
+    className: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
   },
   optional: {
     icon: CheckIcon,
-    className: 'bg-blue-50 text-blue-700',
+    className: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
   },
   denied: {
     icon: CircleSlash,
-    className: 'border border-slate-200 bg-slate-50 text-slate-600',
+    className: 'border border-border bg-muted text-muted-foreground',
   },
   limited: {
     icon: CheckIcon,
-    className: 'bg-amber-50 text-amber-800',
+    className: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
   },
 };
 
@@ -116,21 +116,21 @@ const headCell = 'p-4 text-center md:p-5';
 export default function RoleMatrixSection() {
   return (
     <section
-      className="relative flex flex-col overflow-hidden bg-white pb-16"
+      className="relative flex flex-col overflow-hidden bg-background pb-16"
       style={grid}
     >
       <div className="mx-auto w-full max-w-6xl px-5 lg:px-6">
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col justify-between gap-3 border-b border-slate-200 bg-slate-50 p-6 sm:flex-row sm:items-center lg:px-8">
+        <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+          <div className="flex flex-col justify-between gap-3 border-b border-border bg-muted p-6 sm:flex-row sm:items-center lg:px-8">
             <div className="flex flex-col gap-1">
               <span className="font-label text-sm text-blue-600">
                 Matriks Hak Akses (RBAC)
               </span>
-              <h2 className="font-title text-xl font-bold tracking-tight text-slate-900">
+              <h2 className="font-title text-xl font-bold tracking-tight text-foreground">
                 Pembagian Wewenang Peran UMKM
               </h2>
             </div>
-            <span className="self-start rounded-full bg-blue-50 px-3 py-1 font-label text-xs tabular-nums text-blue-700 sm:self-auto">
+            <span className="self-start rounded-full bg-blue-500/10 px-3 py-1 font-label text-xs tabular-nums text-blue-700 dark:text-blue-300 sm:self-auto">
               2 Peran • 6 Modul Kontrol
             </span>
           </div>
@@ -138,9 +138,9 @@ export default function RoleMatrixSection() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-170 border-collapse text-left">
               <thead>
-                <tr className="border-b border-slate-200 bg-white">
+                <tr className="border-b border-border bg-card">
                   <th className="w-2/5 p-5 lg:px-8" scope="col">
-                    <span className="font-label text-sm tracking-wider text-slate-600">
+                    <span className="font-label text-sm tracking-wider text-muted-foreground">
                       Fitur / Akses
                     </span>
                   </th>
@@ -148,12 +148,12 @@ export default function RoleMatrixSection() {
                     const Icon = role.icon;
                     return (
                       <th
-                        className={`${headCell} w-1/5 ${role.highlight ? 'border-x border-slate-200 bg-blue-50/30' : 'border-r border-slate-200'}`}
+                        className={`${headCell} w-1/5 ${role.highlight ? 'border-x border-border bg-blue-500/10' : 'border-r border-border'}`}
                         key={role.label}
                         scope="col"
                       >
                         <div className="flex flex-col items-center gap-2 text-center">
-                          <span className="flex size-10 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-blue-600">
+                          <span className="flex size-10 items-center justify-center rounded-md border border-border bg-muted text-blue-600">
                             <Icon aria-hidden="true" className="size-5" />
                           </span>
                           <span
@@ -167,14 +167,14 @@ export default function RoleMatrixSection() {
                   })}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-border">
                 {modules.map((mod) => (
                   <tr key={mod.title}>
                     <td className="p-4 lg:px-8">
-                      <span className="block font-title text-sm font-bold text-slate-900">
+                      <span className="block font-title text-sm font-bold text-foreground">
                         {mod.title}
                       </span>
-                      <span className="font-sans text-xs text-slate-600">
+                      <span className="font-sans text-xs text-muted-foreground">
                         {mod.description}
                       </span>
                     </td>
@@ -184,7 +184,7 @@ export default function RoleMatrixSection() {
                       const role = roles[i]!;
                       return (
                         <td
-                          className={`p-4 text-center ${role.highlight ? 'border-x border-slate-200 bg-blue-50/20' : 'border-r border-slate-200'}`}
+                          className={`p-4 text-center ${role.highlight ? 'border-x border-border bg-blue-500/5' : 'border-r border-border'}`}
                           key={role.label}
                         >
                           <span

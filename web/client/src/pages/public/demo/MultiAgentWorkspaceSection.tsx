@@ -53,21 +53,21 @@ const scenarios: Scenario[] = [
     trace: [
       {
         icon: Search,
-        iconTone: 'bg-blue-50 text-blue-700',
+        iconTone: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
         title: '01. Perceive — Baca Data Kasir & Piutang',
         description:
           'Memindai 48 transaksi aktif dan menemukan 12 faktur melewati jatuh tempo (> 7 hari).',
       },
       {
         icon: Network,
-        iconTone: 'bg-emerald-50 text-emerald-700',
+        iconTone: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
         title: '02. Reason — Susun Draf Pesan & Lampiran',
         description:
           'Menyiapkan 12 draf WhatsApp personal dengan nominal total Rp 6.270.000.',
       },
       {
         icon: ShieldCheck,
-        iconTone: 'bg-amber-50 text-amber-800',
+        iconTone: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
         title: '03. Approval Gate — Menunggu Validasi Owner',
         description:
           'Aksi eksternal ditahan sampai Anda menekan tombol Setujui di panel kanan.',
@@ -91,21 +91,21 @@ const scenarios: Scenario[] = [
     trace: [
       {
         icon: Search,
-        iconTone: 'bg-blue-50 text-blue-700',
+        iconTone: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
         title: '01. Perceive — Baca Kartu Stok & Penjualan',
         description:
           'Memeriksa sisa stok daging bakso dan rata-rata pemakaian 7 hari terakhir.',
       },
       {
         icon: Network,
-        iconTone: 'bg-emerald-50 text-emerald-700',
+        iconTone: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
         title: '02. Reason — Hitung Kebutuhan & Susun Draf PO',
         description:
           'Menghitung kekurangan 8 kg daging dan menyiapkan draf pesanan ke pemasok utama.',
       },
       {
         icon: ShieldCheck,
-        iconTone: 'bg-amber-50 text-amber-800',
+        iconTone: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
         title: '03. Approval Gate — Menunggu Validasi Owner',
         description:
           'Pesanan pemasok ditahan sampai Anda menekan tombol Setujui di panel kanan.',
@@ -129,21 +129,21 @@ const scenarios: Scenario[] = [
     trace: [
       {
         icon: Search,
-        iconTone: 'bg-blue-50 text-blue-700',
+        iconTone: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
         title: '01. Perceive — Baca Riwayat Transaksi',
         description:
           'Memindai 126 transaksi kemarin dan membandingkan dengan aturan diskon toko.',
       },
       {
         icon: Network,
-        iconTone: 'bg-emerald-50 text-emerald-700',
+        iconTone: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
         title: '02. Reason — Tandai Anomali & Susun Ringkasan',
         description:
           'Menemukan 2 transaksi dengan diskon 85% yang melampaui batas wajar kasir.',
       },
       {
         icon: ShieldCheck,
-        iconTone: 'bg-amber-50 text-amber-800',
+        iconTone: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
         title: '03. Approval Gate — Menunggu Validasi Owner',
         description:
           'Tindak lanjut transaksi ditahan sampai Anda menekan tombol Setujui di panel kanan.',
@@ -171,35 +171,35 @@ const decisionCopy: Record<
 > = {
   waiting: {
     traceBadge: 'Menunggu',
-    traceTone: 'bg-blue-50 text-blue-700',
+    traceTone: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
     gateBadge: 'Perlu Persetujuan',
-    gateTone: 'bg-amber-50 text-amber-800',
+    gateTone: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
     status: 'Menunggu verifikasi audit',
     audit: 'Audit Log: Belum ada eksekusi eksternal.',
   },
   approved: {
     traceBadge: 'Disetujui',
-    traceTone: 'bg-emerald-50 text-emerald-700',
+    traceTone: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
     gateBadge: 'Disetujui Owner',
-    gateTone: 'bg-emerald-50 text-emerald-700',
+    gateTone: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
     status: 'Menunggu verifikasi audit',
     audit: 'Audit Log: Aksi disetujui Owner dan siap dicatat permanen.',
   },
   revision: {
     traceBadge: 'Dikembalikan',
-    traceTone: 'bg-amber-50 text-amber-800',
+    traceTone: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
     gateBadge: 'Perlu Revisi',
-    gateTone: 'bg-amber-50 text-amber-800',
+    gateTone: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
     status: 'Menunggu verifikasi audit',
     audit: 'Audit Log: Draf ditahan, belum ada aksi eksternal.',
   },
 };
 
 const card =
-  'flex flex-col gap-6 rounded-lg border border-slate-200 bg-white p-6 shadow-sm';
+  'flex flex-col gap-6 rounded-lg border border-border bg-card p-6 shadow-sm';
 const pill =
   'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-label text-xs';
-const labelMd = 'font-label text-sm text-slate-900';
+const labelMd = 'font-label text-sm text-foreground';
 
 export default function MultiAgentWorkspaceSection() {
   const [activeId, setActiveId] = useState(1);
@@ -214,7 +214,7 @@ export default function MultiAgentWorkspaceSection() {
   };
 
   return (
-    <section style={grid} className="scroll-mt-16 bg-white pb-16 lg:pb-20">
+    <section style={grid} className="scroll-mt-16 bg-background pb-16 lg:pb-20">
       <div className="mx-auto max-w-6xl px-5 lg:px-6">
         {/* Scenario Tabs */}
         <div
@@ -234,14 +234,14 @@ export default function MultiAgentWorkspaceSection() {
                 onClick={() => selectScenario(item.id)}
                 className={`flex items-center justify-between gap-3 rounded-md p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                   isActive
-                    ? 'border-2 border-blue-600 bg-blue-50 text-blue-700'
-                    : 'border border-slate-200 bg-white text-slate-900 hover:bg-slate-50'
+                    ? 'border-2 border-blue-600 bg-blue-500/10 text-blue-700 dark:text-blue-300'
+                    : 'border border-border bg-card text-foreground hover:bg-muted'
                 }`}
               >
                 <div className="flex min-w-0 flex-col gap-1">
                   <span
                     className={`font-label text-xs ${
-                      isActive ? 'opacity-80' : 'text-slate-600'
+                      isActive ? 'opacity-80' : 'text-muted-foreground'
                     }`}
                   >
                     {item.tabLabel}
@@ -253,8 +253,8 @@ export default function MultiAgentWorkspaceSection() {
                 <div
                   className={`flex size-10 shrink-0 items-center justify-center rounded-sm border ${
                     isActive
-                      ? 'border-blue-600/30 bg-white'
-                      : 'border-slate-200 bg-slate-50'
+                      ? 'border-blue-600/30 bg-card'
+                      : 'border-border bg-muted'
                   }`}
                 >
                   <Icon
@@ -273,22 +273,22 @@ export default function MultiAgentWorkspaceSection() {
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
                 <span className={labelMd}>Perintah Pemilik Usaha</span>
-                <span className={`${pill} bg-blue-50 text-blue-700`}>
+                <span className={`${pill} bg-blue-500/10 text-blue-700 dark:text-blue-300`}>
                   <Languages className="size-3.5 shrink-0" aria-hidden="true" />
                   Bahasa Sehari-hari
                 </span>
               </div>
 
-              <div className="flex flex-col gap-3 rounded-md border border-slate-200 bg-slate-50 p-4">
-                <p className="text-pretty font-sans text-sm leading-relaxed text-slate-900">
+              <div className="flex flex-col gap-3 rounded-md border border-border bg-muted p-4">
+                <p className="text-pretty font-sans text-sm leading-relaxed text-foreground">
                   {scenario.prompt}
                 </p>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-2">
                   <div className="flex flex-wrap items-center gap-2">
                     {scenario.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="rounded-sm border border-slate-200 bg-white px-2.5 py-1 font-label text-xs text-slate-600"
+                        className="rounded-sm border border-border bg-card px-2.5 py-1 font-label text-xs text-muted-foreground"
                       >
                         {tag}
                       </span>
@@ -327,8 +327,8 @@ export default function MultiAgentWorkspaceSection() {
                       key={step.title}
                       className={`flex items-start justify-between gap-4 rounded-md p-4 ${
                         step.gate
-                          ? 'border-2 border-blue-600 bg-blue-50/40'
-                          : 'border border-slate-200 bg-white'
+                          ? 'border-2 border-blue-600 bg-blue-500/10'
+                          : 'border border-border bg-card'
                       }`}
                     >
                       <div className="flex items-start gap-3">
@@ -338,10 +338,10 @@ export default function MultiAgentWorkspaceSection() {
                           <Icon className="size-4" aria-hidden="true" />
                         </div>
                         <div className="flex flex-col gap-1">
-                          <span className="font-title text-sm font-bold text-slate-900">
+                          <span className="font-title text-sm font-bold text-foreground">
                             {step.title}
                           </span>
-                          <p className="text-pretty font-sans text-xs leading-relaxed text-slate-600 tabular-nums">
+                          <p className="text-pretty font-sans text-xs leading-relaxed text-muted-foreground tabular-nums">
                             {step.description}
                           </p>
                         </div>
@@ -350,7 +350,7 @@ export default function MultiAgentWorkspaceSection() {
                         className={`${pill} shrink-0 py-0.5 ${
                           step.gate
                             ? copy.traceTone
-                            : 'bg-emerald-50 text-emerald-700'
+                            : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                         }`}
                       >
                         {step.gate ? copy.traceBadge : 'Selesai'}
@@ -364,14 +364,14 @@ export default function MultiAgentWorkspaceSection() {
 
           {/* RIGHT: Approval Gate */}
           <div className="flex flex-col gap-6 lg:col-span-5">
-            <div className="flex flex-col gap-5 rounded-lg border-2 border-slate-900 bg-white p-6 shadow-sm">
+            <div className="flex flex-col gap-5 rounded-lg border-2 border-slate-900 bg-card p-6 shadow-sm">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <FileCheck2
                     className="size-5 shrink-0 text-blue-600"
                     aria-hidden="true"
                   />
-                  <span className="font-title text-sm font-bold text-slate-900">
+                  <span className="font-title text-sm font-bold text-foreground">
                     Approval Gate
                   </span>
                 </div>
@@ -380,19 +380,19 @@ export default function MultiAgentWorkspaceSection() {
                 </span>
               </div>
 
-              <div className="flex flex-col gap-2.5 rounded-md border border-slate-200 bg-slate-50 p-4">
+              <div className="flex flex-col gap-2.5 rounded-md border border-border bg-muted p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-label text-xs text-slate-600">
+                  <span className="font-label text-xs text-muted-foreground">
                     Draf Aksi Eksternal
                   </span>
                   <span className="font-label text-xs text-blue-600">
                     Owner Only
                   </span>
                 </div>
-                <p className="font-title text-sm font-bold text-slate-900 tabular-nums">
+                <p className="font-title text-sm font-bold text-foreground tabular-nums">
                   {scenario.draftSummary}
                 </p>
-                <p className="text-pretty font-sans text-xs leading-relaxed text-slate-600">
+                <p className="text-pretty font-sans text-xs leading-relaxed text-muted-foreground">
                   {scenario.draftDetail}
                 </p>
               </div>
@@ -422,8 +422,8 @@ export default function MultiAgentWorkspaceSection() {
                 </ButtonSecondary>
               </div>
 
-              <div className="flex items-center gap-4 border-t border-slate-200 pt-4">
-                <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50">
+              <div className="flex items-center gap-4 border-t border-border pt-4">
+                <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
                   <img
                     src={scenario.char}
                     alt="Karakter Pemilik UMKM BISA"
@@ -434,7 +434,7 @@ export default function MultiAgentWorkspaceSection() {
                 </div>
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className={labelMd}>{copy.status}</span>
-                  <p className="text-pretty font-sans text-xs leading-relaxed text-slate-600 tabular-nums">
+                  <p className="text-pretty font-sans text-xs leading-relaxed text-muted-foreground tabular-nums">
                     {copy.audit}
                   </p>
                 </div>

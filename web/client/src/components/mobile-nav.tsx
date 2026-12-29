@@ -70,7 +70,7 @@ export function MobileNav() {
             </div>
             <div className="mt-12 flex flex-col gap-2">
               <Button
-                className="w-full justify-center border-2 border-slate-900 bg-white text-slate-900 shadow-[2px_2px_0_#0f172a] hover:bg-slate-50"
+                className="w-full justify-center border-2 border-slate-900 bg-card text-foreground shadow-[2px_2px_0_#0f172a] hover:bg-muted"
                 variant="outline"
                 render={<Link to="/demo" onClick={close} />}
                 nativeButton={false}

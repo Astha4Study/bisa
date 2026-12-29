@@ -19,9 +19,9 @@ function Panel({
     <div
       ref={innerRef}
       aria-hidden="true"
-      className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3.5"
+      className="flex flex-col gap-2 rounded-lg border border-border bg-muted p-3.5"
     >
-      <div className="flex items-center justify-between border-b border-slate-200 pb-2 font-label text-xs text-slate-500">
+      <div className="flex items-center justify-between border-b border-border pb-2 font-label text-xs text-muted-foreground">
         <span>{title}</span>
         <span>{status}</span>
       </div>
@@ -31,7 +31,7 @@ function Panel({
 }
 
 const row =
-  'flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 font-label text-xs text-slate-700';
+  'flex items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 font-label text-xs text-foreground';
 
 const tasks = [
   {
@@ -136,7 +136,7 @@ export function ToolCallingPreview() {
         </div>
 
         <div data-route className="relative flex min-w-0 flex-1 items-center">
-          <span className="h-0.5 w-3 shrink-0 bg-slate-300" />
+          <span className="h-0.5 w-3 shrink-0 bg-border" />
           <span
             data-packet
             className="invisible absolute left-0 top-0 z-10 size-2 rounded-full"
@@ -155,7 +155,7 @@ export function ToolCallingPreview() {
                 >
                   <span
                     className={cn(
-                      'absolute left-0 border-l-2 border-slate-300',
+                      'absolute left-0 border-l-2 border-border',
                       isTop &&
                         'bottom-0 top-[calc(50%-1px)] w-3 rounded-tl-xl border-t-2',
                       isBottom &&
@@ -166,7 +166,7 @@ export function ToolCallingPreview() {
                   <div className="relative h-0.5 w-8 shrink-0">
                     <span
                       className={cn(
-                        'absolute inset-y-0 right-0 bg-slate-300',
+                        'absolute inset-y-0 right-0 bg-border',
                         isTop || isBottom ? 'left-3' : 'left-0',
                       )}
                     />
@@ -212,18 +212,18 @@ export function AnomalyPreview() {
 
   return (
     <Panel innerRef={ref} title="Pemindai transaksi" status="1 anomali">
-      <div className="relative overflow-hidden rounded-md border border-slate-200 bg-white p-2.5 font-label text-xs tabular-nums">
+      <div className="relative overflow-hidden rounded-md border border-border bg-card p-2.5 font-label text-xs tabular-nums">
         <div
           data-scan
           className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -translate-x-full bg-gradient-to-r from-transparent via-blue-500/15 to-transparent motion-reduce:hidden"
         />
-        <div className="mb-1.5 flex justify-between gap-2 text-slate-700">
+        <div className="mb-1.5 flex justify-between gap-2 text-foreground">
           <span>#TRX-891 • Normal</span>
           <span className="text-emerald-600">Rp 145.000</span>
         </div>
         <div
           data-alert
-          className="flex justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-amber-800"
+          className="flex justify-between gap-2 rounded-md border border-amber-300 bg-amber-500/10 px-2 py-1.5 text-amber-800"
         >
           <span>#TRX-892 • Diskon 85%</span>
           <span data-flag>Perlu cek</span>
@@ -258,13 +258,13 @@ export function ApprovalGatePreview() {
 
   return (
     <Panel innerRef={ref} title="Gerbang persetujuan" status="Owner only">
-      <div className="flex items-center justify-between gap-3 rounded-md border border-slate-200 bg-white p-2.5 font-label text-xs">
+      <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-card p-2.5 font-label text-xs">
         <div className="flex min-w-0 flex-col tabular-nums">
-          <span className="text-slate-700">Kirim 12 tagihan WA</span>
-          <span className="text-slate-500">Total Rp 6.270.000</span>
+          <span className="text-foreground">Kirim 12 tagihan WA</span>
+          <span className="text-muted-foreground">Total Rp 6.270.000</span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="rounded-md border border-slate-200 px-2.5 py-1 text-slate-500">
+          <span className="rounded-md border border-border px-2.5 py-1 text-muted-foreground">
             Revisi
           </span>
           <span className="relative">

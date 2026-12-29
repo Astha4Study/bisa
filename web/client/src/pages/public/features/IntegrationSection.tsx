@@ -19,14 +19,14 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 const leftConnectors = [
   {
     port: 'Port 01 • SQLite',
-    tone: 'bg-blue-50 text-blue-700',
+    tone: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
     icon: Receipt,
     title: 'Kasir & Struk POS',
     description: 'Sinkronisasi transaksi harian dan rekap omzet otomatis.',
   },
   {
     port: 'Port 02 • Gudang',
-    tone: 'bg-emerald-50 text-emerald-700',
+    tone: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
     icon: Package,
     title: 'Kartu Stok Bahan',
     description:
@@ -37,14 +37,14 @@ const leftConnectors = [
 const rightConnectors = [
   {
     port: 'Port 03 • WA API',
-    tone: 'bg-amber-50 text-amber-800',
+    tone: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
     icon: MessageCircle,
     title: 'WhatsApp Gateway',
     description: 'Kirim draf tagihan atau promo setelah disetujui Owner.',
   },
   {
     port: 'Port 04 • XLSX',
-    tone: 'bg-blue-50 text-blue-700',
+    tone: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
     icon: FileSpreadsheet,
     title: 'Ekspor Laporan Excel',
     description: 'Rekap laba rugi mingguan rapi dalam satu klik.',
@@ -60,7 +60,7 @@ function ConnectorCard({
   return (
     <div
       data-card
-      className="flex flex-1 flex-col gap-2 rounded-md border-2 border-slate-900 bg-slate-50 p-4"
+      className="flex flex-1 flex-col gap-2 rounded-md border-2 border-slate-900 bg-muted p-4"
     >
       <div className="flex items-center justify-between gap-2">
         <span
@@ -70,10 +70,10 @@ function ConnectorCard({
         </span>
         <Icon className="size-4 shrink-0 text-blue-600" aria-hidden="true" />
       </div>
-      <span className="font-title text-sm font-bold text-slate-900">
+      <span className="font-title text-sm font-bold text-foreground">
         {connector.title}
       </span>
-      <p className="text-pretty font-sans text-xs leading-relaxed text-slate-600">
+      <p className="text-pretty font-sans text-xs leading-relaxed text-muted-foreground">
         {connector.description}
       </p>
     </div>
@@ -225,11 +225,11 @@ export default function IntegrationSection() {
     <section
       ref={ref}
       style={grid}
-      className="scroll-mt-16 overflow-hidden bg-white pb-20"
+      className="scroll-mt-16 overflow-hidden bg-background pb-20"
     >
       <div className="mx-auto max-w-6xl px-5 lg:px-6">
-        <div className="flex flex-col gap-8 rounded-lg border border-slate-200 bg-white p-6 shadow-sm lg:p-8">
-          <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 md:flex-row md:items-center">
+        <div className="flex flex-col gap-8 rounded-lg border border-border bg-card p-6 shadow-sm lg:p-8">
+          <div className="flex flex-col justify-between gap-4 border-b border-border pb-5 md:flex-row md:items-center">
             <div className="flex flex-col gap-1">
               <div className="inline-flex items-center gap-2">
                 <Cable
@@ -240,7 +240,7 @@ export default function IntegrationSection() {
                   Konektor Siap Pakai
                 </span>
               </div>
-              <h2 className="font-title text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+              <h2 className="font-title text-xl font-bold tracking-tight text-foreground sm:text-2xl">
                 Terhubung dengan Perangkat UMKM Anda
               </h2>
             </div>
