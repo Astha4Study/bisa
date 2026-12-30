@@ -103,3 +103,4 @@
 - Policy GUI: Hak Akses & Peran menyatukan anggota, undangan, dan permintaan bergabung; tombol Tambah Staff membuka baris email.
 - Log sinkronisasi tersimpan nyata di SQLite (tambah/hapus/aktif/sinkron), kartu sumber menampilkan schema dan jumlah baris asli.
 - Saat log kosong, tabel log diisi otomatis dari sumber yang terkoneksi; file Excel dibaca nyata untuk nama sheet dan jumlah baris.
+- Card Desktop Overview web/GUI menampilkan sumber/log asli Postgres/engine; toggle tersimpan via bridge.
