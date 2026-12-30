@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatHome } from './ChatHome';
 
@@ -38,9 +39,9 @@ describe('ChatHome k3', () => {
     expect(screen.getByRole('heading', { name: /ada yang bisa dibantu/i })).toBeInTheDocument();
     expect(screen.queryByText('BISA Chat')).not.toBeInTheDocument();
     expect(
-      screen.getByPlaceholderText('Tanya apa saja tentang penjualan atau stok Anda...'),
+      screen.getByPlaceholderText('Tanya tentang penjualan atau stok...'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Mode Agen')).toBeInTheDocument();
+    expect(screen.getByLabelText('Pilih model AI')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /ringkas omzet penjualan\.csv/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /cek stok menipis/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /bandingkan 2 file penjualan/i })).toBeInTheDocument();
@@ -50,7 +51,7 @@ describe('ChatHome k3', () => {
     const user = userEvent.setup();
     render(<ChatHome />);
     await user.type(
-      screen.getByPlaceholderText('Tanya apa saja tentang penjualan atau stok Anda...'),
+      screen.getByPlaceholderText('Tanya tentang penjualan atau stok...'),
       'halo',
     );
     await user.click(screen.getByRole('button', { name: /^kirim$/i }));
@@ -68,7 +69,7 @@ describe('ChatHome k3', () => {
     const user = userEvent.setup();
     render(<ChatHome />);
     await user.type(
-      screen.getByPlaceholderText('Tanya apa saja tentang penjualan atau stok Anda...'),
+      screen.getByPlaceholderText('Tanya tentang penjualan atau stok...'),
       'file apa saja?',
     );
     await user.click(screen.getByRole('button', { name: /^kirim$/i }));
@@ -96,7 +97,7 @@ describe('ChatHome k3', () => {
     const user = userEvent.setup();
     render(<ChatHome />);
     await user.type(
-      screen.getByPlaceholderText('Tanya apa saja tentang penjualan atau stok Anda...'),
+      screen.getByPlaceholderText('Tanya tentang penjualan atau stok...'),
       'halo',
     );
     await user.click(screen.getByRole('button', { name: /^kirim$/i }));
@@ -111,7 +112,7 @@ describe('ChatHome k3', () => {
     const user = userEvent.setup();
     render(<ChatHome />);
     await user.type(
-      screen.getByPlaceholderText('Tanya apa saja tentang penjualan atau stok Anda...'),
+      screen.getByPlaceholderText('Tanya tentang penjualan atau stok...'),
       'halo',
     );
     await user.click(screen.getByRole('button', { name: /^kirim$/i }));
@@ -139,20 +140,82 @@ describe('ChatHome k3', () => {
     const user = userEvent.setup();
     render(<ChatHome />);
     await user.type(
-      screen.getByPlaceholderText('Tanya apa saja tentang penjualan atau stok Anda...'),
+      screen.getByPlaceholderText('Tanya tentang penjualan atau stok...'),
       'halo',
     );
     await user.click(screen.getByRole('button', { name: /^kirim$/i }));
     expect(await screen.findByText('ok')).toBeInTheDocument();
-    expect(body?.folders).toEqual(['C:/data/toko']);
+    expect((body as Record<string, unknown> | null)?.folders).toEqual(['C:/data/toko']);
+  });
+
+  it('tamu melihat prompt login di tengah chat dan composer nonaktif', async () => {
+    const onLogin = vi.fn();
+    const user = userEvent.setup();
+    render(<ChatHome guest onLogin={onLogin} />);
+    expect(
+      screen.getByRole('heading', { name: /login untuk menghubungkan chat/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Belum Terhubung ke Web')).toBeInTheDocument();
+    expect(screen.getByText('Agen Utama')).toBeInTheDocument();
+    expect(screen.getByText('2 Sub-Agent Paralel')).toBeInTheDocument();
+    expect(screen.getByText('Approval Gate')).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText('Masuk untuk mulai bertanya...'),
+    ).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /login via web/i }));
+    expect(onLogin).toHaveBeenCalled();
   });
 
   it('chip saran mengirim prompt ke API', async () => {
     const user = userEvent.setup();
     render(<ChatHome />);
-    await user.click(screen.getByRole('button', { name: /cek stok menipis/i }));
+    await user.click(screen.getByRole('button', { name: /ringkas omzet penjualan\.csv/i }));
     expect(await screen.findByText('balasan dari model')).toBeInTheDocument();
-    expect(screen.getByText('Cek item menipis di produk_stok.csv')).toBeInTheDocument();
+    expect(screen.getByText('Ringkas omzet dari penjualan.csv')).toBeInTheDocument();
+  });
+
+  it('tetap menampilkan giliran agen saat percakapan baru dibuat', async () => {
+    let lepasStream: (() => void) | null = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/api/v1/chat/stream')) {
+          return new Promise<Response>((resolve) => {
+            lepasStream = () =>
+              resolve(
+                new Response(
+                  sseEvents.map((e) => `data: ${e}\n\n`).join(''),
+                  { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+                ),
+              );
+          });
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify({ success: false }), { status: 404 }),
+        );
+      }),
+    );
+    function Harness() {
+      const [conv, setConv] = useState<string | null>(null);
+      return (
+        <ChatHome
+          conversationId={conv}
+          onConversationCreated={(id) => setConv(String(id))}
+        />
+      );
+    }
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.type(
+      screen.getByPlaceholderText('Tanya tentang penjualan atau stok...'),
+      'halo',
+    );
+    await user.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText('Memproses • 0 tool call')).toBeInTheDocument();
+    await waitFor(() => expect(lepasStream).not.toBeNull());
+    lepasStream!();
+    expect(await screen.findByText('balasan dari model')).toBeInTheDocument();
   });
 });
 
@@ -177,16 +240,15 @@ describe('ChatHome riwayat sqlite/localStorage', () => {
     expect(await screen.findByText('balasan lama')).toBeInTheDocument();
   });
 
-  it('Chat Baru membersihkan tampilan percakapan', async () => {
+  it('resetToken membersihkan tampilan percakapan', async () => {
     localStorage.setItem(
       'bisa.chat.1',
       JSON.stringify([{ role: 'user', content: 'halo lama' }]),
     );
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
-    const user = userEvent.setup();
-    render(<ChatHome conversationId="1" />);
+    const { rerender } = render(<ChatHome conversationId="1" resetToken={0} />);
     expect(await screen.findByText('halo lama')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /chat baru/i }));
+    rerender(<ChatHome conversationId="1" resetToken={1} />);
     expect(screen.queryByText('halo lama')).not.toBeInTheDocument();
   });
 });

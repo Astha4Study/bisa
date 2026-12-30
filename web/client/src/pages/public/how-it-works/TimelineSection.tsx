@@ -20,7 +20,7 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 const stages = [
   {
     label: 'Tahap 01 • Perceive',
-    tone: 'bg-blue-50 text-blue-700',
+    tone: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
     marker: 'bg-blue-600 text-white',
     icon: NotebookPen,
     title: 'Input Tujuan dalam Bahasa Sehari-hari',
@@ -29,7 +29,7 @@ const stages = [
   },
   {
     label: 'Tahap 02 • Reason',
-    tone: 'bg-emerald-50 text-emerald-700',
+    tone: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
     marker: 'bg-sky-500 text-white',
     icon: Brain,
     title: 'Analisis Data & Penyusunan Draf',
@@ -38,8 +38,8 @@ const stages = [
   },
   {
     label: 'Tahap 03 • Approval Gate',
-    tone: 'bg-amber-50 text-amber-800',
-    marker: 'bg-amber-400 text-slate-900',
+    tone: 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
+    marker: 'bg-amber-400 text-foreground',
     icon: ShieldCheck,
     title: 'Validasi Manusia Sebelum Aksi Nyata',
     text: 'Tidak ada pesan keluar atau perubahan stok otomatis tanpa klik Setujui dari Owner. Anda bebas merevisi nominal atau membatalkan draf kapan saja.',
@@ -48,7 +48,7 @@ const stages = [
   },
   {
     label: 'Tahap 04 • Act & Learn',
-    tone: 'bg-emerald-50 text-emerald-700',
+    tone: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
     marker: 'bg-emerald-500 text-white',
     icon: CircleCheck,
     title: 'Eksekusi Terukur & Audit Log',
@@ -169,7 +169,7 @@ export default function TimelineSection() {
     <section
       ref={ref}
       style={grid}
-      className="scroll-mt-16 overflow-hidden bg-white pb-16 lg:pb-20"
+      className="scroll-mt-16 overflow-hidden bg-background pb-16 lg:pb-20"
     >
       <div className="mx-auto max-w-6xl px-5 lg:px-6">
         <div className="relative py-4">
@@ -186,7 +186,7 @@ export default function TimelineSection() {
           <div
             data-track
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-12 left-0 top-12 flex w-10 justify-center overflow-hidden rounded-sm border-x-2 border-slate-300 bg-slate-800 md:left-1/2 md:w-14 md:-translate-x-1/2"
+            className="pointer-events-none absolute bottom-12 left-0 top-12 flex w-10 justify-center overflow-hidden rounded-sm border-x-2 border-border bg-slate-800 md:left-1/2 md:w-14 md:-translate-x-1/2"
           >
             <div
               data-fill
@@ -222,7 +222,7 @@ export default function TimelineSection() {
                   >
                     <div
                       data-card
-                      className={`flex flex-col gap-3.5 rounded-lg bg-white p-6 shadow-sm ${stage.gate ? 'border-2 border-blue-600' : 'border border-slate-200'}`}
+                      className={`flex flex-col gap-3.5 rounded-lg bg-card p-6 shadow-sm ${stage.gate ? 'border-2 border-blue-600' : 'border border-border'}`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
@@ -237,10 +237,10 @@ export default function TimelineSection() {
                           />
                         </span>
                       </div>
-                      <h2 className="font-title text-lg font-bold leading-snug text-slate-900">
+                      <h2 className="font-title text-lg font-bold leading-snug text-foreground">
                         {stage.title}
                       </h2>
-                      <p className="text-pretty font-sans text-sm leading-relaxed text-slate-600">
+                      <p className="text-pretty font-sans text-sm leading-relaxed text-muted-foreground">
                         {stage.text}
                       </p>
                     </div>
@@ -269,7 +269,7 @@ export default function TimelineSection() {
                   >
                     <div
                       data-note
-                      className={`inline-flex items-center gap-2 rounded-sm border px-3 py-1.5 font-label text-xs ${stage.gate ? 'border-slate-900 bg-amber-50 text-amber-800' : 'border-slate-200 bg-slate-50 text-slate-600'}`}
+                      className={`inline-flex items-center gap-2 rounded-sm border px-3 py-1.5 font-label text-xs ${stage.gate ? 'border-slate-900 bg-amber-500/10 text-amber-800 dark:text-amber-300' : 'border-border bg-muted text-muted-foreground'}`}
                     >
                       {(isLeft || stage.gate) && (
                         <NoteIcon
@@ -294,10 +294,10 @@ export default function TimelineSection() {
           <div className="relative z-10 mt-6 flex items-center pl-1 md:justify-center md:pl-0">
             <div
               data-finish
-              className="inline-flex items-center gap-2 rounded-sm border-2 border-slate-900 bg-emerald-50 px-3.5 py-1.5 font-label text-xs tracking-wider text-emerald-700 shadow-[3px_3px_0_#0f172a]"
+              className="inline-flex items-center gap-2 rounded-sm border-2 border-slate-900 bg-emerald-500/10 px-3.5 py-1.5 font-label text-xs tracking-wider text-emerald-700 dark:text-emerald-300 shadow-[3px_3px_0_#0f172a]"
             >
               <CircleCheck
-                className="size-4 shrink-0 text-emerald-700"
+                className="size-4 shrink-0 text-emerald-700 dark:text-emerald-300"
                 aria-hidden="true"
               />
               <span>Tugas Selesai • Tercatat di Audit Log</span>

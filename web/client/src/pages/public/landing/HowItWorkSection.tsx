@@ -100,7 +100,7 @@ export default function HowItWorkSection() {
     <section
       id="cara-kerja"
       style={grid}
-      className="scroll-mt-16 border-t border-slate-200 bg-white py-16 font-sans lg:py-20"
+      className="scroll-mt-16 border-t border-border bg-background py-16 font-sans lg:py-20"
     >
       <div className="mx-auto max-w-6xl px-5 lg:px-6">
         <div className="mb-10 flex flex-col justify-between gap-6 md:flex-row md:items-end">
@@ -108,10 +108,10 @@ export default function HowItWorkSection() {
             <span className="font-label text-xs font-medium tracking-wide text-blue-600">
               Siklus perceive–reason–act–learn
             </span>
-            <h2 className="text-balance font-title text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl">
+            <h2 className="text-balance font-title text-3xl font-extrabold leading-tight tracking-tight text-foreground sm:text-4xl">
               Cara kerja BISA
             </h2>
-            <p className="text-pretty font-sans text-sm leading-relaxed text-slate-600 sm:text-base">
+            <p className="text-pretty font-sans text-sm leading-relaxed text-muted-foreground sm:text-base">
               Klik setiap tahap di bawah untuk melihat bagaimana agen AI bekerja
               bersama Anda secara transparan.
             </p>
@@ -149,15 +149,15 @@ export default function HowItWorkSection() {
                   className={cn(
                     'flex h-full items-start justify-between gap-3 rounded-lg border p-4 text-left font-sans transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2',
                     isActive
-                      ? 'border-blue-600 bg-blue-50 text-slate-900'
-                      : 'border-slate-200 bg-white text-slate-900 hover:bg-slate-50',
+                      ? 'border-blue-600 bg-blue-500/10 text-foreground'
+                      : 'border-border bg-card text-foreground hover:bg-muted',
                   )}
                 >
                   <div>
                     <span
                       className={cn(
                         'mb-1 block font-label text-xs tracking-wide tabular-nums',
-                        isActive ? 'text-blue-600' : 'text-slate-500',
+                        isActive ? 'text-blue-600' : 'text-muted-foreground',
                       )}
                     >
                       Langkah 0{index + 1}
@@ -170,8 +170,8 @@ export default function HowItWorkSection() {
                     className={cn(
                       'flex size-9 shrink-0 items-center justify-center rounded-md border',
                       isActive
-                        ? 'border-blue-200 bg-white shadow-sm'
-                        : 'border-slate-200 bg-slate-50',
+                        ? 'border-blue-600/30 bg-card shadow-sm'
+                        : 'border-border bg-muted',
                     )}
                   >
                     <Icon
@@ -184,7 +184,7 @@ export default function HowItWorkSection() {
             })}
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 lg:p-8">
+          <div className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-6 lg:p-8">
             {steps.map((step, index) => (
               <div
                 key={step.id}
@@ -203,10 +203,10 @@ export default function HowItWorkSection() {
                   >
                     {step.eyebrow}
                   </span>
-                  <h3 className="text-balance font-title text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                  <h3 className="text-balance font-title text-xl font-bold tracking-tight text-foreground sm:text-2xl">
                     {step.title}
                   </h3>
-                  <p className="text-pretty font-sans text-sm leading-relaxed text-slate-600 sm:text-base">
+                  <p className="text-pretty font-sans text-sm leading-relaxed text-muted-foreground sm:text-base">
                     {step.description}
                   </p>
                 </div>

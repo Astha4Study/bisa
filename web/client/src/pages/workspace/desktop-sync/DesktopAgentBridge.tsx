@@ -1,20 +1,111 @@
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ChevronRightIcon, DownloadIcon, LockIcon, NetworkIcon, RefreshCwIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import GerobakFeatures from "@/assets/illustration/gerobak-features.png";
 import { ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
-import { hasDownloadedDesktop, isDeviceConnected, markDesktopDownloaded } from "@/lib/auth";
+import {
+  hasDownloadedDesktop,
+  isDeviceConnected,
+  listDesktopLogs,
+  listDesktopSources,
+  listDevices,
+  markDesktopDownloaded,
+  markDeviceConnected,
+} from "@/lib/auth";
 
 gsap.registerPlugin(useGSAP);
 
-// shortcut: daftar sumber lokal belum dikirim desktop lewat API; isi saat endpoint telemetri tersedia.
-const sumberKasir: string[] = [];
+const LAST_SYNC_KEY = "bisa.desktop.lastSync";
+
+function bacaWaktuSinkron(): number | null {
+  try {
+    const nilai = Number(localStorage.getItem(LAST_SYNC_KEY));
+    return Number.isFinite(nilai) && nilai > 0 ? nilai : null;
+  } catch {
+    return null;
+  }
+}
+
+function formatWaktuSinkron(waktu: number | null): string {
+  if (!waktu) return "Belum pernah sinkron";
+  const detik = Math.max(0, Math.floor((Date.now() - waktu) / 1000));
+  if (detik < 10) return "Baru saja";
+  if (detik < 60) return `${detik} detik lalu`;
+  const menit = Math.floor(detik / 60);
+  if (menit < 60) return `${menit} menit lalu`;
+  const jam = Math.floor(menit / 60);
+  if (jam < 24) return `${jam} jam lalu`;
+  return new Date(waktu).toLocaleString("id-ID", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 export default function DesktopAgentBridge() {
   const ref = useRef<HTMLElement>(null);
-  const terhubung = isDeviceConnected();
+  const [tersinkron, setTersinkron] = useState(isDeviceConnected);
   const [terunduh, setTerunduh] = useState(hasDownloadedDesktop);
+  const [namaPerangkat, setNamaPerangkat] = useState<string | null>(null);
+  const [lastSync, setLastSync] = useState<number | null>(bacaWaktuSinkron);
+
+  useEffect(() => {
+    let aktif = true;
+    Promise.all([
+      listDevices().catch(() => []),
+      listDesktopSources().catch(() => []),
+      listDesktopLogs().catch(() => []),
+    ]).then(([devices, sources, logs]) => {
+      if (!aktif) return;
+      const desktop = devices
+        .filter((device) => device.device_type === "desktop")
+        .sort((a, b) => Date.parse(b.last_seen_at) - Date.parse(a.last_seen_at))[0];
+      if (desktop?.device_name) setNamaPerangkat(desktop.device_name);
+
+      // Status terhubung diambil dari data akun, bukan hanya catatan lokal,
+      // supaya tetap benar setelah reload/berganti perangkat.
+      const adaData = Boolean(desktop) || sources.length > 0 || logs.length > 0;
+      if (adaData) {
+        setTersinkron(true);
+        markDeviceConnected();
+      }
+      const terbaru = logs
+        .map((log) => Date.parse(log.created_at))
+        .filter((waktu) => Number.isFinite(waktu))
+        .sort((a, b) => b - a)[0];
+      if (terbaru) {
+        setLastSync((lama) => (lama && lama >= terbaru ? lama : terbaru));
+        try {
+          const tersimpan = Number(localStorage.getItem(LAST_SYNC_KEY));
+          if (!Number.isFinite(tersimpan) || tersimpan < terbaru) {
+            localStorage.setItem(LAST_SYNC_KEY, String(terbaru));
+          }
+        } catch {
+          // abaikan storage yang diblokir
+        }
+      }
+    });
+    return () => {
+      aktif = false;
+    };
+  }, []);
+
+  const namaTampil = namaPerangkat ?? (tersinkron ? "BISA Desktop" : "Belum ada perangkat");
+
+  // shortcut: status sinkron desktop dicatat lokal per perangkat; ganti ke status API saat endpoint sinkron tersedia.
+  function sinkronkan() {
+    markDeviceConnected();
+    const waktu = Date.now();
+    try {
+      localStorage.setItem(LAST_SYNC_KEY, String(waktu));
+    } catch {
+      // abaikan storage yang diblokir
+    }
+    setLastSync(waktu);
+    setTersinkron(true);
+  }
 
   useGSAP(
     () => {
@@ -56,28 +147,28 @@ export default function DesktopAgentBridge() {
         <div className="flex flex-wrap items-center gap-2.5">
           <span
             className={
-              terhubung
+              tersinkron
                 ? "inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
                 : "inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-700 dark:bg-amber-900 dark:text-amber-200"
             }
           >
             <span
               aria-hidden="true"
-              className={`size-2 rounded-full ${terhubung ? "animate-pulse bg-emerald-500 motion-reduce:animate-none" : "bg-amber-500"}`}
+              className={`size-2 rounded-full ${tersinkron ? "animate-pulse bg-emerald-500 motion-reduce:animate-none" : "bg-amber-500"}`}
             />
             <span className="font-label text-xs">
-              {terhubung ? "BISA_Desktop_v1.0.2.exe" : "Belum terhubung"}
+              {tersinkron ? "Desktop Terhubung" : "Belum terhubung"}
             </span>
           </span>
           <span className="font-label text-xs text-muted-foreground">
-            {terhubung ? "LAPTOP-KASIR-01 • Windows 11 64-bit" : "Hubungkan aplikasi desktop untuk memantau perangkat"}
+            {tersinkron ? namaTampil : "Hubungkan aplikasi desktop untuk memantau perangkat"}
           </span>
         </div>
         <div className="flex items-center gap-3">
-          {terhubung ? (
+          {tersinkron ? (
             <>
               <span className="font-label text-xs tabular-nums text-muted-foreground">Latensi Lokal: 14 ms</span>
-              <span className="font-label text-xs tabular-nums text-emerald-700 dark:text-emerald-300">Terakhir sinkron: 2 menit lalu</span>
+              <span className="font-label text-xs tabular-nums text-emerald-700 dark:text-emerald-300">Terakhir sinkron: {formatWaktuSinkron(lastSync)}</span>
             </>
           ) : (
             <span className="font-label text-xs text-muted-foreground">Belum ada data sinkronisasi</span>
@@ -90,10 +181,8 @@ export default function DesktopAgentBridge() {
           <div className="flex min-w-45 flex-1 items-center gap-3 rounded-md border bg-muted/40 p-3">
             <img alt="Ilustrasi pixel art Gerobak Bakso BISA Desktop" className="size-11 shrink-0 object-contain [image-rendering:pixelated]" height={88} src={GerobakFeatures} width={88} />
             <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="font-label text-xs text-muted-foreground">Sumber Kasir Lokal</span>
-              <span className="truncate font-title text-sm font-semibold text-foreground">
-                {sumberKasir.length > 0 ? `${sumberKasir.length} File Read-Only` : "Belum ada sumber"}
-              </span>
+              <span className="font-label text-xs text-muted-foreground">Perangkat Terhubung</span>
+              <span className="truncate font-title text-sm font-semibold text-foreground">{namaTampil}</span>
             </div>
           </div>
 
@@ -130,25 +219,29 @@ export default function DesktopAgentBridge() {
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5 sm:flex-nowrap">
-          <ButtonPrimary className="gap-2" type="button">
-            <RefreshCwIcon aria-hidden="true" className="size-4" />
-            <span className="whitespace-nowrap">Sinkronkan Sekarang</span>
-          </ButtonPrimary>
-          {terunduh ? null : (
-            <ButtonSecondary
-              className="gap-2"
-              onClick={() => {
-                markDesktopDownloaded();
-                setTerunduh(true);
-              }}
-              to="/download"
-            >
-              <DownloadIcon aria-hidden="true" className="size-4" />
-              <span className="whitespace-nowrap">Unduh .exe</span>
-            </ButtonSecondary>
-          )}
-        </div>
+        {!tersinkron || !terunduh ? (
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5 sm:flex-nowrap">
+            {!tersinkron ? (
+              <ButtonPrimary className="gap-2" onClick={sinkronkan} type="button">
+                <RefreshCwIcon aria-hidden="true" className="size-4" />
+                <span className="whitespace-nowrap">Sinkronkan Sekarang</span>
+              </ButtonPrimary>
+            ) : null}
+            {terunduh ? null : (
+              <ButtonSecondary
+                className="gap-2"
+                onClick={() => {
+                  markDesktopDownloaded();
+                  setTerunduh(true);
+                }}
+                to="/download"
+              >
+                <DownloadIcon aria-hidden="true" className="size-4" />
+                <span className="whitespace-nowrap">Unduh .exe</span>
+              </ButtonSecondary>
+            )}
+          </div>
+        ) : null}
       </div>
     </section>
   );

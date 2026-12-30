@@ -60,6 +60,7 @@ func newTestApp(t *testing.T) *fiber.App {
 		Roles:          roles,
 		Invites:        repository.NewInMemoryInviteRepositoryWithUsers(users, roles),
 		Sessions:       repository.NewInMemorySessionRepository(),
+		DesktopSync:    repository.NewInMemoryDesktopSyncRepository(),
 		SessionTTL:     time.Hour,
 		DefaultStoreID: "00000000-0000-4000-8000-000000000001",
 	})
@@ -165,6 +166,9 @@ func TestRegisterCreatesWorkspaceAndSession(t *testing.T) {
 	if session.User.PasswordHash != "" {
 		t.Fatal("password hash must not be serialized")
 	}
+	if session.User.Avatar == "" {
+		t.Fatal("register: want default random avatar")
+	}
 	if session.Store.Slug != "warung-bakso-berkah" {
 		t.Fatalf("want slug warung-bakso-berkah, got %q", session.Store.Slug)
 	}
@@ -237,7 +241,7 @@ func TestRegisterValidation(t *testing.T) {
 
 func TestLoginWithRegisteredAccount(t *testing.T) {
 	app := newTestApp(t)
-	registerOwner(t, app, "budi@example.com")
+	registered := registerOwner(t, app, "budi@example.com")
 
 	resp, body := doRequest(t, app, http.MethodPost, "/api/v1/auth/login",
 		`{"email":"BUDI@example.com","password":"bisa-test-password"}`)
@@ -250,6 +254,9 @@ func TestLoginWithRegisteredAccount(t *testing.T) {
 	}
 	if session.Token == "" {
 		t.Fatal("login: want bearer token")
+	}
+	if session.User.Avatar != registered.User.Avatar {
+		t.Fatalf("login: want avatar %q preserved, got %q", registered.User.Avatar, session.User.Avatar)
 	}
 
 	resp, body = doRequest(t, app, http.MethodPost, "/api/v1/auth/login",
@@ -343,9 +350,9 @@ func TestUserLifecycle(t *testing.T) {
 		t.Fatalf("get: want 200, got %d", resp.StatusCode)
 	}
 
-	// Update
+	// Update with avatar
 	resp, body = doAuthRequest(t, app, http.MethodPut, "/api/v1/users/"+created.ID,
-		`{"name":"Budi Updated","email":"budi2@example.com"}`, token)
+		`{"name":"Budi Updated","email":"budi2@example.com","avatar":"01-pria-pemilik"}`, token)
 	if resp.StatusCode != fiber.StatusOK {
 		t.Fatalf("update: want 200, got %d (%+v)", resp.StatusCode, body.Error)
 	}
@@ -353,8 +360,28 @@ func TestUserLifecycle(t *testing.T) {
 	if err := json.Unmarshal(body.Data, &updated); err != nil {
 		t.Fatalf("decode updated user: %v", err)
 	}
-	if updated.Name != "Budi Updated" || updated.Email != "budi2@example.com" {
+	if updated.Name != "Budi Updated" || updated.Email != "budi2@example.com" || updated.Avatar != "01-pria-pemilik" {
 		t.Fatalf("update: unexpected user %+v", updated)
+	}
+
+	// Update without avatar keeps the saved avatar
+	resp, body = doAuthRequest(t, app, http.MethodPut, "/api/v1/users/"+created.ID,
+		`{"name":"Budi Updated","email":"budi2@example.com"}`, token)
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("update without avatar: want 200, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	if err := json.Unmarshal(body.Data, &updated); err != nil {
+		t.Fatalf("decode updated user: %v", err)
+	}
+	if updated.Avatar != "01-pria-pemilik" {
+		t.Fatalf("update without avatar: want preserved avatar, got %q", updated.Avatar)
+	}
+
+	// Reject unknown avatar
+	resp, body = doAuthRequest(t, app, http.MethodPut, "/api/v1/users/"+created.ID,
+		`{"name":"Budi Updated","email":"budi2@example.com","avatar":"tidak-ada"}`, token)
+	if resp.StatusCode != fiber.StatusUnprocessableEntity {
+		t.Fatalf("invalid avatar: want 422, got %d (%+v)", resp.StatusCode, body.Error)
 	}
 
 	// Delete

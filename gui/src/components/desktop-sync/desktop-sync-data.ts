@@ -15,6 +15,8 @@ export interface SumberLokal {
   icon: LucideIcon;
   status: 'Synced' | 'Menunggu Gate' | 'Watcher Aktif';
   files?: string[];
+  filePath?: string;
+  rows?: number;
   dbId?: number;
 }
 
@@ -26,7 +28,7 @@ export interface LogSync {
   folder: string;
   perubahan: string;
   detail: string;
-  status: 'Berhasil' | 'Menunggu Gate';
+  status: 'Berhasil' | 'Menunggu Gate' | 'Gagal';
   durasi: string;
   ukuran: string;
 }
@@ -91,27 +93,29 @@ export const logAwal: LogSync[] = [
   },
 ];
 
-export const telemetriEngine = [
-  {
-    label: 'Status Engine',
-    value: 'Terhubung',
-    note: 'Uptime 99.8% hari ini',
-  },
-  {
-    label: 'Total Baris Lokal',
-    value: '1,821 baris',
-    note: '3 sumber file aktif',
-  },
-  {
-    label: 'Interval Watcher',
-    value: '30 detik',
-    note: 'Hemat CPU & RAM (<80 MB)',
-  },
-  {
-    label: 'Proteksi Data',
-    value: 'Read-Only',
-    note: 'Enkripsi lokal aktif',
-  },
-];
+export function buatTelemetriEngine(totalBaris: number, sumberAktif: number) {
+  return [
+    {
+      label: 'Status Engine',
+      value: 'Terhubung',
+      note: 'Uptime 99.8% hari ini',
+    },
+    {
+      label: 'Total Baris Lokal',
+      value: `${new Intl.NumberFormat('id-ID').format(totalBaris)} baris`,
+      note: `${sumberAktif} sumber file aktif`,
+    },
+    {
+      label: 'Interval Watcher',
+      value: '30 detik',
+      note: 'Hemat CPU & RAM (<80 MB)',
+    },
+    {
+      label: 'Proteksi Data',
+      value: 'Read-Only',
+      note: 'Enkripsi lokal aktif',
+    },
+  ];
+}
 
 export const ikonSumberBaru = FolderOpenIcon;

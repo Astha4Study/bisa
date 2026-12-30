@@ -34,6 +34,7 @@ type Dependencies struct {
 	Roles          repository.RoleRepository
 	Invites        repository.InviteRepository
 	Sessions       repository.SessionRepository
+	DesktopSync    repository.DesktopSyncRepository
 	SessionTTL     time.Duration
 	DefaultStoreID string
 }
@@ -169,6 +170,14 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies) {
 	devices.Get("", deviceHandler.List)
 	devices.Post("", deviceHandler.Register)
 	devices.Delete("/:id", deviceHandler.Revoke)
+
+	desktopHandler := handler.NewDesktopSyncHandler(deps.DesktopSync, v)
+	desktop := api.Group("/desktop", middleware.Auth(authService))
+	desktop.Get("/sources", desktopHandler.ListSources)
+	desktop.Get("/logs", desktopHandler.ListLogs)
+	desktop.Post("/sources", middleware.RequirePermission("desktop.sync"), desktopHandler.SaveSources)
+	desktop.Delete("/sources/:id", middleware.RequirePermission("desktop.sync"), desktopHandler.DeleteSource)
+	desktop.Post("/logs", middleware.RequirePermission("desktop.sync"), desktopHandler.AddLogs)
 }
 
 // registerClient serves the built frontend (client/dist) when it exists and

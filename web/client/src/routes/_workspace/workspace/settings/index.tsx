@@ -1,14 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router';
-import SignedDevices from '@/pages/workspace/devices/SignedDevices';
+import AccountSummaryTabs from '@/pages/workspace/settings/AccountSummaryTabs';
 
-export const Route = createFileRoute('/_workspace/workspace/devices/')({
+export const Route = createFileRoute('/_workspace/workspace/settings/')({
   component: RouteComponent,
 });
 
 function RouteComponent() {
   return (
     <div className="flex flex-col gap-4">
-      <SignedDevices />
+      <AccountSummaryTabs />
     </div>
   );
 }

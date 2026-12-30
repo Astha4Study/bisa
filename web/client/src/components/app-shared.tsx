@@ -2,8 +2,6 @@ import {
   ClipboardListIcon,
   CoinsIcon,
   LayoutDashboardIcon,
-  MailIcon,
-  MonitorSmartphoneIcon,
   MonitorDownIcon,
   ScrollTextIcon,
   ShieldCheckIcon,
@@ -63,19 +61,9 @@ export const navGroups: SidebarNavGroup[] = [
     label: 'Pengaturan',
     items: [
       {
-        title: 'Perangkat Masuk',
-        path: '/workspace/devices',
-        icon: <MonitorSmartphoneIcon />,
-      },
-      {
         title: 'Pengaturan Policy',
         path: '/workspace/policy',
         icon: <SlidersHorizontalIcon />,
-      },
-      {
-        title: 'Template Email',
-        path: '/workspace/email-template',
-        icon: <MailIcon />,
       },
     ],
   },

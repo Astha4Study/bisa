@@ -28,6 +28,7 @@ const userColumns = `
 	email,
 	password_hash,
 	name,
+	COALESCE(avatar, ''),
 	role,
 	COALESCE(approval_pin_hash, ''),
 	COALESCE(is_active, true),
@@ -46,6 +47,7 @@ func scanUser(row rowScanner) (model.User, error) {
 		&user.Email,
 		&user.PasswordHash,
 		&user.Name,
+		&user.Avatar,
 		&user.Role,
 		&user.ApprovalPinHash,
 		&user.IsActive,
@@ -182,13 +184,14 @@ func (r *PostgresUserRepository) Create(ctx context.Context, storeID string, use
 	}
 
 	created, err := scanUser(r.db.QueryRowContext(ctx, `
-		INSERT INTO users (store_id, email, password_hash, name, role, approval_pin_hash, is_active)
-		VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), $7)
+		INSERT INTO users (store_id, email, password_hash, name, avatar, role, approval_pin_hash, is_active)
+		VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), $8)
 		RETURNING `+userColumns,
 		user.StoreID,
 		user.Email,
 		user.PasswordHash,
 		user.Name,
+		user.Avatar,
 		user.Role,
 		user.ApprovalPinHash,
 		user.IsActive,
@@ -215,10 +218,11 @@ func (r *PostgresUserRepository) Update(ctx context.Context, storeID string, use
 		UPDATE users
 		SET email = $3,
 		    name = $4,
-		    password_hash = CASE WHEN $5 = '' THEN password_hash ELSE $5 END,
-		    role = $6,
-		    approval_pin_hash = CASE WHEN $8 = '' THEN approval_pin_hash ELSE $8 END,
-		    is_active = $7,
+		    avatar = $5,
+		    password_hash = CASE WHEN $6 = '' THEN password_hash ELSE $6 END,
+		    role = $7,
+		    approval_pin_hash = CASE WHEN $9 = '' THEN approval_pin_hash ELSE $9 END,
+		    is_active = $8,
 		    updated_at = now()
 		WHERE store_id = $1 AND id = $2
 		RETURNING `+userColumns,
@@ -226,6 +230,7 @@ func (r *PostgresUserRepository) Update(ctx context.Context, storeID string, use
 		user.ID,
 		user.Email,
 		user.Name,
+		user.Avatar,
 		user.PasswordHash,
 		user.Role,
 		user.IsActive,

@@ -10,6 +10,7 @@ type User struct {
 	Email        string `json:"email"`
 	PasswordHash string `json:"-"`
 	Name         string `json:"name"`
+	Avatar       string `json:"avatar"`
 	Role         string `json:"role"`
 	// ApprovalPinHash is the bcrypt hash of the Approval Gate PIN. It is never
 	// serialized.

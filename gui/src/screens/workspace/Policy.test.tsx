@@ -1,7 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { listInvitationsRequest, listJoinRequestsRequest, listUsersRequest } from '@/lib/api';
+import {
+  createInvitationRequest,
+  listInvitationsRequest,
+  listJoinRequestsRequest,
+  listUsersRequest,
+} from '@/lib/api';
 import { Policy } from './Policy';
 
 vi.mock('@/lib/api', () => ({
@@ -34,7 +39,7 @@ describe('Policy', () => {
   it('staff tidak dapat mengubah policy', () => {
     render(<Policy role="staff" />);
     expect(
-      screen.getByText(/hanya admin.*owner.*mengubah policy/i),
+      screen.getByText(/hanya owner yang dapat mengubah policy/i),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Batas Diskon Kasir')).toBeDisabled();
   });
@@ -59,5 +64,44 @@ describe('Policy', () => {
     );
     expect(await screen.findByText(/Rina Kasir/)).toBeInTheDocument();
     expect(screen.getByText('Warung Nyata')).toBeInTheDocument();
+  });
+
+  it('Tambah Staff membuka baris email di bawah owner lalu mengirim undangan', async () => {
+    vi.mocked(listJoinRequestsRequest).mockResolvedValueOnce([]);
+    vi.mocked(listUsersRequest).mockResolvedValueOnce([
+      { id: 'u1', name: 'Pak Budi', email: 'budi@warung.id', role: 'owner', is_active: true },
+    ]);
+    vi.mocked(listInvitationsRequest).mockResolvedValueOnce([]);
+    vi.mocked(createInvitationRequest).mockResolvedValueOnce({
+      id: 'inv1',
+      email: 'sari@warung.id',
+      permissions: ['stok', 'transaksi', 'tagihan'],
+      expires_at: new Date(Date.now() + 86400000).toISOString(),
+      email_sent: true,
+    });
+    const user = userEvent.setup();
+    render(
+      <Policy
+        role="owner"
+        session={{
+          token: 'tok',
+          user: { id: 'u1', email: 'budi@warung.id', name: 'Pak Budi', role: 'owner' },
+          store: { id: 's1', name: 'Warung Nyata', slug: 'warung-nyata' },
+          role: { name: 'owner' },
+        }}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: /tambah staff/i }));
+    expect(screen.getByRole('button', { name: /batal/i })).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/email staf/i), 'sari@warung.id');
+    await user.click(screen.getByRole('button', { name: /kirim undangan/i }));
+    expect(createInvitationRequest).toHaveBeenCalledWith('sari@warung.id', [
+      'stok',
+      'transaksi',
+      'tagihan',
+    ]);
+    expect(
+      await screen.findByText(/undangan berhasil dikirim ke sari@warung.id/i),
+    ).toBeInTheDocument();
   });
 });

@@ -152,7 +152,7 @@ func NewAuthService(
 	google GoogleOAuthConfig,
 ) AuthService {
 	if sessionTTL <= 0 {
-		sessionTTL = 7 * 24 * time.Hour
+		sessionTTL = 30 * 24 * time.Hour
 	}
 	return &authService{
 		users:      users,
@@ -254,6 +254,7 @@ func (s *authService) Register(ctx context.Context, input RegisterInput) (Sessio
 		Email:           email,
 		PasswordHash:    passwordHash,
 		Name:            strings.TrimSpace(input.Name),
+		Avatar:          pilihAvatarAcak(),
 		Role:            role,
 		ApprovalPinHash: pinHash,
 		IsActive:        true,
@@ -322,6 +323,7 @@ func (s *authService) registerStaff(ctx context.Context, input RegisterInput, em
 		Email:           email,
 		PasswordHash:    passwordHash,
 		Name:            strings.TrimSpace(input.Name),
+		Avatar:          pilihAvatarAcak(),
 		Role:            "pending",
 		ApprovalPinHash: pinHash,
 		IsActive:        true,
@@ -391,6 +393,10 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (SessionResul
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(input.Password)); err != nil {
 		return SessionResult{}, ErrInvalidCredentials
 	}
+	user, err = s.pastikanAvatar(ctx, user)
+	if err != nil {
+		return SessionResult{}, err
+	}
 
 	store, found, err := s.stores.FindByID(ctx, user.StoreID)
 	if err != nil {
@@ -420,6 +426,22 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (SessionResul
 		}
 	}
 	return result, nil
+}
+
+func (s *authService) pastikanAvatar(ctx context.Context, user model.User) (model.User, error) {
+	if user.Avatar != "" {
+		return user, nil
+	}
+	user.Avatar = pilihAvatarAcak()
+	user.UpdatedAt = s.clock()
+	updated, ok, err := s.users.Update(ctx, user.StoreID, user)
+	if err != nil {
+		return model.User{}, err
+	}
+	if !ok {
+		return model.User{}, ErrUserNotFound
+	}
+	return updated, nil
 }
 
 func (s *authService) JoinRequestStatus(ctx context.Context, storeID, userID string) (string, error) {

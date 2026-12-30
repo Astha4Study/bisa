@@ -16,6 +16,7 @@ export type Session = {
     id: string;
     email: string;
     name: string;
+    avatar?: string;
     role: string;
     is_active: boolean;
     created_at: string;
@@ -144,20 +145,25 @@ export async function register(input: {
     method: 'POST',
     body: JSON.stringify(input),
   });
+  resetDeviceConnection();
   saveSession(session);
   clearRegisterDraft();
   return session;
 }
 
-export async function login(input: {
-  email: string;
-  password: string;
-}): Promise<Session> {
+export async function login(
+  input: {
+    email: string;
+    password: string;
+  },
+  remember = true,
+): Promise<Session> {
   const session = await apiRequest<Session>('/api/v1/auth/login', {
     method: 'POST',
     body: JSON.stringify(input),
   });
-  saveSession(session);
+  resetDeviceConnection();
+  saveSession(session, remember);
   return session;
 }
 
@@ -316,21 +322,63 @@ export async function completeGoogleLogin(token: string): Promise<Session> {
       plan: store.plan,
     },
   };
+  resetDeviceConnection();
   saveSession(session);
   return session;
 }
 
-export function saveSession(session: Session): void {
-  localStorage.setItem(TOKEN_KEY, session.token);
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+const SESSION_EVENT = 'bisa-session-change';
+
+function emitSessionChange(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(SESSION_EVENT));
+  }
+}
+
+export function subscribeSession(listener: () => void): () => void {
+  window.addEventListener(SESSION_EVENT, listener);
+  return () => window.removeEventListener(SESSION_EVENT, listener);
+}
+
+function sessionStorageTarget(remember?: boolean): Storage {
+  if (remember === true) return localStorage;
+  if (remember === false) return sessionStorage;
+  if (localStorage.getItem(TOKEN_KEY) || localStorage.getItem(SESSION_KEY)) {
+    return localStorage;
+  }
+  return sessionStorage.getItem(TOKEN_KEY) ||
+    sessionStorage.getItem(SESSION_KEY)
+    ? sessionStorage
+    : localStorage;
+}
+
+export function saveSession(session: Session, remember?: boolean): void {
+  const target = sessionStorageTarget(remember);
+  const other = target === localStorage ? sessionStorage : localStorage;
+  other.removeItem(TOKEN_KEY);
+  other.removeItem(SESSION_KEY);
+  target.setItem(TOKEN_KEY, session.token);
+  target.setItem(SESSION_KEY, JSON.stringify(session));
+  // DEVICE_KEY tidak dihapus di sini: saveSession juga dipanggil saat refresh
+  // sesi (/auth/me). Reset hanya dilakukan saat login/registrasi baru.
+  emitSessionChange();
+}
+
+/** Login baru di perangkat/browser ini wajib sinkron ulang. */
+export function resetDeviceConnection(): void {
+  localStorage.removeItem(DEVICE_KEY);
+}
+
+function readSessionItem(key: string): string | null {
+  return localStorage.getItem(key) ?? sessionStorage.getItem(key);
 }
 
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  return readSessionItem(TOKEN_KEY);
 }
 
 export function getSession(): Session | null {
-  const raw = localStorage.getItem(SESSION_KEY);
+  const raw = readSessionItem(SESSION_KEY);
   if (!raw) {
     return null;
   }
@@ -342,14 +390,22 @@ export function getSession(): Session | null {
 }
 
 export function clearSession(): void {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(SESSION_KEY);
+  for (const storage of [localStorage, sessionStorage]) {
+    storage.removeItem(TOKEN_KEY);
+    storage.removeItem(SESSION_KEY);
+  }
   localStorage.removeItem(DEVICE_KEY);
+  emitSessionChange();
 }
 
 // shortcut: pairing desktop belum diverifikasi server; ganti ke status dari API saat endpoint device tersedia.
 export function isDeviceConnected(): boolean {
   return localStorage.getItem(DEVICE_KEY) === '1';
+}
+
+export function markDeviceConnected(): void {
+  localStorage.setItem(DEVICE_KEY, '1');
+  emitSessionChange();
 }
 
 // shortcut: status unduh hanya catatan lokal browser; ganti ke endpoint unduhan saat tersedia.
@@ -403,14 +459,43 @@ export async function revokeDevice(id: string): Promise<void> {
   });
 }
 
+export type DesktopSource = {
+  id: string;
+  folder: string;
+  file_name: string;
+  file_path: string;
+  kind: string;
+  schema: string;
+  rows: number;
+  enabled: boolean;
+  updated_at: string;
+};
 
-export async function fetchInvitationEmailTemplate(): Promise<string> {
-  const token = getToken();
-  const response = await fetch(`${API_BASE}/api/v1/invitations/email-template`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+export type DesktopSyncLog = {
+  id: string;
+  source: string;
+  folder: string;
+  change: string;
+  detail: string;
+  status: string;
+  duration_ms: number;
+  size_bytes: number;
+  created_at: string;
+};
+
+export async function listDesktopSources(): Promise<DesktopSource[]> {
+  return apiRequest<DesktopSource[]>('/api/v1/desktop/sources');
+}
+
+export async function saveDesktopSources(
+  sources: Omit<DesktopSource, 'updated_at'>[],
+): Promise<DesktopSource[]> {
+  return apiRequest<DesktopSource[]>('/api/v1/desktop/sources', {
+    method: 'POST',
+    body: JSON.stringify({ sources }),
   });
-  if (!response.ok) {
-    throw new Error("Gagal memuat template email undangan.");
-  }
-  return response.text();
+}
+
+export async function listDesktopLogs(): Promise<DesktopSyncLog[]> {
+  return apiRequest<DesktopSyncLog[]>('/api/v1/desktop/logs');
 }

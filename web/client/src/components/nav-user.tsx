@@ -2,6 +2,7 @@
 
 import { useNavigate } from '@tanstack/react-router';
 import { LogOutIcon, SettingsIcon, UserIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link } from '@/components/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -13,16 +14,20 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { getSession, logout } from '@/lib/auth';
+import { getSession, logout, subscribeSession } from '@/lib/auth';
+import { srcAvatarProfil } from '@/lib/avatar-profil';
 
 export function NavUser() {
   const navigate = useNavigate();
-  const session = getSession();
+  const [session, setSession] = useState(() => getSession());
+
+  useEffect(() => subscribeSession(() => setSession(getSession())), []);
+
   const roleName = session?.role?.name;
   const user = {
     name: session?.user.name || 'Owner UMKM',
     email: session?.user.email || 'owner@bisa.app',
-    avatar: '',
+    avatar: srcAvatarProfil(session?.user.avatar),
   };
 
   const keluar = async () => {
@@ -70,11 +75,11 @@ export function NavUser() {
         {roleName !== 'staff' ? (
           <>
             <DropdownMenuGroup>
-              <DropdownMenuItem render={<Link to="/workspace" />}>
+              <DropdownMenuItem render={<Link to="/workspace/settings" />}>
                 <UserIcon />
                 Akun &amp; Policy
               </DropdownMenuItem>
-              <DropdownMenuItem render={<Link to="/workspace" />}>
+              <DropdownMenuItem render={<Link to="/workspace/settings" />}>
                 <SettingsIcon />
                 Pengaturan
               </DropdownMenuItem>

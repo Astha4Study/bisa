@@ -2,7 +2,7 @@ export type ApiRole = { name: string; description?: string; permissions?: string
 export type ApiSession = {
   token: string;
   expires_at?: string;
-  user: { id: string; email: string; name: string; role: string };
+  user: { id: string; email: string; name: string; role: string; avatar?: string };
   store: { id: string; name: string; slug: string; type?: string; address?: string; plan?: string };
   role: ApiRole;
 };
@@ -94,9 +94,8 @@ export function clearSession() {
   localStorage.removeItem(SESSION_KEY);
 }
 
-export function normaliseRole(name?: string): 'admin' | 'owner' | 'staff' {
-  if (name === 'admin' || name === 'owner' || name === 'staff') return name;
-  if (name === 'kasir') return 'staff';
+export function normaliseRole(name?: string): 'owner' | 'staff' {
+  if (name === 'staff' || name === 'kasir') return 'staff';
   return 'owner';
 }
 
@@ -195,6 +194,52 @@ export async function registerDeviceRequest(
     method: 'POST',
     body: JSON.stringify({ name, type }),
   });
+}
+
+export interface DesktopSourcePayload {
+  id: string;
+  folder: string;
+  file_name: string;
+  file_path: string;
+  kind: string;
+  schema: string;
+  rows: number;
+  enabled: boolean;
+}
+
+export interface DesktopLogPayload {
+  source: string;
+  folder: string;
+  change: string;
+  detail: string;
+  status: 'Berhasil' | 'Menunggu Gate' | 'Gagal';
+  duration_ms: number;
+  size_bytes: number;
+}
+
+export async function syncDesktopSourcesRequest(
+  sources: DesktopSourcePayload[],
+): Promise<void> {
+  await authedRequest<void>('/api/v1/desktop/sources', {
+    method: 'POST',
+    body: JSON.stringify({ sources }),
+  });
+}
+
+export async function syncDesktopLogsRequest(
+  logs: DesktopLogPayload[],
+): Promise<void> {
+  await authedRequest<void>('/api/v1/desktop/logs', {
+    method: 'POST',
+    body: JSON.stringify({ logs }),
+  });
+}
+
+export async function deleteDesktopSourceRequest(id: string): Promise<void> {
+  await authedRequest<void>(
+    `/api/v1/desktop/sources/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+  );
 }
 
 export interface ChatModelOption {

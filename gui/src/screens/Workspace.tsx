@@ -91,14 +91,8 @@ export function Workspace({
     setPercakapan((prev) => [{ id: String(id), judul: title }, ...prev.filter((p) => p.id !== String(id))]);
   }
 
-  function kirimChat(teks: string) {
+  function kirimChat() {
     setHalaman('chat');
-    if (chatAktif) return;
-    const id = `c-${Date.now()}`;
-    const judul =
-      teks.length > 42 ? `${teks.slice(0, 42)}…` : teks;
-    setPercakapan((prev) => [{ id, judul }, ...prev]);
-    setChatAktif(id);
   }
 
   function chatBaru() {
@@ -107,18 +101,26 @@ export function Workspace({
     setResetChatToken((token) => token + 1);
   }
 
+  function bukaHalaman(next: Screen) {
+    if (role === 'guest' && next !== 'chat') return;
+    setHalaman(next);
+  }
+
+  const halamanAktif: Screen = role === 'guest' ? 'chat' : halaman;
+
   return (
     <AppShell
+      avatarPengguna={session?.user.avatar}
       chatAktif={chatAktif}
       emailPengguna={session?.user.email}
-      halaman={halaman}
+      halaman={halamanAktif}
       namaPengguna={session?.user.name}
       namaUsaha={namaUsaha}
       onChatBaru={chatBaru}
       onHapusChat={(id) => void hapusChat(id)}
       onLogin={onLogin}
       onLogout={onLogout}
-      onNavigate={setHalaman}
+      onNavigate={bukaHalaman}
       onPilihChat={(id) => {
         setChatAktif(id);
         setHalaman('chat');
@@ -127,23 +129,25 @@ export function Workspace({
       riwayatChat={percakapan.map((c) => ({ id: c.id, judul: c.judul }))}
       role={role}
     >
-      {halaman === 'chat' ? (
-        <ChatHome conversationId={chatAktif} onConversationCreated={percakapanBaru} onKirim={kirimChat} resetToken={resetChatToken} />
+      {halamanAktif === 'chat' ? (
+        <ChatHome
+          conversationId={chatAktif}
+          guest={role === 'guest'}
+          onConversationCreated={percakapanBaru}
+          onKirim={kirimChat}
+          onLogin={onLogin}
+          resetToken={resetChatToken}
+        />
+      ) : halamanAktif === 'desktop-sync' ? (
+        <DesktopSync role={role} />
       ) : (
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 sm:py-6">
-          {role === 'guest' ? (
-            <div className="rounded-md border border-blue-200 bg-blue-50 px-4 py-2 font-sans text-xs text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
-              Mode tamu — Anda dapat melihat semua halaman. Tekan Masuk untuk
-              terhubung ke backend dengan akun BISA Anda.
-            </div>
+          {halamanAktif === 'overview' ? (
+            <Overview namaUsaha={namaUsaha} onNavigate={bukaHalaman} role={role} session={session} />
           ) : null}
-          {halaman === 'overview' ? (
-            <Overview namaUsaha={namaUsaha} role={role} session={session} />
-          ) : null}
-          {halaman === 'desktop-sync' ? <DesktopSync role={role} /> : null}
-          {halaman === 'approval-gate' ? <ApprovalGate role={role} /> : null}
-          {halaman === 'audit-log' ? <AuditLog role={role} /> : null}
-          {halaman === 'policy' ? <Policy role={role} session={session} /> : null}
+          {halamanAktif === 'approval-gate' ? <ApprovalGate role={role} /> : null}
+          {halamanAktif === 'audit-log' ? <AuditLog role={role} /> : null}
+          {halamanAktif === 'policy' ? <Policy role={role} session={session} /> : null}
         </div>
       )}
     </AppShell>

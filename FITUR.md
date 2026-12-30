@@ -3,6 +3,11 @@
 - Login email & password dengan sesi bearer token dan logout.
 - Login dan registrasi via Google OAuth.
 - Login Google dari Tauri lewat browser lalu sesi dikirim ke desktop via deep link bisa://.
+- Login GUI ala Docker Desktop: progres 4 langkah (buka browser, menunggu, verifikasi, terhubung).
+- Dark mode landing, halaman auth, dan workspace memakai token warna yang sama (card, border, muted, foreground).
+- GUI mendorong sumber, jumlah baris & log sinkron ke /api/v1/desktop/* saat login dan pilih file.
+- Web tetap menampilkan data meski GUI tutup; sumber disegarkan otomatis, Tambah Database localhost ada.
+- Status desktop terhubung diambil dari data akun; tombol Sinkronkan Sekarang tidak muncul lagi saat reload.
 - Registrasi mandiri hanya untuk pemilik usaha; usaha & workspace baru dibuat otomatis.
 - Staf mendaftar lewat undangan email yang cocok dan menunggu persetujuan owner sebelum akses workspace.
 - Email yang sudah terdaftar tidak dapat diundang atau dipakai mendaftar sebagai staf.
@@ -27,6 +32,7 @@
 - Tombol Edit di kartu identitas mengubah nama, jenis, dan alamat usaha; status perangkat, agen, enkripsi otomatis.
 - Kartu Hak Akses di web hanya menampilkan staf dan undangan dari server; tambah/undang staf dilakukan di GUI desktop.
 - Approval Gate dua langkah: Setujui memindahkan kartu ke Keputusan PIN Owner, Tolak menolak tiket.
+- Tiket Approval Gate GUI tampil grid 2 kolom; antrean kosong otomatis pindah ke langkah Keputusan PIN Owner.
 - Panel PIN terbuka otomatis saat antrean Ditahan habis; Batalkan Semua (danger) mengembalikan kartu.
 - Tiap kartu di langkah PIN punya tombol Batalkan sendiri; langkah kosong terkunci dan tidak bisa dibuka.
 - Persetujuan massal memakai alert dialog untuk memasukkan PIN Owner (Enter untuk konfirmasi).
@@ -35,6 +41,11 @@
 - Owner GUI dapat melihat, menyetujui, atau menolak antrean staf yang meminta bergabung.
 - Kartu aturan gate di web hanya-baca dengan bahasa awam dan penanda "perlu dicek" atau "Aman".
 - Kartu jembatan desktop menampilkan "Belum terhubung" bila desktop belum dipasangkan, tanpa data palsu.
+- Folder Mapping & Log Sinkronisasi web membaca /desktop/sources dan /desktop/logs, bukan data contoh.
+- Error chat tampil sebagai kartu pemberitahuan ala aplikasi AI dengan ikon, judul kontekstual, saran, dan tombol Coba lagi pixel.
+- Jembatan desktop web menampilkan nama perangkat; tombol Sinkronkan Sekarang hilang setelah sinkron dan muncul lagi setelah login baru.
+- EngineCard GUI memakai ilustrasi lokal + animasi GSAP sama seperti web, port & PID nyata, latensi dan waktu sinkron dinamis.
+- Tombol Jeda Watcher pindah ke header; telemetri menghitung baris SQLite/CSV aktif; filter log polos tanpa uppercase.
 - Setelah tombol Unduh .exe di workspace diklik, tombol itu hilang dan status unduh disimpan di browser.
 - Jumlah sumber kasir lokal dihitung dari data sumber; tampil "Belum ada sumber" bila kosong.
 - Tombol Tambah Database membuka dialog MySQL/PostgreSQL/SQLite dengan host, port, dan nama database.
@@ -46,7 +57,34 @@
 - Tombol Keluar di top bar GUI diganti dropdown profil berisi nama, email, dan aksi Keluar.
 - Halaman Chat Agent GUI mengikuti t.html: hero, composer, chip preset, Thinking & 2 Sub-Agent.
 - Layout GUI responsif: sidebar jadi drawer, padding dan teks menyesuaikan ukuran window.
+- Membuka workspace menampilkan skeleton penuh (sidebar, header, isi) tanpa teks "Memuat workspace…".
+- Tiap halaman workspace punya skeleton 1:1 dengan desain aslinya, disimpan di components/skeleton.
+- Daftar perangkat dan tabel hak akses memakai baris skeleton saat datanya dimuat.
+- Toggle 7 Hari / 30 Hari di hero workspace menghitung ulang tugas, token, biaya, dan rata-rata per hari.
+- Kartu Approval Gate di Overview menampilkan 2 tiket terbaru dengan desain kartu halaman Approval Gate.
+- Tombol Tahan/Setujui di kartu Overview diganti link ke halaman /workspace/approval-gate.
+- Tombol Cek Approval Gate di hero dan sel Validasi Owner menuju ke /workspace/approval-gate.
+- Halaman Pengaturan Akun di /workspace/settings berisi ringkasan identitas akun dan tab Profil, Keamanan, Perangkat.
+- Ringkasan identitas dan tab mengambil nama, email, peran, usaha, dan jumlah perangkat dari akun yang login.
+- Tab Profil & Nama menyimpan nama akun dan identitas usaha ke server lalu memperbarui sesi; email terkunci.
+- Preferensi zona waktu laporan (WIB/WITA/WIT) disimpan di localStorage perangkat.
+- Profil menyediakan 10 pilihan avatar wajah lewat dialog; pilihan tersimpan di database.
+- User baru mendapat avatar wajah acak saat dibuat atau login; avatar bawaan memakai pilihan pertama.
+- Ikon Pengaturan di sidebar dan menu profil mengarah ke /workspace/settings.
+- Tab Keamanan berisi toggle 2FA, setup TOTP (QR & kunci manual), backup codes, dan mode login Google/lokal.
+- Form kata sandi lokal di tab Keamanan menyimpan sandi baru via PUT /api/v1/users/:id (min 8 karakter).
+- Kartu PIN Approval Owner dihapus dari tab Keamanan; PIN Owner diatur lewat aplikasi desktop.
+- Status 2FA dan kode cadangan di tab Keamanan tersimpan lokal karena endpoint 2FA server belum ada.
+- Tab Perangkat & Lainnya menampilkan sesi aktif dari server dengan tombol Keluarkan dan Keluarkan Perangkat Lain.
+- Preferensi notifikasi (login desktop baru, ringkasan tutup toko) tersimpan di localStorage perangkat.
+- Zona Berbahaya di tab Perangkat menampilkan konfirmasi hapus akun (butuh PIN Owner & 2FA), belum mengeksekusi hapus.
+- Route /workspace/devices dan SignedDevices dihapus; pengelolaan perangkat pindah ke tab Perangkat di /workspace/settings.
+- Kartu Keamanan PIN & Perangkat dihapus; tab Perangkat punya tombol keluar sesi aktif dengan konfirmasi.
+- Menu sidebar Pengaturan berisi Pengaturan Policy; ikon gear di footer mengarah ke /workspace/settings.
+- Jenis usaha di onboarding dan tab Profil memakai sumber opsi yang sama: Ritel/Toko, Jasa/Layanan, atau tulis sendiri.
 - Halaman Folder & Database mengikuti k.html: bridge console, telemetri, folder lokal, dan log sinkronisasi.
+- Form Tambah Folder default ke root C:\; dialog dibuka dari path aktif; tombol Simpan saja, Batal menempel di tombol Tambah Folder.
+- Pilih File membuka dialog multi-pilih khusus file data, path folder terkunci otomatis, file bisa dicentang, kartu sumber gaya web.
 - Tambah Folder (owner & admin) memilih folder lalu tiap file di dalamnya jadi kartu sumber; staff tidak bisa.
 - Halaman Chat Agent memanggil API Golang /api/v1/chat ke Kenari dengan pilihan model lewat select.
 - Chat Agent memakai streaming SSE dari API Golang ke model Kenari.
@@ -57,3 +95,11 @@
 - Tool data bisa diarahkan ke folder sumber terpilih (NewToolboxFolder) dan diuji pada folder tmp nyata.
 - Tool calling data dijalankan lokal dari folder Sumber Database & Folder Lokal yang dipilih.
 - Riwayat chat & context tersimpan di SQLite; anggaran token dinamis per model dengan pemadatan otomatis.
+- Tamu hanya dapat membuka Chat Agent; menu lain disembunyikan dan akses halaman lain ditolak.
+- Chat Agent tamu menampilkan kartu login (ilustrasi, status belum terhubung, 3 fitur) dengan composer nonaktif.
+- Chip saran seperti Ringkas omzet penjualan.csv dapat diklik untuk mengirim prompt.
+- Sesi login bertahan 30 hari di backend; Ingat saya di web menyimpan sesi di localStorage atau sessionStorage.
+- Tombol switcher tema dan ikon header memakai gaya kotak pixel border-2 dengan warna netral seperti semula.
+- Policy GUI: Hak Akses & Peran menyatukan anggota, undangan, dan permintaan bergabung; tombol Tambah Staff membuka baris email.
+- Log sinkronisasi tersimpan nyata di SQLite (tambah/hapus/aktif/sinkron), kartu sumber menampilkan schema dan jumlah baris asli.
+- Saat log kosong, tabel log diisi otomatis dari sumber yang terkoneksi; file Excel dibaca nyata untuk nama sheet dan jumlah baris.

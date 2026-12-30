@@ -38,7 +38,7 @@ type Feature = {
 const features: Feature[] = [
   {
     icon: ListTree,
-    iconClass: 'bg-blue-50 text-blue-600',
+    iconClass: 'bg-blue-500/10 text-blue-600',
     badge: 'Perceive & reason',
     title: 'Goal-driven task decomposition',
     description:
@@ -50,7 +50,7 @@ const features: Feature[] = [
   },
   {
     icon: Workflow,
-    iconClass: 'bg-emerald-50 text-emerald-600',
+    iconClass: 'bg-emerald-500/10 text-emerald-600',
     badge: 'Act & integrate',
     title: 'Autonomous tool calling',
     description:
@@ -63,7 +63,7 @@ const features: Feature[] = [
   {
     id: 'keamanan',
     icon: Radar,
-    iconClass: 'bg-amber-50 text-amber-600',
+    iconClass: 'bg-amber-500/10 text-amber-600',
     badge: 'Anomaly guard',
     title: 'Deteksi anomali & fraud',
     description:
@@ -75,7 +75,7 @@ const features: Feature[] = [
   },
   {
     icon: UserCheck,
-    iconClass: 'bg-blue-50 text-blue-600',
+    iconClass: 'bg-blue-500/10 text-blue-600',
     badge: 'Human control',
     title: 'Human-in-the-loop approval gate',
     description:
@@ -94,28 +94,28 @@ function FeatureCard({ feature }: { feature: Feature }) {
   return (
     <article
       id={feature.id}
-      className="flex h-full scroll-mt-24 flex-col justify-between gap-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-shadow duration-200 hover:shadow-lg"
+      className="flex h-full scroll-mt-24 flex-col justify-between gap-5 rounded-xl border border-border bg-card p-6 shadow-sm transition-shadow duration-200 hover:shadow-lg"
     >
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
           <div
             className={cn(
-              'flex size-11 shrink-0 items-center justify-center rounded-lg border border-slate-200',
+              'flex size-11 shrink-0 items-center justify-center rounded-lg border border-border',
               feature.iconClass,
             )}
           >
             <Icon className="size-5" aria-hidden="true" />
           </div>
-          <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-label text-[10px] leading-none tracking-wide text-slate-600">
+          <span className="rounded-full border border-border bg-muted px-2 py-0.5 font-label text-[10px] leading-none tracking-wide text-muted-foreground">
             {feature.badge}
           </span>
         </div>
 
         <header className="flex flex-col gap-2">
-          <h3 className="font-title text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+          <h3 className="font-title text-lg font-bold tracking-tight text-foreground sm:text-xl">
             {feature.title}
           </h3>
-          <p className="text-pretty font-sans text-sm leading-relaxed text-slate-600">
+          <p className="text-pretty font-sans text-sm leading-relaxed text-muted-foreground">
             {feature.description}
           </p>
         </header>
@@ -123,8 +123,8 @@ function FeatureCard({ feature }: { feature: Feature }) {
         {feature.preview}
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-4">
-        <span className="font-label text-xs text-slate-500">
+      <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+        <span className="font-label text-xs text-muted-foreground">
           {feature.footer}
         </span>
         <FooterIcon
@@ -147,7 +147,7 @@ export default function FeatureSection() {
     <section
       id="fitur"
       style={grid}
-      className="scroll-mt-16 bg-white py-16 lg:py-20"
+      className="scroll-mt-16 bg-background py-16 lg:py-20"
     >
       <div className="mx-auto max-w-6xl px-5 lg:px-6">
         {!onFeaturesPage && (
@@ -156,7 +156,7 @@ export default function FeatureSection() {
               <span className="font-label text-xs font-medium text-blue-600">
                 Arsitektur multi-agent
               </span>
-              <h2 className="text-balance font-title text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl">
+              <h2 className="text-balance font-title text-3xl font-extrabold leading-tight tracking-tight text-foreground sm:text-4xl">
                 Bukan sekadar chatbot. Agen AI yang bekerja nyata.
               </h2>
             </div>
@@ -174,7 +174,7 @@ export default function FeatureSection() {
                   className="size-full object-contain [image-rendering:pixelated]"
                 />
               </div>
-              <span className="max-w-40 font-label text-xs leading-relaxed text-slate-500">
+              <span className="max-w-40 font-label text-xs leading-relaxed text-muted-foreground">
                 Dirancang untuk ritme kerja UMKM harian
               </span>
             </div>

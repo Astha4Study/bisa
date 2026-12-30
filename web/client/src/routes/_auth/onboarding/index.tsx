@@ -15,15 +15,11 @@ import {
   saveSession,
   updateStoreProfile,
 } from '@/lib/auth';
+import { jenisUsahaStandar, opsiJenisUsaha } from '@/lib/jenis-usaha';
 
 export const Route = createFileRoute('/_auth/onboarding/')({
   component: RouteComponent,
 });
-
-const jenisUsahaDasar = [
-  { label: 'Ritel / Toko', value: 'ritel' },
-  { label: 'Jasa / Layanan', value: 'jasa' },
-];
 
 const labelValidasi: Record<string, string> = {
   name: 'Nama usaha',
@@ -58,12 +54,7 @@ function RouteComponent() {
   const [galat, setGalat] = useState<string | null>(null);
   const [memproses, setMemproses] = useState(false);
 
-  const opsiJenis = useMemo(() => {
-    if (jenis && !jenisUsahaDasar.some((item) => item.value === jenis)) {
-      return [...jenisUsahaDasar, { label: jenis, value: jenis }];
-    }
-    return jenisUsahaDasar;
-  }, [jenis]);
+  const opsiJenis = useMemo(() => opsiJenisUsaha(jenis), [jenis]);
 
   useEffect(() => {
     if (!getToken()) {
@@ -95,7 +86,7 @@ function RouteComponent() {
         setNamaUsaha(fresh.store?.name ?? '');
         const tipe = fresh.store?.type || 'ritel';
         setJenis(tipe);
-        setJenisLain(tipe === 'ritel' || tipe === 'jasa' ? '' : tipe);
+        setJenisLain(jenisUsahaStandar(tipe) ? '' : tipe);
         setAlamat(fresh.store?.address ?? '');
         setSiap(true);
       })
@@ -112,7 +103,7 @@ function RouteComponent() {
 
   function pilihJenis(nilai: string) {
     setJenis(nilai);
-    setJenisLain(nilai === 'ritel' || nilai === 'jasa' ? '' : nilai);
+    setJenisLain(jenisUsahaStandar(nilai) ? '' : nilai);
   }
 
   function pakaiJenisLain() {
@@ -221,7 +212,7 @@ function RouteComponent() {
 
         {galat ? (
           <p
-            className="rounded-sm border border-red-300 bg-red-50 px-3 py-2 font-sans text-sm text-red-700"
+            className="rounded-sm border border-red-300 bg-red-50 px-3 py-2 font-sans text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
             role="alert"
           >
             {galat}

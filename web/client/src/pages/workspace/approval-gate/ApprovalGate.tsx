@@ -22,67 +22,16 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
-
-// 'PIN' = kartu sudah disetujui di antrean dan menunggu PIN Owner.
-type StatusTiket = 'Menunggu' | 'PIN' | 'Setujui' | 'Tolak';
-
-type Tiket = {
-  id: string;
-  agent: string;
-  time: string;
-  trigger: string;
-  title: string;
-  primary: { label: string; value: string };
-  secondary: { label: string; value: string };
-  status: StatusTiket;
-};
-
-// shortcut: tiket masih data lokal; ganti ke GET /approvals saat endpoint backend tersedia.
-const tiketAwal: Tiket[] = [
-  {
-    id: 'tkt-892',
-    agent: 'POS & Audit Agent',
-    time: '16:15 WIB • 890 tok',
-    trigger: 'Pemicu Gate: Diskon Manual > 20%',
-    title: 'Anomali diskon manual 85% pada struk #TRX-892',
-    primary: { label: 'Dampak Finansial', value: 'Selisih Rp 127.500' },
-    secondary: { label: 'Sumber Shift', value: 'Kasir: Rina (Malam)' },
-    status: 'Menunggu',
-  },
-  {
-    id: 'tkt-po',
-    agent: 'Inventory Agent',
-    time: '14:20 WIB • 1.150 tok',
-    trigger: 'Pemicu Gate: Nilai PO > Rp 500.000',
-    title: 'Ajukan draf PO restock daging sapi (+20 kg) ke Pemasok',
-    primary: { label: 'Estimasi Nilai PO', value: 'Rp 2.400.000' },
-    secondary: { label: 'Status Gudang', value: 'Sisa 3 kg (+20 kg)' },
-    status: 'Menunggu',
-  },
-];
+import {
+  hitungTertunda,
+  labelStatus,
+  type Tiket,
+  tiketAwal,
+  toneStatus,
+} from './approval-gate-data';
 
 // Batas waktu sesi PIN mengikuti best practice step-up auth: 5 menit.
 const PIN_MASA_BERLAKU = 5 * 60;
-
-const labelStatus: Record<StatusTiket, string> = {
-  Menunggu: 'Ditahan',
-  PIN: 'Menunggu PIN',
-  Setujui: 'Disetujui',
-  Tolak: 'Ditolak',
-};
-
-function toneStatus(status: StatusTiket) {
-  switch (status) {
-    case 'Setujui':
-      return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300';
-    case 'Tolak':
-      return 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300';
-    case 'PIN':
-      return 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300';
-    default:
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-200';
-  }
-}
 
 function formatSisa(detik: number) {
   const menit = Math.floor(detik / 60);
@@ -332,7 +281,7 @@ export default function ApprovalGate() {
 
         <div className="flex shrink-0 flex-wrap items-center gap-3 lg:flex-nowrap">
           <span className="rounded-full bg-amber-100 px-3 py-1.5 font-label text-xs tabular-nums text-amber-700 dark:bg-amber-900 dark:text-amber-200">
-            {menunggu.length + menungguPin.length} Tertunda
+            {hitungTertunda(daftar)} Tertunda
           </span>
         </div>
       </div>

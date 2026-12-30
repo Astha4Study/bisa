@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
 	"strings"
 	"time"
 
@@ -16,7 +17,33 @@ var (
 	ErrUserNotFound    = errors.New("user not found")
 	ErrEmailTaken      = errors.New("email already registered for this store")
 	ErrInvalidPassword = errors.New("password must contain between 8 and 72 bytes")
+	ErrInvalidAvatar   = errors.New("avatar is not valid")
 )
+
+var avatarProfilKeys = []string{
+	"01-pria-pemilik",
+	"02-wanita-hijab-biru",
+	"03-pria-topi-kacamata",
+	"04-wanita-kacamata",
+	"05-pria-peci",
+	"06-wanita-hijab-hijau",
+	"07-pria-barista",
+	"08-wanita-sanggul-kebaya",
+	"09-pria-senior-kacamata",
+	"10-wanita-hijab-amber",
+}
+
+var avatarProfilValid = func() map[string]bool {
+	valid := make(map[string]bool, len(avatarProfilKeys))
+	for _, key := range avatarProfilKeys {
+		valid[key] = true
+	}
+	return valid
+}()
+
+func pilihAvatarAcak() string {
+	return avatarProfilKeys[rand.IntN(len(avatarProfilKeys))]
+}
 
 type CreateUserInput struct {
 	Name     string
@@ -28,6 +55,7 @@ type UpdateUserInput struct {
 	Name     string
 	Email    string
 	Password string
+	Avatar   string
 }
 
 type UserService interface {
@@ -86,6 +114,7 @@ func (s *userService) Create(ctx context.Context, storeID string, input CreateUs
 		Email:        email,
 		PasswordHash: passwordHash,
 		Name:         strings.TrimSpace(input.Name),
+		Avatar:       pilihAvatarAcak(),
 		Role:         "owner",
 		IsActive:     true,
 		CreatedAt:    now,
@@ -117,6 +146,12 @@ func (s *userService) Update(ctx context.Context, storeID, id string, input Upda
 
 	user.Name = strings.TrimSpace(input.Name)
 	user.Email = email
+	if input.Avatar != "" {
+		if !avatarProfilValid[input.Avatar] {
+			return model.User{}, ErrInvalidAvatar
+		}
+		user.Avatar = input.Avatar
+	}
 	if input.Password != "" {
 		passwordHash, err := hashPassword(input.Password)
 		if err != nil {

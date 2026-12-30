@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import HakAksesIllustration from '@/assets/illustration/hak-akses-illustration.png';
 import { ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
+import { AccessRightsRowSkeleton } from '@/components/skeleton';
 import {
   apiRequest,
   getSession,
@@ -183,14 +184,10 @@ export default function AccessRights() {
           </thead>
           <tbody className="divide-y">
             {memuat ? (
-              <tr>
-                <td
-                  className="py-4 font-label text-xs text-muted-foreground"
-                  colSpan={5}
-                >
-                  Memuat data staf…
-                </td>
-              </tr>
+              <>
+                <AccessRightsRowSkeleton />
+                <AccessRightsRowSkeleton />
+              </>
             ) : null}
             {!memuat && owner ? (
               <tr>

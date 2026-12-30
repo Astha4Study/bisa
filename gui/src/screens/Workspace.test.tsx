@@ -4,32 +4,33 @@ import { describe, expect, it, vi } from 'vitest';
 import { Workspace } from './Workspace';
 
 describe('Workspace (shell ala Docker)', () => {
-  it('membuka halaman chat sebagai tamu tanpa login', () => {
+  it('tamu hanya melihat Chat Agent dan pemberitahuan login', () => {
     render(<Workspace role="guest" namaUsaha="Warung Bakso Berkah" />);
 
-    expect(screen.getByRole('heading', { name: /ada yang bisa dibantu/i })).toBeInTheDocument();
     expect(
-      screen.getByPlaceholderText('Tanya apa saja tentang penjualan atau stok Anda...'),
+      screen.getByRole('heading', { name: /login untuk menghubungkan chat/i }),
     ).toBeInTheDocument();
+    expect(screen.getByText('Belum Terhubung ke Web')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /login via web/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText('Masuk untuk mulai bertanya...'),
+    ).toBeDisabled();
+    expect(
+      screen.queryByPlaceholderText('Tanya tentang penjualan atau stok...'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/mode tamu/i)).not.toBeInTheDocument();
     expect(screen.getByText('Tamu')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /^masuk$/i }),
-    ).toBeInTheDocument();
-  });
-
-  it('tamu dapat membuka semua interface lewat sidebar', async () => {
-    const user = userEvent.setup();
-    render(<Workspace role="guest" namaUsaha="Warung Bakso Berkah" />);
-
-    expect(screen.getByRole('button', { name: /folder & database/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /audit log/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /pengaturan policy/i })).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /approval gate/i }));
-
-    expect(
-      screen.getByRole('heading', { name: /gerbang otorisasi pin owner/i }),
-    ).toBeInTheDocument();
+      screen.getAllByRole('button', { name: /^masuk$/i }).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /chat agent/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /overview & usage/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /folder & database/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /approval gate/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /audit log/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /pengaturan/i })).not.toBeInTheDocument();
   });
 
   it('menampilkan grup menu, peran aktif, dan status bar agen', () => {
@@ -37,7 +38,6 @@ describe('Workspace (shell ala Docker)', () => {
 
     expect(screen.getByText('Workspace')).toBeInTheDocument();
     expect(screen.getByText('Operasional')).toBeInTheDocument();
-    expect(screen.getByText('Pengaturan')).toBeInTheDocument();
     expect(screen.getByText('Owner')).toBeInTheDocument();
     expect(screen.getByText(/agen berjalan/i)).toBeInTheDocument();
   });
@@ -48,7 +48,7 @@ describe('Workspace (shell ala Docker)', () => {
     render(
       <Workspace role="guest" namaUsaha="Warung Bakso Berkah" onLogin={onLogin} />,
     );
-    await user.click(screen.getByRole('button', { name: /^masuk$/i }));
+    await user.click(screen.getAllByRole('button', { name: /^masuk$/i })[0]);
     expect(onLogin).toHaveBeenCalled();
   });
 
@@ -88,7 +88,7 @@ describe('Sidebar riwayat chat', () => {
     render(<Workspace role="guest" namaUsaha="Warung Bakso Berkah" />);
     expect(await screen.findByText('Cek stok gudang')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /menu chat cek stok gudang/i }));
-    await user.click(screen.getByRole('button', { name: /hapus/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /hapus/i }));
     expect(screen.queryByText('Cek stok gudang')).not.toBeInTheDocument();
     localStorage.removeItem('bisa.conversations');
   });

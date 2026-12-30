@@ -27,10 +27,10 @@ function Stage({
   return (
     <div
       ref={innerRef}
-      className="flex min-h-64 flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-5 lg:col-span-6"
+      className="flex min-h-64 flex-col gap-3 rounded-2xl border border-border bg-muted p-3 sm:p-5 lg:col-span-6"
     >
       <div className="flex items-center justify-between gap-2 font-label text-xs">
-        <span className="text-slate-500">{label}</span>
+        <span className="text-muted-foreground">{label}</span>
         <span className="text-blue-600">{status}</span>
       </div>
       <div className="flex flex-1 flex-col justify-center gap-3">
@@ -40,7 +40,7 @@ function Stage({
   );
 }
 
-const card = 'rounded-xl border border-slate-200 bg-white shadow-sm';
+const card = 'rounded-xl border border-border bg-card shadow-sm';
 const prompt =
   'Rekap faktur jatuh tempo minggu ini dan siapkan pengingat WhatsApp yang sopan.';
 
@@ -67,7 +67,7 @@ export function PromptPreview() {
         data-composer
         className={`${card} flex flex-col gap-3 rounded-3xl p-3`}
       >
-        <p className="min-h-16 px-1 pt-1 font-sans text-sm leading-relaxed text-slate-900">
+        <p className="min-h-16 px-1 pt-1 font-sans text-sm leading-relaxed text-foreground">
           {prompt.split(' ').map((word, i) => (
             <span key={i} data-word>
               {word}{' '}
@@ -75,7 +75,7 @@ export function PromptPreview() {
           ))}
         </p>
         <div aria-hidden="true" className="flex items-center justify-between">
-          <span className="flex size-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500">
+          <span className="flex size-8 items-center justify-center rounded-lg border border-border text-muted-foreground">
             <Plus className="size-4" />
           </span>
           <span
@@ -92,7 +92,7 @@ export function PromptPreview() {
             <span
               key={chip}
               data-chip
-              className="rounded-full bg-blue-50 px-3 py-1 font-label text-xs text-blue-700"
+              className="rounded-full bg-blue-500/10 px-3 py-1 font-label text-xs text-blue-700"
             >
               {chip}
             </span>
@@ -166,7 +166,7 @@ export function PlannerPreview() {
 
   const dot = 'invisible absolute -ml-1 -mt-1 size-2 rounded-full';
   const sheet =
-    'absolute inset-0 flex flex-col gap-1.5 rounded-lg border border-emerald-300 bg-white p-2 shadow-sm';
+    'absolute inset-0 flex flex-col gap-1.5 rounded-lg border border-emerald-600/40 bg-card p-2 shadow-sm';
 
   return (
     <Stage innerRef={ref} label="Orkestrasi agen" status="12/12 draf siap">
@@ -179,7 +179,7 @@ export function PlannerPreview() {
             <span
               key={name}
               data-source
-              className={`${card} flex h-8 w-16 items-center justify-center gap-1.5 font-label text-xs text-slate-900`}
+              className={`${card} flex h-8 w-16 items-center justify-center gap-1.5 font-label text-xs text-foreground`}
             >
               <Icon className="size-4 text-blue-600" />
               {name}
@@ -189,15 +189,15 @@ export function PlannerPreview() {
 
         {/* jalur masuk: menempel dari sumber sampai AI */}
         <div className="relative h-full min-w-6 flex-1">
-          <span className="absolute left-0 top-[12.5%] h-[37.5%] w-1/2 rounded-tr-xl border-r-2 border-t-2 border-slate-300" />
-          <span className="absolute bottom-[12.5%] left-0 h-[37.5%] w-1/2 rounded-br-xl border-b-2 border-r-2 border-slate-300" />
-          <span className="absolute left-1/2 right-0 top-1/2 -mt-px h-0.5 bg-slate-300" />
+          <span className="absolute left-0 top-[12.5%] h-[37.5%] w-1/2 rounded-tr-xl border-r-2 border-t-2 border-border" />
+          <span className="absolute bottom-[12.5%] left-0 h-[37.5%] w-1/2 rounded-br-xl border-b-2 border-r-2 border-border" />
+          <span className="absolute left-1/2 right-0 top-1/2 -mt-px h-0.5 bg-border" />
           <span data-in className={`${dot} bg-blue-600`} />
           <span data-in className={`${dot} bg-amber-500`} />
         </div>
 
         <div className="relative z-10 shrink-0">
-          <span className="absolute -inset-2 rounded-full bg-white" />
+          <span className="absolute -inset-2 rounded-full bg-card" />
           <span
             data-ring
             className="absolute -inset-2 rounded-full border-2 border-dashed border-blue-300"
@@ -211,7 +211,7 @@ export function PlannerPreview() {
         </div>
 
         <div className="relative z-0 -ml-4 h-0.5 min-w-10 flex-1">
-          <span data-line className="absolute inset-0 bg-slate-300" />
+          <span data-line className="absolute inset-0 bg-border" />
           <span data-result className={`${dot} top-1/2 bg-emerald-500`} />
         </div>
 
@@ -224,8 +224,8 @@ export function PlannerPreview() {
                 className={`${sheet} ${tilt} origin-bottom`}
               >
                 <ReceiptText className="size-4 text-emerald-600" />
-                <span className="h-1 w-full rounded-full bg-slate-200" />
-                <span className="h-1 w-2/3 rounded-full bg-slate-200" />
+                <span className="h-1 w-full rounded-full bg-muted" />
+                <span className="h-1 w-2/3 rounded-full bg-muted" />
               </div>
             ))}
             <span
@@ -278,18 +278,18 @@ export function ApprovalPreview() {
             className={`${card} flex items-center gap-2 px-3 py-2 font-label text-xs`}
           >
             <MessageCircle className="size-4 shrink-0 text-emerald-600" />
-            <span className="flex-1 truncate text-slate-900">{name}</span>
-            <span className="text-slate-500">Draf tagihan</span>
+            <span className="flex-1 truncate text-foreground">{name}</span>
+            <span className="text-muted-foreground">Draf tagihan</span>
           </div>
         ))}
         <span
           data-stamp
-          className="absolute right-4 top-1/2 -mt-4 -rotate-6 rounded-lg border-2 border-emerald-600 bg-white px-3 py-1 font-label text-sm font-bold text-emerald-700"
+          className="absolute right-4 top-1/2 -mt-4 -rotate-6 rounded-lg border-2 border-emerald-600 bg-card px-3 py-1 font-label text-sm font-bold text-emerald-700"
         >
           ✓ Disetujui
         </span>
       </div>
-      <p className="font-sans text-sm text-slate-600 tabular-nums">
+      <p className="font-sans text-sm text-muted-foreground tabular-nums">
         12 pesan • Total Rp 6.270.000
       </p>
       <div aria-hidden="true" className="flex gap-2 font-label text-xs">
@@ -302,13 +302,13 @@ export function ApprovalPreview() {
           </span>
           <MousePointer2
             data-cursor
-            className="invisible absolute -bottom-2 right-1 size-5 fill-white text-slate-900"
+            className="invisible absolute -bottom-2 right-1 size-5 fill-white text-foreground"
           />
         </span>
-        <span className="rounded-lg border border-slate-200 bg-white px-4 py-1.5 text-slate-500">
+        <span className="rounded-lg border border-border bg-card px-4 py-1.5 text-muted-foreground">
           Revisi
         </span>
-        <span className="rounded-lg border border-slate-200 bg-white px-4 py-1.5 text-slate-500">
+        <span className="rounded-lg border border-border bg-card px-4 py-1.5 text-muted-foreground">
           Tolak
         </span>
       </div>
@@ -340,7 +340,7 @@ export function AuditPreview() {
 
   return (
     <Stage innerRef={ref} label="Audit log terbaru" status="RBAC terverifikasi">
-      <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+      <div className="h-2 overflow-hidden rounded-full bg-muted">
         <div data-bar className="h-full rounded-full bg-emerald-500" />
       </div>
       <ol className="flex flex-col gap-2">
@@ -348,7 +348,7 @@ export function AuditPreview() {
           <li
             key={log}
             data-log
-            className={`${card} flex items-center gap-2.5 px-3 py-2.5 font-label text-xs text-slate-900 tabular-nums`}
+            className={`${card} flex items-center gap-2.5 px-3 py-2.5 font-label text-xs text-foreground tabular-nums`}
           >
             <span
               data-check
