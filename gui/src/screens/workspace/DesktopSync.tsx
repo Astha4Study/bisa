@@ -13,37 +13,25 @@ import {
 } from '@/components/desktop-sync/desktop-sync-data';
 import {
   deleteDesktopSourceRequest,
+  type DesktopSourceItem,
+  getToken,
   isTauriRuntime,
   syncDesktopSourcesRequest,
 } from '@/lib/api';
 import {
   dorongLogBaruKeServer,
   dorongSumberKeServer,
+  type SavedSourceRow,
+  type SyncLogRowData,
 } from '@/lib/desktop-sync-bridge';
+import {
+  gabungLog,
+  gabungSumber,
+  tarikLogDesktopServer,
+  tarikSumberDesktopServer,
+} from '@/lib/desktop-sync-merge';
 import { useNamaPerangkat } from '@/lib/perangkat';
 import { permissionsFor, type PeranAktif } from '@/lib/rbac';
-
-interface SavedSource {
-  id: number;
-  folder: string;
-  file_name: string;
-  file_path: string;
-  enabled: boolean;
-  schema?: string;
-  rows?: number;
-}
-
-interface SyncLogRow {
-  id: number;
-  source: string;
-  folder: string;
-  perubahan: string;
-  detail: string;
-  status: string;
-  durasi_ms: number;
-  ukuran_bytes: number;
-  created_at: string;
-}
 
 function jenisFile(name: string): string {
   const ext = name.split('.').pop()?.toLowerCase() ?? '';
@@ -54,16 +42,23 @@ function jenisFile(name: string): string {
   return 'Sumber Lokal';
 }
 
-function mapSaved(rows: SavedSource[]): SumberLokal[] {
+function jenisSumberTampil(r: { file_name: string; kind?: string }): string {
+  const kind = r.kind?.trim();
+  return kind && kind !== 'Sumber Lokal' ? kind : jenisFile(r.file_name);
+}
+
+function mapSaved(rows: SavedSourceRow[]): SumberLokal[] {
   return rows.map((r) => {
     const ext = r.file_name.split('.').pop()?.toLowerCase() ?? '';
     const jumlah = typeof r.rows === 'number' ? r.rows : null;
     return {
-      id: `db-${r.id}`,
-      dbId: r.id,
+      id: `${r.hanyaServer ? 'server' : 'db'}-${r.serverId ?? r.id}`,
+      dbId: r.hanyaServer ? undefined : r.id,
+      serverId: r.serverId,
+      hanyaServer: r.hanyaServer,
       name: r.file_name,
       folder: r.folder,
-      kind: jenisFile(r.file_name),
+      kind: jenisSumberTampil(r),
       schema: r.schema || (ext ? `File .${ext}` : 'Watcher Aktif'),
       count:
         jumlah !== null
@@ -80,6 +75,10 @@ function mapSaved(rows: SavedSource[]): SumberLokal[] {
 const LOG_KEY = 'bisa.desktop.syncLogs';
 
 function parseWaktuSql(nilai: string): Date {
+  if (/^\d{4}-\d{2}-\d{2}T/.test(nilai)) {
+    const iso = new Date(nilai);
+    if (!Number.isNaN(iso.getTime())) return iso;
+  }
   const [tanggal, jam] = nilai.split(' ');
   const [y, m, d] = (tanggal ?? '').split('-').map(Number);
   const [hh, mm, ss] = (jam ?? '00:00:00').split(':').map(Number);
@@ -99,10 +98,10 @@ function formatUkuranLog(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function mapLogRow(r: SyncLogRow): LogSync {
-  const dt = parseWaktuSql(r.created_at);
+function mapLogRow(r: SyncLogRowData): LogSync {
+  const dt = parseWaktuSql(r.created_at ?? '');
   return {
-    id: `#SYNC-${r.id}`,
+    id: r.serverId ? `#SERVER-${r.serverId.slice(0, 8)}` : `#SYNC-${r.id}`,
     waktu: `${dt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB`,
     tanggal: dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }),
     source: r.source,
@@ -133,10 +132,10 @@ function logDariSumber(sumber: SumberLokal[]): LogSync[] {
   }));
 }
 
-function bacaLogLokal(): SyncLogRow[] {
+function bacaLogLokal(): SyncLogRowData[] {
   try {
     const raw = localStorage.getItem(LOG_KEY);
-    return raw ? (JSON.parse(raw) as SyncLogRow[]) : [];
+    return raw ? (JSON.parse(raw) as SyncLogRowData[]) : [];
   } catch {
     return [];
   }
@@ -202,6 +201,13 @@ function formatWaktuSinkron(waktu: number | null, sekarang: number): string {
   });
 }
 
+function kunciLokasi(row: { file_path?: string; file_name?: string }): string {
+  return (row.file_path || row.file_name || '')
+    .trim()
+    .replace(/\//g, '\\')
+    .toLowerCase();
+}
+
 export function DesktopSync({ role }: { role: PeranAktif }) {
   const izin = permissionsFor(role);
   const namaPerangkat = useNamaPerangkat();
@@ -223,6 +229,8 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
   const [filter, setFilter] = useState('all');
   const [logs, setLogs] = useState<LogSync[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const serverItemsRef = useRef<DesktopSourceItem[]>([]);
+  const sumberLokalRef = useRef<SavedSourceRow[]>([]);
   const statusMsg =
     pesan ?? `Terakhir sinkron: ${formatWaktuSinkron(lastSyncAt, sekarang)}`;
   const sumberAktif = sumber.filter((s) => aktif[s.name] ?? true).length;
@@ -236,30 +244,46 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
     ),
   ];
 
-  function terapkanSumber(rows: SavedSource[]) {
-    const mapped = mapSaved(rows);
+  function tampilkanSumberGabungan() {
+    const digabung = gabungSumber(
+      sumberLokalRef.current,
+      serverItemsRef.current,
+    );
+    const mapped = mapSaved(digabung);
     setSumber(mapped);
     setAktif(
-      Object.fromEntries(mapped.map((s, i) => [s.name, rows[i]?.enabled ?? true])),
+      Object.fromEntries(
+        mapped.map((s, i) => [s.name, digabung[i]?.enabled ?? true]),
+      ),
     );
-    void dorongSumberKeServer(rows);
+    return digabung;
+  }
+
+  function terapkanSumberLokal(rows: SavedSourceRow[]) {
+    sumberLokalRef.current = rows.filter((r) => !r.hanyaServer);
+    const digabung = tampilkanSumberGabungan();
+    sumberLokalRef.current = digabung.filter((r) => !r.hanyaServer);
+    void dorongSumberKeServer(sumberLokalRef.current);
   }
 
   async function segarkanLogs() {
+    let lokal: SyncLogRowData[] = [];
+    let dariEngine = false;
     if (isTauriRuntime()) {
       try {
         const { invoke } = await import('@tauri-apps/api/core');
-        const rows = await invoke<SyncLogRow[]>('list_sync_logs');
-        setLogs(rows.map(mapLogRow));
-        void dorongLogBaruKeServer(rows);
-        return;
+        const rows = await invoke<SyncLogRowData[]>('list_sync_logs');
+        lokal = Array.isArray(rows) ? rows : [];
+        dariEngine = true;
       } catch {
         // jatuh ke fallback lokal
       }
     }
-    const lokal = bacaLogLokal();
-    setLogs(lokal.slice().reverse().map(mapLogRow));
+    if (!dariEngine) lokal = bacaLogLokal();
     void dorongLogBaruKeServer(lokal);
+    const serverLogs = getToken() ? await tarikLogDesktopServer() : [];
+    const lokalTampil = dariEngine ? lokal : lokal.slice().reverse();
+    setLogs(gabungLog(lokalTampil, serverLogs).map(mapLogRow));
   }
 
   async function sinkronkanSekarang() {
@@ -279,9 +303,9 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
     if (isTauriRuntime()) {
       try {
         const { invoke } = await import('@tauri-apps/api/core');
-        await invoke<SyncLogRow[]>('sinkronkan_sumber');
-        const rows = await invoke<SavedSource[]>('list_saved_sources');
-        terapkanSumber(rows);
+        await invoke<SyncLogRowData[]>('sinkronkan_sumber');
+        const rows = await invoke<SavedSourceRow[]>('list_saved_sources');
+        terapkanSumberLokal(rows);
         tandaiSelesai();
         setPesan(null);
         await segarkanLogs();
@@ -292,7 +316,9 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
     }
     timerRef.current = setTimeout(() => {
       const durasi = Math.max(1, Math.round(performance.now() - mulai));
-      for (const s of sumber.filter((item) => aktif[item.name] ?? true)) {
+      for (const s of sumber.filter(
+        (item) => !item.hanyaServer && (aktif[item.name] ?? true),
+      )) {
         catatLogLokal(
           s.name,
           s.folder,
@@ -351,24 +377,66 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
 
   useEffect(() => {
     async function muat() {
+      let lokal: SavedSourceRow[] = [];
+      let dariEngine = false;
       if (isTauriRuntime()) {
         try {
           const { invoke } = await import('@tauri-apps/api/core');
-          const rows = await invoke<SavedSource[]>('list_saved_sources');
-          terapkanSumber(rows);
-          return;
+          const rows = await invoke<SavedSourceRow[]>('list_saved_sources');
+          lokal = Array.isArray(rows) ? rows : [];
+          dariEngine = true;
         } catch {
           // lanjut fallback localStorage
         }
       }
-      try {
-        const raw = localStorage.getItem(LOCAL_KEY);
-        if (raw) {
-          terapkanSumber(JSON.parse(raw) as SavedSource[]);
+      if (!dariEngine) {
+        try {
+          const raw = localStorage.getItem(LOCAL_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw) as SavedSourceRow[];
+            lokal = Array.isArray(parsed) ? parsed : [];
+          }
+        } catch {
+          // abaikan data rusak
         }
-      } catch {
-        // abaikan data rusak
       }
+
+      const serverSources = getToken() ? await tarikSumberDesktopServer() : [];
+      serverItemsRef.current = serverSources;
+      sumberLokalRef.current = lokal;
+      const digabung = tampilkanSumberGabungan();
+
+      if (dariEngine) {
+        const berubah = lokal.filter((row) => {
+          const cocok = digabung.find(
+            (item) =>
+              !item.hanyaServer && kunciLokasi(item) === kunciLokasi(row),
+          );
+          return cocok && typeof cocok.enabled === 'boolean' && cocok.enabled !== row.enabled;
+        });
+        if (berubah.length > 0) {
+          try {
+            const { invoke } = await import('@tauri-apps/api/core');
+            for (const row of berubah) {
+              const cocok = digabung.find(
+                (item) =>
+                  !item.hanyaServer && kunciLokasi(item) === kunciLokasi(row),
+              );
+              if (cocok) {
+                await invoke('set_source_enabled', {
+                  id: row.id,
+                  enabled: cocok.enabled,
+                }).catch(() => undefined);
+              }
+            }
+          } catch {
+            // engine belum siap; status visual tetap mengikuti server
+          }
+        }
+      }
+
+      sumberLokalRef.current = digabung.filter((r) => !r.hanyaServer);
+      void dorongSumberKeServer(sumberLokalRef.current);
     }
     void muat();
     void segarkanLogs();
@@ -382,15 +450,11 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
     if (isTauriRuntime()) {
       try {
         const { invoke } = await import('@tauri-apps/api/core');
-        const rows = await invoke<SavedSource[]>('add_saved_folder', { folder, files });
-        const mapped = mapSaved(rows);
-        void dorongSumberKeServer(rows);
-        setSumber(mapped);
-        setAktif((prev) => {
-          const next = { ...prev };
-          for (const item of mapped) if (!(item.name in next)) next[item.name] = true;
-          return next;
+        const rows = await invoke<SavedSourceRow[]>('add_saved_folder', {
+          folder,
+          files,
         });
+        terapkanSumberLokal(rows);
         setPesan(`${files.length} file dari ${folder} ditambahkan ke engine`);
         await segarkanLogs();
         return;
@@ -400,27 +464,24 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
       }
     }
     const sekarang = Date.now();
-    const rows: SavedSource[] = files.map((filePath, i) => ({
+    const rows: SavedSourceRow[] = files.map((filePath, i) => ({
       id: sekarang + i,
       folder,
       file_name: filePath.split(/[\\/]/).pop() || filePath,
       file_path: filePath,
       enabled: true,
     }));
+    let lokalBerikut: SavedSourceRow[] = rows;
     try {
-      const prev = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? '[]') as SavedSource[];
-      localStorage.setItem(LOCAL_KEY, JSON.stringify([...prev, ...rows]));
+      const prev = JSON.parse(
+        localStorage.getItem(LOCAL_KEY) ?? '[]',
+      ) as SavedSourceRow[];
+      lokalBerikut = [...prev, ...rows];
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(lokalBerikut));
     } catch {
       // abaikan
     }
-    const mapped = mapSaved(rows);
-    void dorongSumberKeServer(rows);
-    setSumber((prev) => [...prev, ...mapped]);
-    setAktif((prev) => {
-      const next = { ...prev };
-      for (const item of mapped) next[item.name] = true;
-      return next;
-    });
+    terapkanSumberLokal(lokalBerikut);
     for (const r of rows) {
       catatLogLokal(
         r.file_name,
@@ -436,22 +497,46 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
     await segarkanLogs();
   }
 
+  function buangSumberServer(item: SumberLokal) {
+    const kunci = kunciLokasi({
+      file_path: item.filePath,
+      file_name: item.name,
+    });
+    serverItemsRef.current = serverItemsRef.current.filter((remote) => {
+      if (item.serverId && remote.id === item.serverId) return false;
+      return kunciLokasi(remote) !== kunci;
+    });
+  }
+
   async function hapusSumber(name: string) {
     const item = sumber.find((s) => s.name === name);
     if (!item) return;
+
+    if (item.hanyaServer) {
+      try {
+        await deleteDesktopSourceRequest(
+          item.serverId ?? item.filePath ?? item.name,
+        );
+        buangSumberServer(item);
+        tampilkanSumberGabungan();
+        setPesan(`${name} dihapus`);
+      } catch (err) {
+        setPesan(`Gagal menghapus sumber: ${String(err)}`);
+      }
+      return;
+    }
+
     if (item.dbId != null && isTauriRuntime()) {
       try {
         const { invoke } = await import('@tauri-apps/api/core');
-        const rows = await invoke<SavedSource[]>('delete_saved_source', { id: item.dbId });
-        void deleteDesktopSourceRequest(item.filePath ?? String(item.dbId)).catch(
-          () => undefined,
-        );
-        setSumber(mapSaved(rows));
-        setAktif((prev) => {
-          const next = { ...prev };
-          delete next[name];
-          return next;
+        const rows = await invoke<SavedSourceRow[]>('delete_saved_source', {
+          id: item.dbId,
         });
+        await deleteDesktopSourceRequest(
+          item.serverId ?? item.filePath ?? String(item.dbId),
+        ).catch(() => undefined);
+        buangSumberServer(item);
+        terapkanSumberLokal(rows);
         setPesan(`${name} dihapus dari engine`);
         await segarkanLogs();
         return;
@@ -460,23 +545,30 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
         return;
       }
     }
+
+    const kunci = kunciLokasi({
+      file_path: item.filePath,
+      file_name: item.name,
+    });
+    let sisaLokal: SavedSourceRow[] = sumberLokalRef.current.filter(
+      (row) => kunciLokasi(row) !== kunci,
+    );
     try {
-      const prev = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? '[]') as SavedSource[];
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(prev.filter((r) => r.id !== item.dbId)));
+      const prev = JSON.parse(
+        localStorage.getItem(LOCAL_KEY) ?? '[]',
+      ) as SavedSourceRow[];
+      sisaLokal = prev.filter((r) => kunciLokasi(r) !== kunci);
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(sisaLokal));
     } catch {
       // abaikan
     }
-    setSumber((prev) => prev.filter((s) => s.name !== name));
-    setAktif((prev) => {
-      const next = { ...prev };
-      delete next[name];
-      return next;
-    });
-    if (item.dbId != null) {
-      void deleteDesktopSourceRequest(item.filePath ?? String(item.dbId)).catch(
-        () => undefined,
-      );
+    if (item.dbId != null || item.serverId) {
+      await deleteDesktopSourceRequest(
+        item.serverId ?? item.filePath ?? String(item.dbId),
+      ).catch(() => undefined);
     }
+    buangSumberServer(item);
+    terapkanSumberLokal(sisaLokal);
     catatLogLokal(
       item.name,
       item.folder,
@@ -490,23 +582,65 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
     await segarkanLogs();
   }
 
-  function toggleSumber(name: string, checked: boolean) {
+  async function toggleSumber(name: string, checked: boolean) {
     setAktif((prev) => ({ ...prev, [name]: checked }));
     const item = sumber.find((s) => s.name === name);
     if (!item) return;
-    if (item.dbId != null) {
-      void syncDesktopSourcesRequest([
-        {
-          id: String(item.dbId),
-          folder: item.folder,
-          file_name: item.name,
-          file_path: item.filePath ?? item.name,
-          kind: item.kind,
-          schema: item.schema,
-          rows: item.rows ?? 0,
-          enabled: checked,
-        },
-      ]).catch(() => undefined);
+
+    const kunci = kunciLokasi({
+      file_path: item.filePath,
+      file_name: item.name,
+    });
+    serverItemsRef.current = serverItemsRef.current.map((remote) =>
+      remote.id === item.serverId || kunciLokasi(remote) === kunci
+        ? { ...remote, enabled: checked }
+        : remote,
+    );
+    sumberLokalRef.current = sumberLokalRef.current.map((lokal) =>
+      kunciLokasi(lokal) === kunci
+        ? {
+            ...lokal,
+            enabled: checked,
+            serverId: item.serverId ?? lokal.serverId,
+          }
+        : lokal,
+    );
+
+    const payload = {
+      id:
+        item.serverId ??
+        (item.dbId != null ? String(item.dbId) : item.filePath ?? item.name),
+      folder: item.folder,
+      file_name: item.name,
+      file_path: item.filePath ?? item.name,
+      kind: item.kind,
+      schema: item.schema,
+      rows: item.rows ?? 0,
+      enabled: checked,
+    };
+
+    if (item.hanyaServer) {
+      if (!getToken()) return;
+      try {
+        await syncDesktopSourcesRequest([payload]);
+      } catch (err) {
+        serverItemsRef.current = serverItemsRef.current.map((remote) =>
+          remote.id === item.serverId || kunciLokasi(remote) === kunci
+            ? { ...remote, enabled: !checked }
+            : remote,
+        );
+        setAktif((prev) => ({ ...prev, [name]: !checked }));
+        setPesan(
+          `Gagal memperbarui izin sumber: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+      return;
+    }
+
+    if (item.dbId != null || item.serverId) {
+      if (getToken()) {
+        void syncDesktopSourcesRequest([payload]).catch(() => undefined);
+      }
     }
     if (item.dbId != null && isTauriRuntime()) {
       void import('@tauri-apps/api/core')

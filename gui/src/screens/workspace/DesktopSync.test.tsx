@@ -1,16 +1,38 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DesktopSync } from './DesktopSync';
 
 const mocks = vi.hoisted(() => ({
   open: vi.fn(),
   invoke: vi.fn(),
+  listDesktopSourcesRequest: vi.fn(),
+  listDesktopLogsRequest: vi.fn(),
+  syncDesktopSourcesRequest: vi.fn(),
 }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: mocks.open }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }));
+vi.mock('@/lib/api', async (importOriginal) => {
+  const asli = await importOriginal<typeof import('@/lib/api')>();
+  return {
+    ...asli,
+    listDesktopSourcesRequest: () => mocks.listDesktopSourcesRequest(),
+    listDesktopLogsRequest: () => mocks.listDesktopLogsRequest(),
+    syncDesktopSourcesRequest: (sources: unknown) =>
+      mocks.syncDesktopSourcesRequest(sources),
+  };
+});
 
 describe('DesktopSync', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mocks.open.mockReset();
+    mocks.invoke.mockReset().mockResolvedValue(undefined);
+    mocks.listDesktopSourcesRequest.mockReset().mockResolvedValue([]);
+    mocks.listDesktopLogsRequest.mockReset().mockResolvedValue([]);
+    mocks.syncDesktopSourcesRequest.mockReset().mockResolvedValue(undefined);
+  });
+
   it('default kosong tanpa sumber file', () => {
     render(<DesktopSync role="owner" />);
     expect(
@@ -175,5 +197,117 @@ describe('DesktopSync', () => {
     render(<DesktopSync role="owner" />);
     expect((await screen.findAllByText('kasir.db')).length).toBeGreaterThan(0);
     localStorage.removeItem('bisa.local.sources');
+  });
+
+  it('menarik sumber dan log dari server agar data web muncul di GUI', async () => {
+    localStorage.setItem('bisa.session.token', 'tok-test');
+    mocks.listDesktopSourcesRequest.mockResolvedValueOnce([
+      {
+        id: 'srv-1',
+        folder: 'C:\\Web\\',
+        file_name: 'dari_web.xlsx',
+        file_path: 'C:\\Web\\dari_web.xlsx',
+        kind: 'Rekap Excel',
+        schema: 'Sheet1',
+        rows: 12,
+        enabled: true,
+        updated_at: '2026-12-31T09:00:00Z',
+      },
+    ]);
+    mocks.listDesktopLogsRequest.mockResolvedValueOnce([
+      {
+        id: 'log-1',
+        source: 'dari_web.xlsx',
+        folder: 'C:\\Web\\',
+        change: 'Sinkron dari web',
+        detail: 'Dikirim perangkat lain',
+        status: 'Berhasil',
+        duration_ms: 9,
+        size_bytes: 2048,
+        created_at: '2026-12-31T09:30:00Z',
+      },
+    ]);
+
+    render(<DesktopSync role="owner" />);
+
+    expect(
+      (await screen.findAllByText('dari_web.xlsx')).length,
+    ).toBeGreaterThan(0);
+    expect(await screen.findByText('Sinkron dari web')).toBeInTheDocument();
+    expect(mocks.listDesktopSourcesRequest).toHaveBeenCalled();
+    expect(mocks.listDesktopLogsRequest).toHaveBeenCalled();
+  });
+
+  it('menggabungkan izin sumber dari server untuk sumber lokal yang sama', async () => {
+    localStorage.setItem('bisa.session.token', 'tok-test');
+    localStorage.setItem(
+      'bisa.local.sources',
+      JSON.stringify([
+        {
+          id: 7,
+          folder: 'C:\\Data\\',
+          file_name: 'kasir.db',
+          file_path: 'C:\\Data\\kasir.db',
+          enabled: true,
+        },
+      ]),
+    );
+    mocks.listDesktopSourcesRequest.mockResolvedValueOnce([
+      {
+        id: 'srv-7',
+        folder: 'C:\\Data\\',
+        file_name: 'kasir.db',
+        file_path: 'C:\\Data\\kasir.db',
+        kind: 'Database SQLite',
+        schema: 'tbl_transaksi',
+        rows: 99,
+        enabled: false,
+        updated_at: '2026-12-31T09:00:00Z',
+      },
+    ]);
+
+    render(<DesktopSync role="owner" />);
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('kasir.db')).not.toBeChecked(),
+    );
+  });
+
+  it('mempertahankan jenis database dari server saat ditampilkan dan di-toggle', async () => {
+    localStorage.setItem('bisa.session.token', 'tok-test');
+    mocks.listDesktopSourcesRequest.mockResolvedValueOnce([
+      {
+        id: 'srv-db-1',
+        folder: 'localhost:3306',
+        file_name: 'toko_uji',
+        file_path: 'mysql://localhost:3306/toko_uji',
+        kind: 'Database MySQL',
+        schema: 'toko_uji',
+        rows: 0,
+        enabled: true,
+        updated_at: '2026-12-31T09:00:00Z',
+      },
+    ]);
+    const user = userEvent.setup();
+
+    render(<DesktopSync role="owner" />);
+
+    expect(
+      (await screen.findAllByText('Database MySQL')).length,
+    ).toBeGreaterThan(0);
+    const checkbox = await screen.findByLabelText('toko_uji');
+    expect(checkbox).toBeChecked();
+
+    await user.click(checkbox);
+
+    await waitFor(() =>
+      expect(mocks.syncDesktopSourcesRequest).toHaveBeenCalledWith([
+        expect.objectContaining({
+          id: 'srv-db-1',
+          kind: 'Database MySQL',
+          enabled: false,
+        }),
+      ]),
+    );
   });
 });

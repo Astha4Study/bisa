@@ -109,6 +109,26 @@ export type UserItem = {
   email: string;
   role: string;
   is_active: boolean;
+  avatar?: string;
+};
+
+export type UpdateUserInput = {
+  name: string;
+  email: string;
+  password?: string;
+  avatar?: string;
+};
+
+export type DeviceItem = {
+  id: string;
+  device_name: string;
+  device_type: string;
+  user_agent?: string;
+  ip_address?: string;
+  created_at?: string;
+  last_seen_at?: string;
+  expires_at?: string;
+  current?: boolean;
 };
 
 export type InvitationItem = {
@@ -161,6 +181,33 @@ export async function listUsersRequest(): Promise<UserItem[]> {
   return authedRequest<UserItem[]>('/api/v1/users');
 }
 
+export async function updateUserRequest(
+  id: string,
+  input: UpdateUserInput,
+): Promise<UserItem> {
+  return authedRequest<UserItem>(`/api/v1/users/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteUserRequest(id: string): Promise<void> {
+  await authedRequest<void>(`/api/v1/users/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function updateStoreProfileRequest(input: {
+  name: string;
+  type: string;
+  address: string;
+}): Promise<ApiSession['store']> {
+  return authedRequest<ApiSession['store']>('/api/v1/store', {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
 export async function listInvitationsRequest(): Promise<InvitationItem[]> {
   return authedRequest<InvitationItem[]>('/api/v1/invitations');
 }
@@ -196,6 +243,16 @@ export async function registerDeviceRequest(
   });
 }
 
+export async function listDevicesRequest(): Promise<DeviceItem[]> {
+  return authedRequest<DeviceItem[]>('/api/v1/devices');
+}
+
+export async function revokeDeviceRequest(id: string): Promise<void> {
+  await authedRequest<void>(`/api/v1/devices/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
 export interface DesktopSourcePayload {
   id: string;
   folder: string;
@@ -207,6 +264,10 @@ export interface DesktopSourcePayload {
   enabled: boolean;
 }
 
+export interface DesktopSourceItem extends DesktopSourcePayload {
+  updated_at: string;
+}
+
 export interface DesktopLogPayload {
   source: string;
   folder: string;
@@ -215,6 +276,19 @@ export interface DesktopLogPayload {
   status: 'Berhasil' | 'Menunggu Gate' | 'Gagal';
   duration_ms: number;
   size_bytes: number;
+}
+
+export interface DesktopLogItem extends DesktopLogPayload {
+  id: string;
+  created_at: string;
+}
+
+export async function listDesktopSourcesRequest(): Promise<DesktopSourceItem[]> {
+  return authedRequest<DesktopSourceItem[]>('/api/v1/desktop/sources');
+}
+
+export async function listDesktopLogsRequest(): Promise<DesktopLogItem[]> {
+  return authedRequest<DesktopLogItem[]>('/api/v1/desktop/logs');
 }
 
 export async function syncDesktopSourcesRequest(

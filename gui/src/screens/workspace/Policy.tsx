@@ -1,18 +1,20 @@
 import { HashIcon, KeyRoundIcon, LockIcon, MegaphoneIcon, MonitorIcon, PercentIcon, ReceiptTextIcon, ShieldCheckIcon, WalletIcon } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { Fragment, type FormEvent, useEffect, useState } from "react";
 import { ButtonDanger, ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
 import { Badge, Card, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { SelectBasic } from "@/components/ui/select-basic";
 import { Switch } from "@/components/ui/switch";
-import { type ApiSession, createInvitationRequest, type InvitationItem, type JoinRequest, listInvitationsRequest, listJoinRequestsRequest, listUsersRequest, reviewJoinRequestRequest, type UserItem } from "@/lib/api";
+import { type ApiSession, clearSession, createInvitationRequest, deleteUserRequest, type InvitationItem, type JoinRequest, listDevicesRequest, listInvitationsRequest, listJoinRequestsRequest, listUsersRequest, reviewJoinRequestRequest, revokeDeviceRequest, updateStoreProfileRequest, updateUserRequest, type UserItem } from "@/lib/api";
 import { useNamaPerangkat } from "@/lib/perangkat";
 import { permissionsFor, type PeranAktif } from "@/lib/rbac";
 
 interface PolicyProps {
   role: PeranAktif;
   session?: ApiSession | null;
+  onLogout?: () => void;
+  onStoreUpdated?: (store: ApiSession["store"]) => void;
 }
 
 const labelIzin: Record<string, string> = {
@@ -45,7 +47,7 @@ const akses = [
   },
 ];
 
-export function Policy({ role, session = null }: PolicyProps) {
+export function Policy({ role, session = null, onLogout, onStoreUpdated }: PolicyProps) {
   const namaPerangkat = useNamaPerangkat();
   const izin = permissionsFor(role);
   const editable = izin.canEditPolicy;
@@ -53,6 +55,11 @@ export function Policy({ role, session = null }: PolicyProps) {
   const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
   const [undangan, setUndangan] = useState<InvitationItem[]>([]);
   const [galat, setGalat] = useState<string | null>(null);
+  const [toko, setToko] = useState<ApiSession["store"] | null>(session?.store ?? null);
+
+  useEffect(() => {
+    setToko(session?.store ?? null);
+  }, [session]);
 
   useEffect(() => {
     if (!session) {
@@ -94,7 +101,8 @@ export function Policy({ role, session = null }: PolicyProps) {
   const staf = anggota.filter((u) => u.role !== "owner");
   const emailTerdaftar = new Set(anggota.map((u) => u.email.toLowerCase()));
   const undanganMenunggu = undangan.filter((u) => !emailTerdaftar.has(u.email.toLowerCase()) && new Date(u.expires_at).getTime() > Date.now());
-  const namaUsaha = session?.store?.name ?? "Warung Bakso Berkah";
+  const namaUsaha = toko?.name ?? session?.store?.name ?? "Warung Bakso Berkah";
+  const infoToko = [toko?.type, toko?.address].filter(Boolean).join(" • ");
 
   const [diskon, setDiskon] = useState("20");
   const [po, setPo] = useState("500000");
@@ -116,6 +124,27 @@ export function Policy({ role, session = null }: PolicyProps) {
   const [galatJoin, setGalatJoin] = useState<string | null>(null);
   const [formStafTerbuka, setFormStafTerbuka] = useState(false);
   const bisaUndang = editable && Boolean(session);
+  const kolomAnggota = bisaUndang ? 6 : 5;
+
+  const [editIdentitas, setEditIdentitas] = useState(false);
+  const [namaUsahaInput, setNamaUsahaInput] = useState("");
+  const [jenisUsaha, setJenisUsaha] = useState("");
+  const [alamatUsaha, setAlamatUsaha] = useState("");
+  const [galatIdentitas, setGalatIdentitas] = useState<string | null>(null);
+  const [menyimpanIdentitas, setMenyimpanIdentitas] = useState(false);
+
+  const [mengeditStaff, setMengeditStaff] = useState<UserItem | null>(null);
+  const [editNamaStaff, setEditNamaStaff] = useState("");
+  const [editEmailStaff, setEditEmailStaff] = useState("");
+  const [editSandiStaff, setEditSandiStaff] = useState("");
+  const [menyimpanAnggota, setMenyimpanAnggota] = useState(false);
+  const [menghapusAnggota, setMenghapusAnggota] = useState<string | null>(null);
+  const [konfirmasiHapus, setKonfirmasiHapus] = useState<string | null>(null);
+  const [galatAnggota, setGalatAnggota] = useState<string | null>(null);
+  const [suksesAnggota, setSuksesAnggota] = useState<string | null>(null);
+
+  const [memutusPerangkat, setMemutusPerangkat] = useState(false);
+  const [galatPerangkat, setGalatPerangkat] = useState<string | null>(null);
 
   const tinjauJoinRequest = async (id: string, decision: "approve" | "reject") => {
     setGalatJoin(null);
@@ -169,6 +198,186 @@ export function Policy({ role, session = null }: PolicyProps) {
     }
   };
 
+  function bukaEditIdentitas() {
+    setNamaUsahaInput(toko?.name ?? session?.store?.name ?? "");
+    setJenisUsaha(toko?.type ?? session?.store?.type ?? "");
+    setAlamatUsaha(toko?.address ?? session?.store?.address ?? "");
+    setGalatIdentitas(null);
+    setFormStafTerbuka(false);
+    setMengeditStaff(null);
+    setEditIdentitas(true);
+  }
+
+  async function simpanIdentitas(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setGalatIdentitas(null);
+    const name = namaUsahaInput.trim();
+    const type = jenisUsaha.trim();
+    const address = alamatUsaha.trim();
+    if (!name) {
+      setGalatIdentitas("Nama usaha wajib diisi.");
+      return;
+    }
+    if (name.length < 2) {
+      setGalatIdentitas("Nama usaha minimal 2 karakter.");
+      return;
+    }
+    if (name.length > 255) {
+      setGalatIdentitas("Nama usaha maksimal 255 karakter.");
+      return;
+    }
+    if (!type) {
+      setGalatIdentitas("Jenis usaha wajib diisi.");
+      return;
+    }
+    if (type.length > 100) {
+      setGalatIdentitas("Jenis usaha maksimal 100 karakter.");
+      return;
+    }
+    if (address.length > 500) {
+      setGalatIdentitas("Alamat maksimal 500 karakter.");
+      return;
+    }
+    setMenyimpanIdentitas(true);
+    try {
+      const updated = await updateStoreProfileRequest({ name, type, address });
+      setToko(updated);
+      onStoreUpdated?.(updated);
+      setEditIdentitas(false);
+    } catch (error) {
+      setGalatIdentitas(
+        error instanceof Error ? error.message : "Gagal menyimpan identitas usaha.",
+      );
+    } finally {
+      setMenyimpanIdentitas(false);
+    }
+  }
+
+  function mulaiEditStaff(item: UserItem) {
+    setGalatAnggota(null);
+    setSuksesAnggota(null);
+    setKonfirmasiHapus(null);
+    setFormStafTerbuka(false);
+    setEditIdentitas(false);
+    setMengeditStaff(item);
+    setEditNamaStaff(item.name);
+    setEditEmailStaff(item.email);
+    setEditSandiStaff("");
+  }
+
+  function batalEditStaff() {
+    setMengeditStaff(null);
+    setEditNamaStaff("");
+    setEditEmailStaff("");
+    setEditSandiStaff("");
+    setGalatAnggota(null);
+  }
+
+  async function simpanAnggota(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!mengeditStaff) return;
+    setGalatAnggota(null);
+    setSuksesAnggota(null);
+    const name = editNamaStaff.trim();
+    const email = editEmailStaff.trim();
+    const password = editSandiStaff;
+    if (!name) {
+      setGalatAnggota("Nama staf wajib diisi.");
+      return;
+    }
+    if (name.length < 2) {
+      setGalatAnggota("Nama staf minimal 2 karakter.");
+      return;
+    }
+    if (name.length > 100) {
+      setGalatAnggota("Nama staf maksimal 100 karakter.");
+      return;
+    }
+    if (!email) {
+      setGalatAnggota("Email staf wajib diisi.");
+      return;
+    }
+    if (password && (password.length < 8 || password.length > 72)) {
+      setGalatAnggota("Kata sandi baru harus 8–72 karakter.");
+      return;
+    }
+    setMenyimpanAnggota(true);
+    try {
+      const updated = await updateUserRequest(mengeditStaff.id, {
+        name,
+        email,
+        ...(password ? { password } : {}),
+      });
+      setAnggota((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      setMengeditStaff(null);
+      setEditNamaStaff("");
+      setEditEmailStaff("");
+      setEditSandiStaff("");
+      setSuksesAnggota(`Data ${updated.name} diperbarui.`);
+    } catch (error) {
+      setGalatAnggota(
+        error instanceof Error ? error.message : "Gagal memperbarui anggota staf.",
+      );
+    } finally {
+      setMenyimpanAnggota(false);
+    }
+  }
+
+  async function hapusAnggota(id: string) {
+    setGalatAnggota(null);
+    setSuksesAnggota(null);
+    setMenghapusAnggota(id);
+    try {
+      await deleteUserRequest(id);
+      setAnggota((prev) => prev.filter((item) => item.id !== id));
+      if (mengeditStaff?.id === id) {
+        setMengeditStaff(null);
+        setEditNamaStaff("");
+        setEditEmailStaff("");
+        setEditSandiStaff("");
+      }
+      setKonfirmasiHapus(null);
+      setSuksesAnggota("Anggota staf dihapus.");
+    } catch (error) {
+      setGalatAnggota(
+        error instanceof Error ? error.message : "Gagal menghapus anggota staf.",
+      );
+    } finally {
+      setMenghapusAnggota(null);
+    }
+  }
+
+  async function putuskanDesktop() {
+    if (!editable) return;
+    setGalatPerangkat(null);
+    if (!session) {
+      setGalatPerangkat("Sesi belum terhubung ke server.");
+      return;
+    }
+    setMemutusPerangkat(true);
+    try {
+      const devices = await listDevicesRequest();
+      const perangkatAktif = devices.find((device) => device.current);
+      if (!perangkatAktif) {
+        throw new Error("Perangkat desktop aktif tidak ditemukan.");
+      }
+      await revokeDeviceRequest(perangkatAktif.id);
+      if (onLogout) {
+        onLogout();
+      } else {
+        clearSession();
+      }
+    } catch (error) {
+      setGalatPerangkat(
+        error instanceof Error ? error.message : "Gagal memutuskan desktop.",
+      );
+    } finally {
+      setMemutusPerangkat(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-5">
       <Card>
@@ -176,6 +385,9 @@ export function Policy({ role, session = null }: PolicyProps) {
           <div className="flex min-w-0 flex-col gap-1">
             <span className="font-label text-xs text-muted-foreground">Workspace Identity</span>
             <h1 className="wrap-break-word font-title text-fluid-page font-semibold tracking-tight text-foreground">{namaUsaha}</h1>
+            {infoToko ? (
+              <span className="font-sans text-xs text-muted-foreground">{infoToko}</span>
+            ) : null}
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="emerald">
                 <LockIcon className="size-3" />
@@ -191,8 +403,79 @@ export function Policy({ role, session = null }: PolicyProps) {
               </Badge>
             </div>
           </div>
-          <span className="font-label text-xs text-muted-foreground">2 agen aktif • 5 aturan otonomi</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-label text-xs text-muted-foreground">2 agen aktif • 5 aturan otonomi</span>
+            {editable && session ? (
+              <ButtonSecondary
+                className="px-3 py-1.5 text-xs"
+                disabled={menyimpanIdentitas}
+                onClick={bukaEditIdentitas}
+                type="button"
+              >
+                Edit Identitas
+              </ButtonSecondary>
+            ) : null}
+          </div>
         </div>
+        {editIdentitas ? (
+          <form
+            className="flex flex-col gap-3 border-t px-4 py-4 sm:px-5"
+            noValidate
+            onSubmit={simpanIdentitas}
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-xs text-foreground">Nama Usaha</span>
+                <Input
+                  disabled={menyimpanIdentitas}
+                  maxLength={255}
+                  onChange={(event) => setNamaUsahaInput(event.target.value)}
+                  value={namaUsahaInput}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-xs text-foreground">Jenis Usaha</span>
+                <Input
+                  disabled={menyimpanIdentitas}
+                  maxLength={100}
+                  onChange={(event) => setJenisUsaha(event.target.value)}
+                  placeholder="Contoh: ritel atau jasa"
+                  value={jenisUsaha}
+                />
+              </label>
+              <label className="flex flex-col gap-1 sm:col-span-2">
+                <span className="font-label text-xs text-foreground">Alamat (Opsional)</span>
+                <Input
+                  disabled={menyimpanIdentitas}
+                  maxLength={500}
+                  onChange={(event) => setAlamatUsaha(event.target.value)}
+                  placeholder="Alamat usaha"
+                  value={alamatUsaha}
+                />
+              </label>
+            </div>
+            {galatIdentitas ? (
+              <p className="font-sans text-xs text-red-700 dark:text-red-300" role="alert">
+                {galatIdentitas}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              <ButtonPrimary disabled={menyimpanIdentitas} type="submit">
+                {menyimpanIdentitas ? "Menyimpan…" : "Simpan Perubahan"}
+              </ButtonPrimary>
+              <ButtonSecondary
+                disabled={menyimpanIdentitas}
+                onClick={() => {
+                  setEditIdentitas(false);
+                  setGalatIdentitas(null);
+                }}
+                type="button"
+              >
+                Batal
+              </ButtonSecondary>
+            </div>
+          </form>
+        ) : null}
       </Card>
 
       <Card>
@@ -315,6 +598,12 @@ export function Policy({ role, session = null }: PolicyProps) {
           </p>
         ) : null}
         {suksesUndangan ? <p className="border-b bg-emerald-50 px-4 py-2.5 font-sans text-xs text-emerald-700 sm:px-5 dark:bg-emerald-950/40 dark:text-emerald-300">{suksesUndangan}</p> : null}
+        {galatAnggota ? (
+          <p className="border-b bg-red-50 px-4 py-2.5 font-sans text-xs text-red-700 sm:px-5 dark:bg-red-950/40 dark:text-red-300" role="alert">
+            {galatAnggota}
+          </p>
+        ) : null}
+        {suksesAnggota ? <p className="border-b bg-emerald-50 px-4 py-2.5 font-sans text-xs text-emerald-700 sm:px-5 dark:bg-emerald-950/40 dark:text-emerald-300">{suksesAnggota}</p> : null}
         {linkTerakhir ? <p className="border-b bg-muted/40 px-4 py-2.5 font-label text-xs break-all text-muted-foreground sm:px-5">Tautan undangan: {linkTerakhir}</p> : null}
         <div className="overflow-x-auto">
           <table className="w-full min-w-160 text-left">
@@ -325,6 +614,7 @@ export function Policy({ role, session = null }: PolicyProps) {
                 <th className="px-5 py-2 font-normal">Kedudukan</th>
                 <th className="px-5 py-2 font-normal">Status</th>
                 <th className="px-5 py-2 font-normal">Akses</th>
+                {bisaUndang ? <th className="px-5 py-2 font-normal">Aksi</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -342,12 +632,13 @@ export function Policy({ role, session = null }: PolicyProps) {
                   </td>
                   <td className="px-5 py-2.5 font-label text-xs text-emerald-700 dark:text-emerald-300">{owner.is_active ? "Aktif" : "Nonaktif"}</td>
                   <td className="px-5 py-2.5 text-muted-foreground">Akses penuh ke semua pengaturan</td>
+                  {bisaUndang ? <td className="px-5 py-2.5 text-muted-foreground">—</td> : null}
                 </tr>
               ) : null}
 
               {formStafTerbuka ? (
                 <tr className="border-b">
-                  <td className="px-5 py-3" colSpan={5}>
+                  <td className="px-5 py-3" colSpan={kolomAnggota}>
                     <form className="flex flex-col gap-3" onSubmit={kirimUndangan}>
                       <div className="flex flex-wrap items-end gap-2">
                         <label className="flex min-w-50 flex-1 flex-col gap-1">
@@ -423,19 +714,130 @@ export function Policy({ role, session = null }: PolicyProps) {
                     </tr>
                   ))
                 : staf.map((item) => (
-                    <tr className="border-b font-sans text-sm text-foreground last:border-0" key={item.id}>
-                      <td className="px-5 py-2.5">{item.name}</td>
-                      <td className="px-5 py-2.5 font-label text-xs text-muted-foreground">{item.email}</td>
-                      <td className="px-5 py-2.5">
-                        <span className="inline-flex items-center rounded-sm border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-label text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">Staf</span>
-                      </td>
-                      <td className={item.is_active ? "px-5 py-2.5 font-label text-xs text-emerald-700 dark:text-emerald-300" : "px-5 py-2.5 font-label text-xs text-muted-foreground"}>{item.is_active ? "Aktif" : "Nonaktif"}</td>
-                      <td className="px-5 py-2.5 text-muted-foreground">Operasional harian &amp; tugas agen, tanpa kelola pengguna/aturan</td>
-                    </tr>
+                    <Fragment key={item.id}>
+                      <tr className="border-b font-sans text-sm text-foreground last:border-0">
+                        <td className="px-5 py-2.5">{item.name}</td>
+                        <td className="px-5 py-2.5 font-label text-xs text-muted-foreground">{item.email}</td>
+                        <td className="px-5 py-2.5">
+                          <span className="inline-flex items-center rounded-sm border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-label text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">Staf</span>
+                        </td>
+                        <td className={item.is_active ? "px-5 py-2.5 font-label text-xs text-emerald-700 dark:text-emerald-300" : "px-5 py-2.5 font-label text-xs text-muted-foreground"}>{item.is_active ? "Aktif" : "Nonaktif"}</td>
+                        <td className="px-5 py-2.5 text-muted-foreground">Operasional harian &amp; tugas agen, tanpa kelola pengguna/aturan</td>
+                        {bisaUndang ? (
+                          <td className="px-5 py-2.5">
+                            {konfirmasiHapus === item.id ? (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <ButtonDanger
+                                  aria-label={`Ya, hapus ${item.name}`}
+                                  className="px-2.5 py-1 text-xs"
+                                  disabled={menghapusAnggota === item.id}
+                                  onClick={() => void hapusAnggota(item.id)}
+                                  type="button"
+                                >
+                                  {menghapusAnggota === item.id ? "Menghapus…" : "Ya, Hapus"}
+                                </ButtonDanger>
+                                <ButtonSecondary
+                                  className="px-2.5 py-1 text-xs"
+                                  disabled={menghapusAnggota === item.id}
+                                  onClick={() => setKonfirmasiHapus(null)}
+                                  type="button"
+                                >
+                                  Batal
+                                </ButtonSecondary>
+                              </div>
+                            ) : (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <ButtonSecondary
+                                  aria-label={`Edit ${item.name}`}
+                                  className="px-2.5 py-1 text-xs"
+                                  disabled={menyimpanAnggota}
+                                  onClick={() => mulaiEditStaff(item)}
+                                  type="button"
+                                >
+                                  Edit
+                                </ButtonSecondary>
+                                <ButtonDanger
+                                  aria-label={`Hapus ${item.name}`}
+                                  className="px-2.5 py-1 text-xs"
+                                  disabled={menghapusAnggota !== null}
+                                  onClick={() => {
+                                    setKonfirmasiHapus(item.id);
+                                    setMengeditStaff(null);
+                                    setGalatAnggota(null);
+                                    setSuksesAnggota(null);
+                                  }}
+                                  type="button"
+                                >
+                                  Hapus
+                                </ButtonDanger>
+                              </div>
+                            )}
+                          </td>
+                        ) : null}
+                      </tr>
+                      {mengeditStaff?.id === item.id ? (
+                        <tr className="border-b">
+                          <td className="px-5 py-3" colSpan={kolomAnggota}>
+                            <form className="flex flex-col gap-3" onSubmit={simpanAnggota}>
+                              <div className="flex flex-wrap items-end gap-2">
+                                <label className="flex min-w-44 flex-1 flex-col gap-1">
+                                  <span className="font-label text-xs text-foreground">Nama Staf</span>
+                                  <Input
+                                    disabled={menyimpanAnggota}
+                                    maxLength={100}
+                                    onChange={(event) => setEditNamaStaff(event.target.value)}
+                                    required
+                                    value={editNamaStaff}
+                                  />
+                                </label>
+                                <label className="flex min-w-52 flex-1 flex-col gap-1">
+                                  <span className="font-label text-xs text-foreground">Email Staf</span>
+                                  <Input
+                                    disabled={menyimpanAnggota}
+                                    onChange={(event) => setEditEmailStaff(event.target.value)}
+                                    required
+                                    type="email"
+                                    value={editEmailStaff}
+                                  />
+                                </label>
+                                <label className="flex min-w-52 flex-1 flex-col gap-1">
+                                  <span className="font-label text-xs text-foreground">Kata Sandi Baru (Opsional)</span>
+                                  <Input
+                                    disabled={menyimpanAnggota}
+                                    minLength={8}
+                                    onChange={(event) => setEditSandiStaff(event.target.value)}
+                                    placeholder="Biarkan kosong bila tetap"
+                                    type="password"
+                                    value={editSandiStaff}
+                                  />
+                                </label>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <ButtonPrimary
+                                  aria-label={`Simpan perubahan ${item.name}`}
+                                  disabled={menyimpanAnggota}
+                                  type="submit"
+                                >
+                                  {menyimpanAnggota ? "Menyimpan…" : "Simpan"}
+                                </ButtonPrimary>
+                                <ButtonSecondary
+                                  aria-label={`Batal edit ${item.name}`}
+                                  disabled={menyimpanAnggota}
+                                  onClick={batalEditStaff}
+                                  type="button"
+                                >
+                                  Batal
+                                </ButtonSecondary>
+                              </div>
+                            </form>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
                   ))}
               {session && staf.length === 0 ? (
                 <tr>
-                  <td className="px-5 py-4 font-sans text-sm text-muted-foreground" colSpan={5}>
+                  <td className="px-5 py-4 font-sans text-sm text-muted-foreground" colSpan={kolomAnggota}>
                     Belum ada staf yang terdaftar.
                   </td>
                 </tr>
@@ -514,14 +916,27 @@ export function Policy({ role, session = null }: PolicyProps) {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <ButtonSecondary disabled={!editable} type="button">
+            <ButtonSecondary
+              disabled
+              title="Belum tersedia di server"
+              type="button"
+            >
               Ubah PIN Owner
             </ButtonSecondary>
-            <ButtonDanger disabled={!editable} type="button">
-              Putuskan Desktop
+            <ButtonDanger
+              disabled={!editable || !session || memutusPerangkat}
+              onClick={() => void putuskanDesktop()}
+              type="button"
+            >
+              {memutusPerangkat ? "Memutuskan…" : "Putuskan Desktop"}
             </ButtonDanger>
           </div>
         </div>
+        {galatPerangkat ? (
+          <p className="border-t bg-red-50 px-4 py-2.5 font-sans text-xs text-red-700 sm:px-5 dark:bg-red-950/40 dark:text-red-300" role="alert">
+            {galatPerangkat}
+          </p>
+        ) : null}
       </Card>
     </div>
   );

@@ -1,14 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearSession,
+  deleteUserRequest,
   getToken,
+  listDesktopLogsRequest,
+  listDesktopSourcesRequest,
+  listDevicesRequest,
   listUsersRequest,
   loginRequest,
   logoutRequest,
   meRequest,
   meWithToken,
   registerDeviceRequest,
+  revokeDeviceRequest,
   storeSession,
+  updateStoreProfileRequest,
+  updateUserRequest,
   type ApiSession,
 } from './api';
 
@@ -117,5 +124,156 @@ describe('api client', () => {
       name: 'BISA Desktop • Windows',
       type: 'desktop',
     });
+  });
+
+  it('listDevicesRequest dan revokeDeviceRequest memakai endpoint perangkat', async () => {
+    storeSession(sesi);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: [
+            {
+              id: 'dev-1',
+              device_name: 'Laptop Kasir',
+              device_type: 'desktop',
+              current: true,
+            },
+          ],
+        }),
+      })
+      .mockResolvedValueOnce({ ok: true, status: 204, json: async () => null });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const devices = await listDevicesRequest();
+    await revokeDeviceRequest('dev-1');
+
+    expect(devices[0].id).toBe('dev-1');
+    expect(fetchMock.mock.calls[0][0]).toContain('/api/v1/devices');
+    expect(fetchMock.mock.calls[1][0]).toContain('/api/v1/devices/dev-1');
+    expect(fetchMock.mock.calls[1][1].method).toBe('DELETE');
+  });
+
+  it('updateStoreProfileRequest mengirim identitas usaha ke PUT /store', async () => {
+    storeSession(sesi);
+    const storeBaru = {
+      ...sesi.store,
+      name: 'Warung Baru',
+      type: 'jasa',
+      address: 'Jl. Baru 1',
+    };
+    const fetchMock = mockFetch(200, { success: true, data: storeBaru });
+
+    const hasil = await updateStoreProfileRequest({
+      name: 'Warung Baru',
+      type: 'jasa',
+      address: 'Jl. Baru 1',
+    });
+
+    expect(hasil).toEqual(storeBaru);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain('/api/v1/store');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body)).toEqual({
+      name: 'Warung Baru',
+      type: 'jasa',
+      address: 'Jl. Baru 1',
+    });
+  });
+
+  it('listDesktopSourcesRequest dan listDesktopLogsRequest mengambil data server', async () => {
+    storeSession(sesi);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: [
+            {
+              id: 'srv-1',
+              folder: 'C:\\Data\\',
+              file_name: 'kasir.db',
+              file_path: 'C:\\Data\\kasir.db',
+              kind: 'Database SQLite',
+              schema: 'tbl_transaksi',
+              rows: 10,
+              enabled: true,
+              updated_at: '2026-12-31T09:00:00Z',
+            },
+          ],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: [
+            {
+              id: 'log-1',
+              source: 'kasir.db',
+              folder: 'C:\\Data\\',
+              change: 'Sinkronisasi manual',
+              detail: '10 baris terbaca',
+              status: 'Berhasil',
+              duration_ms: 12,
+              size_bytes: 2048,
+              created_at: '2026-12-31T09:00:00Z',
+            },
+          ],
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const sources = await listDesktopSourcesRequest();
+    const logs = await listDesktopLogsRequest();
+
+    expect(sources[0].file_name).toBe('kasir.db');
+    expect(logs[0].change).toBe('Sinkronisasi manual');
+    expect(fetchMock.mock.calls[0][0]).toContain('/api/v1/desktop/sources');
+    expect(fetchMock.mock.calls[1][0]).toContain('/api/v1/desktop/logs');
+  });
+
+  it('updateUserRequest dan deleteUserRequest memanggil endpoint users dengan id', async () => {
+    storeSession(sesi);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: {
+            id: 'u2',
+            name: 'Rina Baru',
+            email: 'rina@example.com',
+            role: 'staff',
+            is_active: true,
+          },
+        }),
+      })
+      .mockResolvedValueOnce({ ok: true, status: 204, json: async () => null });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const updated = await updateUserRequest('u2', {
+      name: 'Rina Baru',
+      email: 'rina@example.com',
+    });
+    await deleteUserRequest('u2');
+
+    expect(updated.name).toBe('Rina Baru');
+    expect(fetchMock.mock.calls[0][0]).toContain('/api/v1/users/u2');
+    expect(fetchMock.mock.calls[0][1].method).toBe('PUT');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      name: 'Rina Baru',
+      email: 'rina@example.com',
+    });
+    expect(fetchMock.mock.calls[1][0]).toContain('/api/v1/users/u2');
+    expect(fetchMock.mock.calls[1][1].method).toBe('DELETE');
   });
 });

@@ -14,6 +14,9 @@ export interface SavedSourceRow {
   enabled: boolean;
   schema?: string;
   rows?: number;
+  kind?: string;
+  serverId?: string;
+  hanyaServer?: boolean;
 }
 
 /** One sync log row as returned by the Tauri engine (SQLite). */
@@ -27,6 +30,8 @@ export interface SyncLogRowData {
   durasi_ms: number;
   ukuran_bytes: number;
   created_at?: string;
+  serverId?: string;
+  hanyaServer?: boolean;
 }
 
 const PUSHED_LOG_KEY = 'bisa.desktop.pushedLogIds';
@@ -42,6 +47,12 @@ function jenisFile(name: string): string {
   }
   if (ext === 'json') return 'Data JSON';
   return 'Sumber Lokal';
+}
+
+function jenisSumber(row: { file_name: string; kind?: string }): string {
+  const kind = row.kind?.trim();
+  if (kind && kind !== 'Sumber Lokal') return kind;
+  return jenisFile(row.file_name);
 }
 
 function bacaIdLogTerkirim(): Set<number> {
@@ -73,11 +84,11 @@ export async function dorongSumberKeServer(
   if (!getToken() || rows.length === 0) return;
   await syncDesktopSourcesRequest(
     rows.map((r) => ({
-      id: r.id != null ? String(r.id) : '',
+      id: r.serverId ?? (r.id != null ? String(r.id) : ''),
       folder: r.folder,
       file_name: r.file_name,
       file_path: r.file_path,
-      kind: jenisFile(r.file_name),
+      kind: jenisSumber(r),
       schema: r.schema ?? '',
       rows: typeof r.rows === 'number' ? r.rows : 0,
       enabled: r.enabled ?? true,
@@ -93,7 +104,7 @@ export async function dorongLogBaruKeServer(
 ): Promise<void> {
   if (!getToken() || rows.length === 0) return;
   const sudah = bacaIdLogTerkirim();
-  const baru = rows.filter((r) => !sudah.has(r.id));
+  const baru = rows.filter((r) => !r.hanyaServer && !sudah.has(r.id));
   if (baru.length === 0) return;
   await syncDesktopLogsRequest(
     baru.map((r) => ({

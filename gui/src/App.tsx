@@ -192,6 +192,13 @@ export function App() {
     setTampilan('workspace');
   }
 
+  function handleStoreUpdated(store: ApiSession['store']) {
+    if (!session) return;
+    const next = { ...session, store };
+    storeSession(next);
+    setSession(next);
+  }
+
   if (tampilan === 'login') {
     return (
       <LoginScreen
@@ -228,6 +235,7 @@ export function App() {
       namaUsaha={namaUsaha}
       onLogin={() => void bukaLoginBrowser()}
       onLogout={handleLogout}
+      onStoreUpdated={handleStoreUpdated}
       role={role}
       session={session}
     />

@@ -16,6 +16,7 @@ export interface WorkspaceProps {
   session?: ApiSession | null;
   onLogin?: () => void;
   onLogout?: () => void;
+  onStoreUpdated?: (store: ApiSession['store']) => void;
 }
 
 interface Percakapan {
@@ -55,6 +56,7 @@ export function Workspace({
   session = null,
   onLogin,
   onLogout,
+  onStoreUpdated,
 }: WorkspaceProps) {
   const [halaman, setHalaman] = useState<Screen>('chat');
   const [percakapan, setPercakapan] = useState<Percakapan[]>([]);
@@ -147,7 +149,14 @@ export function Workspace({
           ) : null}
           {halamanAktif === 'approval-gate' ? <ApprovalGate role={role} /> : null}
           {halamanAktif === 'audit-log' ? <AuditLog role={role} /> : null}
-          {halamanAktif === 'policy' ? <Policy role={role} session={session} /> : null}
+          {halamanAktif === 'policy' ? (
+            <Policy
+              onLogout={onLogout}
+              onStoreUpdated={onStoreUpdated}
+              role={role}
+              session={session}
+            />
+          ) : null}
         </div>
       )}
     </AppShell>

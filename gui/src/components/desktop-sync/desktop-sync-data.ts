@@ -18,6 +18,8 @@ export interface SumberLokal {
   filePath?: string;
   rows?: number;
   dbId?: number;
+  serverId?: string;
+  hanyaServer?: boolean;
 }
 
 export interface LogSync {

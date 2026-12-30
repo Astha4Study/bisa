@@ -104,3 +104,7 @@
 - Log sinkronisasi tersimpan nyata di SQLite (tambah/hapus/aktif/sinkron), kartu sumber menampilkan schema dan jumlah baris asli.
 - Saat log kosong, tabel log diisi otomatis dari sumber yang terkoneksi; file Excel dibaca nyata untuk nama sheet dan jumlah baris.
 - Card Desktop Overview web/GUI menampilkan sumber/log asli Postgres/engine; toggle tersimpan via bridge.
+- GUI Desktop Sync menarik sumber/log server, menggabungkan izin sumber, dan menampilkan sumber khusus server.
+- Policy GUI mengubah nama, jenis, dan alamat usaha via PUT /api/v1/store; sesi dan header ikut diperbarui.
+- Policy GUI mengedit nama/email/sandi staf dan menghapus staf dengan konfirmasi; akun owner tidak dapat dihapus.
+- Policy GUI memutus desktop aktif via GET /api/v1/devices dan DELETE sesi saat ini, lalu keluar dari sesi GUI.

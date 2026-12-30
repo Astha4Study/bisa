@@ -3,13 +3,19 @@ import { ButtonSecondary } from '@/components/pixel-button';
 import { Badge } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ikonUntukFile } from '@/components/desktop-sync/desktop-sync-data';
-import { isTauriRuntime } from '@/lib/api';
+import { getToken, isTauriRuntime } from '@/lib/api';
 import {
   dorongLogBaruKeServer,
   dorongSumberKeServer,
   type SavedSourceRow,
   type SyncLogRowData,
 } from '@/lib/desktop-sync-bridge';
+import {
+  gabungLog,
+  gabungSumber,
+  tarikLogDesktopServer,
+  tarikSumberDesktopServer,
+} from '@/lib/desktop-sync-merge';
 import type { Screen } from '@/lib/nav';
 import { permissionsFor, type PeranAktif } from '@/lib/rbac';
 
@@ -124,9 +130,18 @@ export function DatabaseSources({
         logRows = bacaLogFallback();
       }
 
-      if (!aktif) return;
-      setRows(sumber);
-      setLogs(logRows);
+      if (getToken()) {
+        const [serverSources, serverLogs] = await Promise.all([
+          tarikSumberDesktopServer(),
+          tarikLogDesktopServer(),
+        ]);
+        if (!aktif) return;
+        setRows(gabungSumber(sumber, serverSources));
+        setLogs(gabungLog(logRows, serverLogs));
+      } else {
+        setRows(sumber);
+        setLogs(logRows);
+      }
       setMemuat(false);
       void dorongSumberKeServer(sumber);
       void dorongLogBaruKeServer(logRows);
@@ -161,17 +176,19 @@ export function DatabaseSources({
     setGalat('');
 
     try {
-      if (isTauriRuntime()) {
+      if (!row.hanyaServer && isTauriRuntime()) {
         const { invoke } = await import('@tauri-apps/api/core');
         await invoke('set_source_enabled', {
           id: row.id,
           enabled: checked,
         });
         const logBaru = await invoke<SyncLogRowData[]>('list_sync_logs');
-        setLogs(Array.isArray(logBaru) ? logBaru : []);
-        void dorongLogBaruKeServer(logBaru);
-      } else {
-        simpanSumberFallback(next);
+        const lokalLogs = Array.isArray(logBaru) ? logBaru : [];
+        const serverLogs = await tarikLogDesktopServer();
+        setLogs(gabungLog(lokalLogs, serverLogs));
+        void dorongLogBaruKeServer(lokalLogs);
+      } else if (!row.hanyaServer) {
+        simpanSumberFallback(next.filter((item) => !item.hanyaServer));
       }
       await dorongSumberKeServer([{ ...row, enabled: checked }]);
     } catch {

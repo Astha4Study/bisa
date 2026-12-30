@@ -5,11 +5,24 @@ import { DatabaseSources } from './DatabaseSources';
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
+  listDesktopSourcesRequest: vi.fn(),
+  listDesktopLogsRequest: vi.fn(),
+  syncDesktopSourcesRequest: vi.fn(),
 }));
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: mocks.invoke,
 }));
+vi.mock('@/lib/api', async (importOriginal) => {
+  const asli = await importOriginal<typeof import('@/lib/api')>();
+  return {
+    ...asli,
+    listDesktopSourcesRequest: () => mocks.listDesktopSourcesRequest(),
+    listDesktopLogsRequest: () => mocks.listDesktopLogsRequest(),
+    syncDesktopSourcesRequest: (sources: unknown) =>
+      mocks.syncDesktopSourcesRequest(sources),
+  };
+});
 
 const sumberEngine = [
   {
@@ -47,6 +60,9 @@ function aktifkanTauri() {
 describe('DatabaseSources', () => {
   beforeEach(() => {
     mocks.invoke.mockReset();
+    mocks.listDesktopSourcesRequest.mockReset().mockResolvedValue([]);
+    mocks.listDesktopLogsRequest.mockReset().mockResolvedValue([]);
+    mocks.syncDesktopSourcesRequest.mockReset().mockResolvedValue(undefined);
     localStorage.clear();
     delete (window as unknown as { __TAURI_INTERNALS__?: unknown })
       .__TAURI_INTERNALS__;
@@ -123,5 +139,80 @@ describe('DatabaseSources', () => {
       .setup()
       .click(screen.getByRole('button', { name: /kelola sumber/i }));
     expect(onNavigate).toHaveBeenCalledWith('desktop-sync');
+  });
+
+  it('menampilkan sumber dan log dari server saat belum ada data lokal', async () => {
+    localStorage.setItem('bisa.session.token', 'tok-test');
+    mocks.listDesktopSourcesRequest.mockResolvedValueOnce([
+      {
+        id: 'srv-web',
+        folder: 'C:\\Web\\',
+        file_name: 'database_web.db',
+        file_path: 'C:\\Web\\database_web.db',
+        kind: 'Database SQLite',
+        schema: 'tbl_web',
+        rows: 12,
+        enabled: true,
+        updated_at: '2026-12-31T09:00:00Z',
+      },
+    ]);
+    mocks.listDesktopLogsRequest.mockResolvedValueOnce([
+      {
+        id: 'log-web',
+        source: 'database_web.db',
+        folder: 'C:\\Web\\',
+        change: 'Sinkron dari web',
+        detail: 'Dikirim perangkat lain',
+        status: 'Berhasil',
+        duration_ms: 9,
+        size_bytes: 2048,
+        created_at: '2026-12-31T09:30:00Z',
+      },
+    ]);
+
+    render(<DatabaseSources role="owner" onNavigate={vi.fn()} />);
+
+    expect(await screen.findByText('database_web.db')).toBeInTheDocument();
+    expect(screen.getByText(/tbl_web • 12 baris/i)).toBeInTheDocument();
+    expect(mocks.listDesktopSourcesRequest).toHaveBeenCalled();
+    expect(mocks.listDesktopLogsRequest).toHaveBeenCalled();
+  });
+
+  it('toggle sumber milik server hanya mengirim perubahan ke API desktop sync', async () => {
+    localStorage.setItem('bisa.session.token', 'tok-test');
+    mocks.listDesktopSourcesRequest.mockResolvedValueOnce([
+      {
+        id: 'srv-web',
+        folder: 'C:\\Web\\',
+        file_name: 'database_web.db',
+        file_path: 'C:\\Web\\database_web.db',
+        kind: 'Database SQLite',
+        schema: 'tbl_web',
+        rows: 12,
+        enabled: true,
+        updated_at: '2026-12-31T09:00:00Z',
+      },
+    ]);
+    const user = userEvent.setup();
+    render(<DatabaseSources role="owner" onNavigate={vi.fn()} />);
+
+    const checkbox = await screen.findByRole('checkbox', {
+      name: /database_web\.db/i,
+    });
+    await user.click(checkbox);
+
+    await waitFor(() =>
+      expect(mocks.syncDesktopSourcesRequest).toHaveBeenCalledWith([
+        expect.objectContaining({
+          id: 'srv-web',
+          file_path: 'C:\\Web\\database_web.db',
+          enabled: false,
+        }),
+      ]),
+    );
+    expect(mocks.invoke).not.toHaveBeenCalledWith(
+      'set_source_enabled',
+      expect.anything(),
+    );
   });
 });

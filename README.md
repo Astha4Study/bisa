@@ -15,8 +15,10 @@ Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md), sedangkan detail pengem
 - Registrasi mandiri untuk owner; staf bergabung lewat undangan email dan persetujuan owner.
 - RBAC owner/staff dengan permission tersimpan di database dan penegakan akses di backend.
 - Onboarding profil usaha untuk owner serta pengalihan staf ke halaman Tugas Saya.
+- Policy GUI: owner dapat mengubah identitas usaha, mengedit/menghapus staf, dan memutus desktop aktif.
 - Chat Agent dengan streaming SSE via API Golang ke model Kenari, tool calling data lokal, sub-agent, dan riwayat SQLite.
-- Desktop Sync: GUI mendorong sumber, log sinkronisasi, dan telemetri ke backend; web menampilkan data nyata.
+- Desktop Sync: GUI mendorong sumber, log sinkronisasi, dan telemetri ke backend serta menarik sumber/log server untuk digabung dengan data lokal.
+- Sinkronisasi izin sumber dua arah: perubahan izin di web tercermin di GUI; sumber khusus server tampil dan dapat diaktifkan/dihapus dari desktop.
 - Dukungan sumber data lokal CSV, TSV, TXT, XLSX, XLSM, ODS, SQLite, serta dialog tambah database MySQL/PostgreSQL/SQLite di web.
 - Approval Gate dua langkah dengan antrean tiket, keputusan PIN Owner, dan sesi PIN kedaluwarsa 5 menit.
 - Halaman workspace: Overview & Usage, Folder & Database, Approval Gate, Audit Log, Policy, Token AI, dan Pengaturan Akun.
@@ -186,8 +188,10 @@ Semua respons API memakai envelope `{ "success": ..., "data": ..., "error": ...,
 1. Buka `http://localhost:5173/login` lalu masuk dengan akun demo. Owner diarahkan ke Onboarding/Beranda Owner; staf diarahkan ke Tugas Saya.
 2. Owner dapat mengundang staf, mengatur policy, memantau Desktop Sync, Approval Gate, Audit Log, dan Token AI dari sidebar workspace.
 3. Jalankan desktop dengan `pnpm tauri dev`, lalu gunakan tombol **Masuk** untuk menautkan sesi web ke aplikasi desktop.
-4. Untuk mencoba Chat Agent, pilih folder/berkas sumber di menu Folder & Database, lalu kirim prompt dari halaman Chat Agent (memerlukan `KENARI_API_KEY` untuk respons model).
-5. Endpoint chat tersedia di `GET /api/v1/chat/models`, `POST /api/v1/chat`, dan `POST /api/v1/chat/stream`.
+4. Buka menu Desktop Sync untuk menarik sumber dan log dari server; sumber yang ditambahkan di web ikut tampil dan dapat diaktifkan atau dihapus dari desktop.
+5. Di Pengaturan Policy, owner dapat mengubah identitas usaha, mengedit atau menghapus staf, dan memutus desktop aktif.
+6. Untuk mencoba Chat Agent, pilih folder/berkas sumber di menu Folder & Database, lalu kirim prompt dari halaman Chat Agent (memerlukan `KENARI_API_KEY` untuk respons model).
+7. Endpoint chat tersedia di `GET /api/v1/chat/models`, `POST /api/v1/chat`, dan `POST /api/v1/chat/stream`.
 
 ## Demo Credentials
 
