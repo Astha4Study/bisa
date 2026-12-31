@@ -9,7 +9,7 @@ import { SelectBasic } from "@/components/ui/select-basic";
 import { Switch } from "@/components/ui/switch";
 import { type ApiSession, clearSession, createInvitationRequest, deleteUserRequest, type InvitationItem, type JoinRequest, listDevicesRequest, listInvitationsRequest, listJoinRequestsRequest, listMembersRequest, listUsersRequest, reviewJoinRequestRequest, revokeDeviceRequest, updateStoreProfileRequest, updateUserRequest, type UserItem, type WorkspaceMember } from "@/lib/api";
 import { useNamaPerangkat } from "@/lib/perangkat";
-import { type OwnerAction, validateApprovalPin } from "@/lib/gate";
+import { validateApprovalPin } from "@/lib/gate";
 import { permissionsFor, roleLabel, type PeranAktif } from "@/lib/rbac";
 
 interface PolicyProps {
@@ -161,12 +161,6 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
   const [linkTerakhir, setLinkTerakhir] = useState<string | null>(null);
   const [memprosesJoin, setMemprosesJoin] = useState<string | null>(null);
   const [galatJoin, setGalatJoin] = useState<string | null>(null);
-  const [pinJoinRequest, setPinJoinRequest] = useState<{
-    id: string;
-    decision: "approve" | "reject";
-    name: string;
-  } | null>(null);
-  const [galatPinJoinRequest, setGalatPinJoinRequest] = useState<string | null>(null);
   const [formStafTerbuka, setFormStafTerbuka] = useState(false);
   const bisaUndang = editable && Boolean(session);
   const kolomAnggota = bisaUndang ? 6 : 5;
@@ -187,9 +181,9 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
   const [konfirmasiHapus, setKonfirmasiHapus] = useState<string | null>(null);
   const [galatAnggota, setGalatAnggota] = useState<string | null>(null);
   const [suksesAnggota, setSuksesAnggota] = useState<string | null>(null);
-  // Aksi owner (simpan/hapus staf) yang menunggu konfirmasi PIN 4 digit.
+  // Penghapusan staf menunggu konfirmasi PIN 4 digit.
   const [pinAnggota, setPinAnggota] = useState<{
-    aksi: Extract<OwnerAction, "staff-edit" | "staff-delete">;
+    aksi: "staff-delete";
     id: string;
     nama: string;
     terapkan: () => Promise<boolean>;
@@ -206,36 +200,12 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
       await reviewJoinRequestRequest(id, decision);
       setJoinRequests((prev) => prev.filter((item) => item.id !== id));
       void muatHakAkses();
-      return true;
     } catch (error) {
       setGalatJoin(error instanceof Error ? error.message : "Gagal memproses permintaan bergabung.");
-      return false;
     } finally {
       setMemprosesJoin(null);
     }
   };
-
-  function mintaPinJoin(item: JoinRequest, decision: "approve" | "reject") {
-    setGalatJoin(null);
-    setGalatPinJoinRequest(null);
-    setPinJoinRequest({ id: item.id, decision, name: item.name });
-  }
-
-  async function konfirmasiPinJoin(pin: string) {
-    if (!pinJoinRequest) return;
-    const hasil = validateApprovalPin(
-      role,
-      pin,
-      pinJoinRequest.decision === "approve" ? "join-approve" : "join-reject",
-    );
-    if (!hasil.ok) {
-      setGalatPinJoinRequest(hasil.error);
-      return;
-    }
-    setGalatPinJoinRequest(null);
-    const berhasil = await tinjauJoinRequest(pinJoinRequest.id, pinJoinRequest.decision);
-    if (berhasil) setPinJoinRequest(null);
-  }
 
   const kirimUndangan = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -423,7 +393,7 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
     }
   }
 
-  // Setujui aksi kelola staf: hanya berjalan setelah PIN Owner 4 digit valid.
+  // Penghapusan staf hanya berjalan setelah PIN Owner 4 digit valid.
   async function konfirmasiPinAnggota(pin: string) {
     if (!pinAnggota) return;
     const hasil = validateApprovalPin(role, pin, pinAnggota.aksi);
@@ -438,18 +408,10 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
     }
   }
 
-  function mintaPinSimpanAnggota(event: FormEvent<HTMLFormElement>) {
+
+  function simpanAnggota(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!mengeditStaff) return;
-    setGalatAnggota(null);
-    setSuksesAnggota(null);
-    setGalatPinAnggota(null);
-    setPinAnggota({
-      aksi: "staff-edit",
-      id: mengeditStaff.id,
-      nama: mengeditStaff.name,
-      terapkan: () => terapkanSimpanAnggota(),
-    });
+    void terapkanSimpanAnggota();
   }
 
   function mintaPinHapusAnggota(item: UserItem) {
@@ -936,7 +898,7 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
                       {mengeditStaff?.id === item.id ? (
                         <tr className="border-b">
                           <td className="px-5 py-3" colSpan={kolomAnggota}>
-                            <form className="flex flex-col gap-3" onSubmit={mintaPinSimpanAnggota}>
+                            <form className="flex flex-col gap-3" onSubmit={simpanAnggota}>
                               <div className="flex flex-wrap items-end gap-2">
                                 <label className="flex min-w-44 flex-1 flex-col gap-1">
                                   <span className="font-label text-xs text-foreground">Nama Staf</span>
@@ -1058,10 +1020,10 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
                     </span>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <ButtonSecondary disabled={!bisaUndang || memprosesJoin !== null} onClick={() => mintaPinJoin(item, "reject")} type="button">
+                    <ButtonSecondary disabled={!bisaUndang || memprosesJoin !== null} onClick={() => void tinjauJoinRequest(item.id, "reject")} type="button">
                       Tolak
                     </ButtonSecondary>
-                    <ButtonPrimary disabled={!bisaUndang || memprosesJoin !== null} onClick={() => mintaPinJoin(item, "approve")} type="button">
+                    <ButtonPrimary disabled={!bisaUndang || memprosesJoin !== null} onClick={() => void tinjauJoinRequest(item.id, "approve")} type="button">
                       {memprosesJoin === item.id ? "Memproses…" : "Setujui"}
                     </ButtonPrimary>
                   </div>
@@ -1134,34 +1096,13 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
       </Card>
       <ApprovalPinDialog
         deskripsi={
-          pinJoinRequest
-            ? pinJoinRequest.decision === "approve"
-              ? `Setujui permintaan bergabung ${pinJoinRequest.name}. PIN Owner 4 digit prototipe diperlukan untuk konfirmasi.`
-              : `Tolak permintaan bergabung ${pinJoinRequest.name}. PIN Owner 4 digit prototipe diperlukan untuk konfirmasi.`
-            : ""
-        }
-        galat={galatPinJoinRequest ?? (pinJoinRequest ? galatJoin : null)}
-        judul={pinJoinRequest?.decision === "reject" ? "Konfirmasi Tolak Staf" : "Konfirmasi Setujui Staf"}
-        konfirmasiLabel={pinJoinRequest?.decision === "reject" ? "Tolak Permintaan" : "Setujui Permintaan"}
-        onBatal={() => {
-          setPinJoinRequest(null);
-          setGalatPinJoinRequest(null);
-        }}
-        onKonfirmasi={(pin) => void konfirmasiPinJoin(pin)}
-        proses={memprosesJoin !== null}
-        open={pinJoinRequest !== null}
-      />
-      <ApprovalPinDialog
-        deskripsi={
           pinAnggota
-            ? pinAnggota.aksi === "staff-delete"
-              ? `Hapus staf ${pinAnggota.nama} dari workspace. PIN Owner 4 digit diperlukan untuk mengonfirmasi.`
-              : `Simpan perubahan data staf ${pinAnggota.nama}. PIN Owner 4 digit diperlukan untuk mengonfirmasi.`
+            ? `Hapus staf ${pinAnggota.nama} dari workspace. PIN Owner 4 digit diperlukan untuk mengonfirmasi.`
             : ""
         }
         galat={galatPinAnggota ?? (pinAnggota ? galatAnggota : null)}
-        judul={pinAnggota?.aksi === "staff-delete" ? "Konfirmasi Hapus Staf" : "Konfirmasi Edit Staf"}
-        konfirmasiLabel={pinAnggota?.aksi === "staff-delete" ? "Hapus Staf" : "Simpan Perubahan"}
+        judul="Konfirmasi Hapus Staf"
+        konfirmasiLabel="Hapus Staf"
         onBatal={() => {
           setPinAnggota(null);
           setGalatPinAnggota(null);

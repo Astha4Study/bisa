@@ -119,8 +119,8 @@
 - Daftar anggota staf menampilkan baris diri sendiri "(kamu)"; akun pending milik sendiri berlabel Menunggu Persetujuan.
 - Semua baris staf di daftar anggota memakai ikon pengguna yang sama; hanya baris sendiri yang diberi label "(kamu)".
 - Kolom email di Hak Akses & Peran disembunyikan untuk staf: web menampilkan "—", GUI menampilkan nama usaha.
-- Setujui/Tolak permintaan gabung staf di GUI owner memakai PIN 4 digit prototipe; validasi hanya di GUI, belum diverifikasi server.
-- Edit dan hapus staf di Pengaturan Policy GUI wajib PIN Owner 4 digit (prototype, PIN belum dicek ke server).
+- Owner dapat menyetujui/menolak permintaan gabung staf tanpa PIN; GUI hanya meminta PIN prototipe saat menghapus staf.
+- Hapus staf di Pengaturan Policy GUI wajib PIN Owner 4 digit prototipe; PIN belum diverifikasi server.
 - Rate limit memakai sesi bearer tervalidasi; token hilang/tidak valid memakai IP agar header palsu tak mengganti bucket.
 - Rate limiter backend memakai counter mutex sendiri; burst paralel tidak lolos batas dan header X-RateLimit-* ikut dikirim.
 - GET /api/v1/access-summary menggabungkan anggota, undangan, dan antrean gabung staf dalam satu request untuk Hak Akses & Peran.

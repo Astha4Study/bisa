@@ -177,7 +177,7 @@ describe('Policy', () => {
     expect(screen.getAllByText('Warung Nyata').length).toBeGreaterThan(0);
   });
 
-  it('owner harus memasukkan PIN prototipe sebelum menyetujui staf yang bergabung', async () => {
+  it('owner dapat menyetujui staf yang bergabung tanpa PIN', async () => {
     const permintaan = {
       id: 'jr-1',
       user_id: 'u2',
@@ -202,12 +202,8 @@ describe('Policy', () => {
     render(<Policy role="owner" session={sesiOwner} />);
 
     await user.click(await screen.findByRole('button', { name: 'Setujui' }));
-    const pin = screen.getByLabelText(/pin owner \(4 digit\)/i);
-    expect(reviewJoinRequestRequest).not.toHaveBeenCalled();
 
-    await user.type(pin, '4821');
-    await user.click(screen.getByRole('button', { name: 'Setujui Permintaan' }));
-
+    expect(screen.queryByLabelText(/pin owner \(4 digit\)/i)).not.toBeInTheDocument();
     await waitFor(() =>
       expect(reviewJoinRequestRequest).toHaveBeenCalledWith('jr-1', 'approve'),
     );
@@ -341,11 +337,7 @@ describe('Policy', () => {
     await user.click(
       screen.getByRole('button', { name: /simpan perubahan rina kasir/i }),
     );
-    // Aksi edit wajib dikonfirmasi PIN Owner 4 digit.
-    expect(updateUserRequest).not.toHaveBeenCalled();
-    expect(screen.getByText(/konfirmasi edit staf/i)).toBeInTheDocument();
-    await user.type(screen.getByLabelText(/pin owner \(4 digit\)/i), '4821');
-    await user.click(screen.getByRole('button', { name: /^simpan perubahan$/i }));
+    expect(screen.queryByLabelText(/pin owner \(4 digit\)/i)).not.toBeInTheDocument();
 
     await waitFor(() =>
       expect(updateUserRequest).toHaveBeenCalledWith('u2', {
@@ -357,27 +349,6 @@ describe('Policy', () => {
     expect(await screen.findByText('Rina Baru')).toBeInTheDocument();
   });
 
-  it('edit staf ditolak bila PIN Owner kurang dari 4 digit', async () => {
-    vi.mocked(listUsersRequest).mockResolvedValueOnce([
-      { id: 'u1', name: 'Pak Budi', email: 'budi@warung.id', role: 'owner', is_active: true },
-      { id: 'u2', name: 'Rina Kasir', email: 'rina@warung.id', role: 'staff', is_active: true },
-    ]);
-    const user = userEvent.setup();
-    render(<Policy role="owner" session={sesiOwner} />);
-    expect(await screen.findByText('Rina Kasir')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /edit rina kasir/i }));
-    await user.click(
-      screen.getByRole('button', { name: /simpan perubahan rina kasir/i }),
-    );
-    await user.type(screen.getByLabelText(/pin owner \(4 digit\)/i), '12');
-
-    expect(
-      screen.getByRole('button', { name: /^simpan perubahan$/i }),
-    ).toBeDisabled();
-    expect(updateUserRequest).not.toHaveBeenCalled();
-    expect(screen.getByText(/masukkan 4 digit angka/i)).toBeInTheDocument();
-  });
 
   it('owner dapat menghapus anggota staf lewat DELETE /users/:id', async () => {
     vi.mocked(listUsersRequest).mockResolvedValueOnce([

@@ -4,28 +4,19 @@ export type GateDecision = 'Setujui' | 'Revisi' | 'Tolak';
 
 export type DecisionResult = { ok: true } | { ok: false; error: string };
 
-// Aksi owner yang wajib dikonfirmasi PIN Approval (4 digit).
-export type OwnerAction =
-  | 'gate'
-  | 'join-approve'
-  | 'join-reject'
-  | 'staff-edit'
-  | 'staff-delete';
+// Aksi owner yang meminta konfirmasi PIN prototipe.
+export type OwnerAction = 'gate' | 'staff-delete';
 
 const PIN_RE = /^\d{4}$/;
 
 const labelAksi: Record<OwnerAction, string> = {
   gate: 'keputusan Approval Gate',
-  'join-approve': 'persetujuan gabung staf',
-  'join-reject': 'penolakan gabung staf',
-  'staff-edit': 'perubahan data staf',
   'staff-delete': 'penghapusan staf',
 };
 
 /**
- * Validasi PIN Approval Owner untuk aksi sensitif (gate, gabung staf, kelola
- * anggota). Prototype: PIN belum dibandingkan dengan hash di server, cukup
- * 4 digit angka dan peran owner.
+ * Validasi PIN prototipe untuk Approval Gate dan penghapusan staf. PIN belum
+ * dibandingkan dengan hash di server; validasi hanya memeriksa 4 digit dan peran.
  */
 export function validateApprovalPin(
   role: PeranAktif,

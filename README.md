@@ -17,7 +17,7 @@ Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md), sedangkan detail pengem
 - RBAC owner/staff dengan permission tersimpan di database dan penegakan akses di backend.
 - Staf yang mendaftar via link undangan berstatus `pending`: hanya muncul di antrean persetujuan owner, baru masuk tabel anggota setelah disetujui.
 - Tampilan Pengaturan Policy untuk staf menampilkan usaha, peran, dan pemilik yang menugaskan tanpa galat akses daftar anggota.
-- Dialog PIN Owner 4 digit prototipe untuk keputusan gabung staf serta edit/hapus staf di GUI owner; PIN belum diverifikasi server.
+- Owner dapat menyetujui/menolak staf tanpa PIN; GUI meminta PIN Owner 4 digit prototipe hanya saat menghapus staf (belum diverifikasi server).
 - Hak Akses & Peran web memuat anggota, undangan, dan antrean gabung lewat satu endpoint; refresh otomatis hanya saat tab aktif setiap 30 detik.
 - Staf melihat nama pemilik usaha dan rekan staf lewat endpoint ringkas hanya-baca `GET /api/v1/members` (tanpa wewenang kelola anggota).
 - Daftar anggota untuk staf menyertakan baris diri sendiri berlabel "(kamu)", sehingga akun yang masih pending pun tetap terlihat.

@@ -16,8 +16,7 @@ interface ApprovalPinDialogProps {
 }
 
 /**
- * Dialog konfirmasi PIN Approval Owner (4 digit). Dipakai untuk keputusan
- * gabung staf dan aksi kelola anggota, selaras dengan PIN di Approval Gate.
+ * Dialog konfirmasi PIN Owner 4 digit untuk aksi yang masih memakai PIN prototipe.
  */
 export function ApprovalPinDialog({
   open,

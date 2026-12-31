@@ -61,33 +61,20 @@ describe('OwnerWorkspace', () => {
     expect(screen.getByRole('button', { name: 'Setujui' })).toBeEnabled();
   });
 
-  it('persetujuan gabung staf wajib PIN Owner 4 digit', async () => {
+  it('owner dapat menyetujui staf yang bergabung tanpa memasukkan PIN', async () => {
     const user = userEvent.setup();
-    vi.mocked(listJoinRequestsRequest).mockResolvedValue([permintaanBaru]);
-    render(<OwnerWorkspace namaUsaha="Warung Nyata" />);
-
-    const tombolSetujui = await screen.findByRole('button', { name: 'Setujui' });
-    await user.click(tombolSetujui);
-    expect(
-      screen.getByText(/konfirmasi setujui staf/i),
-    ).toBeInTheDocument();
-    expect(reviewJoinRequestRequest).not.toHaveBeenCalled();
-
-    const pin = screen.getByLabelText(/pin owner \(4 digit\)/i);
-    await user.type(pin, '99');
-    expect(
-      screen.getByRole('button', { name: /setujui permintaan/i }),
-    ).toBeDisabled();
-
-    await user.type(pin, '21');
+    vi.mocked(listJoinRequestsRequest)
+      .mockResolvedValueOnce([permintaanBaru])
+      .mockResolvedValue([]);
     vi.mocked(reviewJoinRequestRequest).mockResolvedValueOnce({
       ...permintaanBaru,
       status: 'approved',
     });
-    vi.mocked(listJoinRequestsRequest).mockResolvedValue([]);
-    await user.click(
-      screen.getByRole('button', { name: /setujui permintaan/i }),
-    );
+    render(<OwnerWorkspace namaUsaha="Warung Nyata" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Setujui' }));
+
+    expect(screen.queryByLabelText(/pin owner \(4 digit\)/i)).not.toBeInTheDocument();
     await waitFor(() =>
       expect(reviewJoinRequestRequest).toHaveBeenCalledWith('jr-1', 'approve'),
     );

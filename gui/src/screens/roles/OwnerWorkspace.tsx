@@ -12,7 +12,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApprovalPinDialog } from '@/components/approval-pin-dialog';
+
 import { Logo } from '@/components/logo';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import { ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
@@ -28,7 +28,7 @@ import {
   reviewJoinRequestRequest,
   type UserItem,
 } from '@/lib/api';
-import { validateApprovalPin } from '@/lib/gate';
+
 import { ApprovalGate } from '../workspace/ApprovalGate';
 import { AuditLog } from '../workspace/AuditLog';
 import { Overview } from '../workspace/Overview';
@@ -66,7 +66,7 @@ function PantauDashboard({
   reviewingJoinRequestId,
   onRefresh,
   onToggleJoinRequests,
-  onMintaPin,
+  onReviewJoinRequest,
 }: {
   users: UserItem[];
   invitations: InvitationItem[];
@@ -77,7 +77,7 @@ function PantauDashboard({
   reviewingJoinRequestId: string | null;
   onRefresh: () => void;
   onToggleJoinRequests: () => void;
-  onMintaPin: (id: string, decision: 'approve' | 'reject') => void;
+  onReviewJoinRequest: (id: string, decision: 'approve' | 'reject') => void | Promise<void>;
 }) {
   const [disalin, setDisalin] = useState(false);
   const [email, setEmail] = useState('');
@@ -243,13 +243,13 @@ function PantauDashboard({
                   <div className="flex gap-2">
                     <ButtonPrimary
                       disabled={reviewingJoinRequestId !== null}
-                      onClick={() => onMintaPin(request.id, 'approve')}
+                      onClick={() => void onReviewJoinRequest(request.id, 'approve')}
                     >
                       {reviewingJoinRequestId === request.id ? 'Memproses…' : 'Setujui'}
                     </ButtonPrimary>
                     <ButtonSecondary
                       disabled={reviewingJoinRequestId !== null}
-                      onClick={() => onMintaPin(request.id, 'reject')}
+                      onClick={() => void onReviewJoinRequest(request.id, 'reject')}
                     >
                       Tolak
                     </ButtonSecondary>
@@ -355,12 +355,6 @@ export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
   const [joinRequestsError, setJoinRequestsError] = useState<string | null>(null);
   const [reviewingJoinRequestId, setReviewingJoinRequestId] = useState<string | null>(null);
   const [notifikasi, setNotifikasi] = useState<string | null>(null);
-  const [pinDialog, setPinDialog] = useState<{
-    id: string;
-    decision: 'approve' | 'reject';
-    name: string;
-  } | null>(null);
-  const [pinGalat, setPinGalat] = useState<string | null>(null);
   const joinRequestCountRef = useRef(0);
 
   const refreshJoinRequests = useCallback(async (tampilkanLoading = false) => {
@@ -411,28 +405,6 @@ export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
     if (akanDibuka) void refreshJoinRequests(true);
   }
 
-  function mintaPinJoinRequest(id: string, decision: 'approve' | 'reject') {
-    const request = joinRequests.find((item) => item.id === id);
-    setPinGalat(null);
-    setPinDialog({ id, decision, name: request?.name ?? 'staf ini' });
-  }
-
-  async function konfirmasiPinJoinRequest(pin: string) {
-    if (!pinDialog) return;
-    const hasil = validateApprovalPin(
-      'owner',
-      pin,
-      pinDialog.decision === 'approve' ? 'join-approve' : 'join-reject',
-    );
-    if (!hasil.ok) {
-      setPinGalat(hasil.error);
-      return;
-    }
-    const { id, decision } = pinDialog;
-    setPinDialog(null);
-    setPinGalat(null);
-    await reviewJoinRequest(id, decision);
-  }
 
   async function reviewJoinRequest(id: string, decision: 'approve' | 'reject') {
     setReviewingJoinRequestId(id);
@@ -601,7 +573,7 @@ export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
                 joinRequestsLoading={joinRequestsLoading}
                 joinRequestsOpen={joinRequestsOpen}
                 onRefresh={refreshTeam}
-                onMintaPin={mintaPinJoinRequest}
+                onReviewJoinRequest={reviewJoinRequest}
                 onToggleJoinRequests={toggleJoinRequests}
                 reviewingJoinRequestId={reviewingJoinRequestId}
                 users={users}
@@ -614,32 +586,7 @@ export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
           </div>
         </main>
       </div>
-      <ApprovalPinDialog
-        deskripsi={
-          pinDialog
-            ? pinDialog.decision === 'approve'
-              ? `Setujui permintaan bergabung ${pinDialog.name}. PIN Owner 4 digit diperlukan untuk mengaktifkan akses staf ini.`
-              : `Tolak permintaan bergabung ${pinDialog.name}. PIN Owner 4 digit diperlukan untuk mengonfirmasi.`
-            : ''
-        }
-        galat={pinGalat}
-        judul={pinDialog?.decision === 'reject' ? 'Konfirmasi Tolak Staf' : 'Konfirmasi Setujui Staf'}
-        konfirmasiLabel={pinDialog?.decision === 'reject' ? 'Tolak Permintaan' : 'Setujui Permintaan'}
-        onBatal={() => {
-          setPinDialog(null);
-          setPinGalat(null);
-        }}
-        onKonfirmasi={(pin) => void konfirmasiPinJoinRequest(pin)}
-        proses={reviewingJoinRequestId !== null}
-        open={pinDialog !== null}
-        onLupaPin={() => {
-          setPinDialog(null);
-          setPinGalat(null);
-          setNotifikasi(
-            'PIN Owner diatur saat akun pemilik dibuat. Ubah PIN lewat tombol Ubah PIN Owner di Pengaturan Policy bagian Critical Security.',
-          );
-        }}
-      />
+
     </div>
   );
 }
