@@ -1,47 +1,105 @@
-# BISA — Business Intelligence & Smart Automation
+<p align="center">
+  <img src="web/client/src/assets/illustration/illustrasi-github-README.jpeg" alt="Ilustrasi BISA — Business Intelligence & Smart Automation untuk UMKM" width="100%">
+</p>
 
-Monorepo aplikasi **BISA** untuk membantu UMKM mengotomasi operasional penjualan, stok, dan tagihan dengan agen AI, lokal-first data connector, serta kontrol persetujuan pemilik usaha.
+<h1 align="center">BISA: Business Intelligence & Smart Automation</h1>
 
-Repositori ini berisi dua aplikasi utama:
+<p align="center">
+  <strong>Operasional UMKM lebih rapi, cepat, dan terkendali dengan agen AI, data lokal-first, dan persetujuan pemilik usaha.</strong>
+</p>
 
-- [`web/`](web/README.md) — Backend HTTP API Go + Fiber v2 dan frontend React + Rsbuild di `web/client/`.
-- [`gui/`](gui/README.md) — Aplikasi desktop BISA Desktop berbasis Tauri v2 + React + Rust di `gui/`.
+<p align="center">
+  <img src="https://img.shields.io/badge/Go-1.27.5-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go">
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React">
+  <img src="https://img.shields.io/badge/Tauri-v2-FFC131?style=for-the-badge&logo=tauri&logoColor=black" alt="Tauri">
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite">
+  <img src="https://img.shields.io/badge/License-Belum%20ditetapkan-lightgrey?style=for-the-badge" alt="License">
+</p>
 
-Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md), sedangkan detail pengembangan tiap bagian ada di [`web/AGENTS.md`](web/AGENTS.md) dan [`gui/AGENTS.md`](gui/AGENTS.md).
+---
+
+## Apa itu BISA?
+
+**BISA (Business Intelligence & Smart Automation)** adalah aplikasi untuk membantu pemilik usaha kecil dan menengah (UMKM) mengotomasi operasional penjualan, stok, dan tagihan. BISA menggabungkan tiga hal utama:
+
+- **Chat Agent berbasis AI** yang bisa membaca data usaha lokal (CSV, Excel, SQLite, dan database) lalu membantu menjawab pertanyaan atau menyusun aksi.
+- **Kontrol pemilik usaha** melalui Approval Gate, agen berjalan bertahap dan aksi penting tetap menunggu persetujuan atau PIN Owner.
+- **Aplikasi web dan desktop yang terhubung** — web untuk mengelola workspace, anggota, dan kebijakan; desktop (Tauri) untuk bekerja dengan sumber data lokal di komputer kasir/pemilik.
+
+Cocok untuk pemilik warung, toko, kafe, atau usaha jasa yang ingin mulai memakai AI tanpa harus memindahkan seluruh data ke cloud.
+
+## Struktur Repositori
+
+| Lokasi                  | Isi                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| [`web/`](web/README.md) | Backend HTTP API **Go + Fiber v2** dan frontend **React + Rsbuild** di `web/client/`. |
+| [`gui/`](gui/README.md) | Aplikasi desktop **BISA Desktop** berbasis **Tauri v2 + React + Rust**.               |
+
+Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md). Detail pengembangan tiap bagian ada di [`web/AGENTS.md`](web/AGENTS.md) dan [`gui/AGENTS.md`](gui/AGENTS.md).
+
+## Daftar Isi
+
+- [Key Features](#key-features)
+- [Tech Stack](#tech-stack)
+- [System Prerequisites](#system-prerequisites)
+- [Environment Variables](#environment-variables)
+- [Getting Started](#getting-started)
+- [Usage Example](#usage-example)
+- [Demo Credentials](#demo-credentials)
+- [License & Acknowledgments](#license--acknowledgments)
 
 ## Key Features
 
-- Autentikasi email & kata sandi, Google OAuth, sesi bearer token 30 hari, dan logout.
-- Registrasi mandiri untuk owner; staf bergabung lewat undangan email dan persetujuan owner.
-- Antrean persetujuan gabung staf di GUI owner menyegarkan otomatis (polling 15 detik, fokus jendela) dengan badge, banner, dan tombol Tinjau Permintaan.
-- RBAC owner/staff dengan permission tersimpan di database dan penegakan akses di backend.
-- Staf yang mendaftar via link undangan berstatus `pending`: hanya muncul di antrean persetujuan owner, baru masuk tabel anggota setelah disetujui.
-- Tampilan Pengaturan Policy untuk staf menampilkan usaha, peran, dan pemilik yang menugaskan tanpa galat akses daftar anggota.
-- Owner dapat menyetujui/menolak staf tanpa PIN; GUI meminta PIN Owner 4 digit prototipe hanya saat menghapus staf (belum diverifikasi server).
-- Hak Akses & Peran web memuat anggota, undangan, dan antrean gabung lewat satu endpoint; refresh otomatis hanya saat tab aktif setiap 30 detik.
-- Staf melihat nama pemilik usaha dan rekan staf lewat endpoint ringkas hanya-baca `GET /api/v1/members` (tanpa wewenang kelola anggota).
-- Daftar anggota untuk staf menyertakan baris diri sendiri berlabel "(kamu)", sehingga akun yang masih pending pun tetap terlihat.
-- Email anggota tidak ditampilkan ke staf (kolom "—" di web, nama usaha di GUI); hanya pemilik yang melihat email lengkap.
-- Onboarding profil usaha untuk owner serta pengalihan staf ke halaman Tugas Saya.
-- Policy GUI: owner dapat mengubah identitas usaha, mengedit/menghapus staf, dan memutus desktop aktif.
-- Chat Agent dengan streaming SSE via API Golang ke model Kenari, tool calling data lokal, sub-agent, dan riwayat SQLite.
-- Desktop Sync: GUI mendorong sumber, log sinkronisasi, dan telemetri ke backend serta menarik sumber/log server untuk digabung dengan data lokal.
-- Sinkronisasi izin sumber dua arah: perubahan izin di web tercermin di GUI; sumber khusus server tampil dan dapat diaktifkan/dihapus dari desktop.
-- Dukungan sumber data lokal CSV, TSV, TXT, XLSX, XLSM, ODS, SQLite, serta dialog tambah database MySQL/PostgreSQL/SQLite di web.
-- Approval Gate dua langkah dengan antrean tiket, keputusan PIN Owner, dan sesi PIN kedaluwarsa 5 menit.
-- Halaman workspace: Overview & Usage, Folder & Database, Approval Gate, Audit Log, Policy, Token AI, dan Pengaturan Akun.
-- Token AI: ringkasan saldo, pembelian paket dengan kode promo, dan daftar tarif model DeepSeek & GLM.
-- Audit log dengan ringkasan aktivitas dan tampilan log sinkronisasi nyata dari SQLite.
+### Autentikasi & Manajemen Tim
+
+- Login email & kata sandi, Google OAuth, sesi bearer token 30 hari, dan logout.
+- Registrasi mandiri untuk **owner**; usaha & workspace baru dibuat otomatis.
+- Staf bergabung lewat undangan email (link berlaku 24 jam, sekali pakai) dan disetujui owner terlebih dahulu.
+- RBAC **owner/staff** dengan permission tersimpan di database dan ditegakkan di backend.
+- Staf yang dinonaktifkan langsung kehilangan akses, termasuk sesi yang masih aktif.
+- Email anggota hanya terlihat oleh owner; staf melihat ringkasan nama dan peran melalui `GET /api/v1/members`.
+
+### Chat Agent & Kecerdasan Buatan
+
+- Chat Agent dengan streaming SSE melalui backend Go ke model **Kenari**, lengkap dengan riwayat di SQLite.
+- Orkestrasi agen utama memakai LLM tool calling (maksimal 4 putaran) dan manajer **sub-agent** (maksimal 2 aktif, timeout 60 detik).
+- Tool data lokal: baca header, preview, profil data, filter, agregasi, join, cek stok menipis, dan daftar piutang.
+- Mendukung sumber data **CSV, TSV, TXT, XLSX, XLSM, ODS, SQLite**, serta dialog tambah database **MySQL/PostgreSQL/SQLite**.
+- Anggaran token dinamis per model dengan pemadatan konteks otomatis.
+- Halaman **Token AI**: ringkasan saldo, pembelian paket dengan kode promo, dan daftar tarif model DeepSeek & GLM.
+
+### Desktop Sync & Data Lokal
+
+- Aplikasi desktop Tauri terhubung ke backend dan menautkan sesi lewat deep link `bisa://auth?token=...`.
+- Desktop mendorong sumber, log sinkronisasi, dan telemetri ke backend; web tetap menampilkan data meski desktop ditutup.
+- Sinkronisasi izin sumber dua arah: perubahan izin di web tercermin di GUI, sumber khusus server tampil di desktop.
+- Log sinkronisasi tersimpan nyata di SQLite, termasuk pembacaan file Excel untuk nama sheet dan jumlah baris.
+
+### Approval Gate & Keamanan
+
+- **Approval Gate dua langkah**: antrean tiket → keputusan **PIN Owner 4 digit**.
+- Sesi PIN kedaluwarsa otomatis dalam 5 menit dan kartu kembali ke antrean.
+- Dukungan persetujuan massal dengan dialog konfirmasi PIN.
+- Audit Log berisi ringkasan aktivitas dan log sinkronisasi nyata.
+- Rate limiter backend berbasis sesi bearer tervalidasi (fallback per IP) dengan header `X-RateLimit-*`.
+- Pengaturan akun: profil, avatar, keamanan (2FA/TOTP, backup codes), dan daftar perangkat/sesi aktif.
+
+### Workspace Web & BISA Desktop
+
+- Halaman workspace: **Overview & Usage**, **Folder & Database**, **Approval Gate**, **Audit Log**, **Policy**, **Token AI**, dan **Pengaturan Akun**.
+- Owner dapat mengelola identitas usaha, mengundang staf, mengatur izin, dan memutus desktop aktif.
 - Antarmuka web dan desktop memakai sistem desain yang sama: dark/light mode, font lokal, ilustrasi pixel art, dan skeleton loading.
+- Layout desktop responsif: sidebar menjadi drawer saat ukuran jendela mengecil.
 
 ## Tech Stack
 
-| Bagian | Teknologi |
-| --- | --- |
-| Backend (`web/`) | Go 1.27.5, Fiber v2, PostgreSQL via pgx v5, go-playground/validator, godotenv, bcrypt, Google OAuth, Kenari API (chat/SSE), Resend |
-| Frontend web (`web/client/`) | React 19, TanStack Router, Rsbuild 2 (Rspack), Tailwind CSS v4, Base UI/shadcn, Recharts, GSAP, next-themes, lucide-react, Biome |
-| Desktop (`gui/`) | Tauri v2, Rust (edition 2024), React 19, Vite 7, Tailwind CSS v4, Base UI, Recharts, GSAP, rusqlite, calamine, Vitest |
-| Database | PostgreSQL (lokal atau Neon-compatible) untuk backend; SQLite lokal di aplikasi desktop |
+| Bagian                           | Teknologi                                                                                                                          |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Backend (`web/`)**             | Go 1.27.5, Fiber v2, PostgreSQL via pgx v5, go-playground/validator, godotenv, bcrypt, Google OAuth, Kenari API (chat/SSE), Resend |
+| **Frontend web (`web/client/`)** | React 19, TanStack Router, Rsbuild 2 (Rspack), Tailwind CSS v4, Base UI/shadcn, Recharts, GSAP, next-themes, lucide-react, Biome   |
+| **Desktop (`gui/`)**             | Tauri v2, Rust (edition 2024), React 19, Vite 7, Tailwind CSS v4, Base UI, Recharts, GSAP, rusqlite, calamine, Vitest              |
+| **Database**                     | PostgreSQL (lokal atau Neon-compatible) untuk backend; SQLite lokal di aplikasi desktop                                            |
 
 ## System Prerequisites
 
@@ -57,57 +115,59 @@ Berkas `.env` diabaikan Git; jangan pernah meng-commit kredensial. Contoh tersed
 
 ### Backend (`web/.env`)
 
-| Variabel | Wajib | Default | Keterangan |
-| --- | --- | --- | --- |
-| `DATABASE_URL` | Ya | — | Connection string PostgreSQL. API dan perintah migrate/seed gagal start bila kosong. |
-| `APP_NAME` | Tidak | `bisa-api` | Nama aplikasi Fiber. |
-| `APP_ENV` | Tidak | `development` | Saat ini API hanya berjalan pada mode `development`. |
-| `HOST` | Tidak | `127.0.0.1` | Alamat listen; harus `127.0.0.1` atau `localhost`. |
-| `PORT` | Tidak | `8080` | Port HTTP API. |
-| `MIGRATIONS_DIR` | Tidak | `./migrations` | Folder berkas migrasi SQL. |
-| `SESSION_TTL` | Tidak | `720h` | Masa berlaku sesi login (30 hari). |
-| `FRONTEND_URL` | Tidak | `http://localhost:3000` | Base URL frontend untuk redirect OAuth dan link undangan. |
-| `CORS_ALLOW_ORIGINS` | Tidak | origin localhost:3000/5173/5174 | Daftar origin yang diizinkan, dipisahkan koma. |
-| `READ_TIMEOUT` | Tidak | `10s` | Timeout baca HTTP. |
-| `WRITE_TIMEOUT` | Tidak | `15s` | Timeout tulis HTTP. |
-| `IDLE_TIMEOUT` | Tidak | `60s` | Timeout koneksi idle. |
-| `SHUTDOWN_TIMEOUT` | Tidak | `10s` | Batas waktu graceful shutdown. |
-| `BODY_LIMIT_MB` | Tidak | `4` | Batas ukuran body request (MB). |
-| `RATE_LIMIT_MAX` | Tidak | `100` | Batas per jendela waktu per sesi bearer tervalidasi; tanpa token atau token tidak valid, dihitung per IP. |
-| `RATE_LIMIT_WINDOW` | Tidak | `1m` | Jendela waktu rate limit. |
-| `SERVE_CLIENT` | Tidak | `true` | Sajikan `client/dist` dari server Go bila tersedia. |
-| `CLIENT_DIST` | Tidak | `./client/dist` | Lokasi hasil build frontend. |
-| `GOOGLE_CLIENT_ID` | Tidak | — | Client ID Google OAuth. |
-| `GOOGLE_CLIENT_SECRET` | Tidak | — | Client secret Google OAuth. |
-| `GOOGLE_REDIRECT_URL` | Tidak | `http://localhost:8080/api/v1/auth/google/callback` | Callback OAuth Google. |
-| `KENARI_API_KEY` | Tidak | — | API key untuk Chat Agent (Kenari). |
-| `KENARI_BASE_URL` | Tidak | `https://kenari.id/v1` | Base URL API Kenari. |
-| `KENARI_MODEL` | Tidak | `kenari-free` | Model default Chat Agent. |
-| `KENARI_CONTEXT_WINDOW` | Tidak | `128000` | Ukuran context window model (token). |
-| `KENARI_OUTPUT_TOKENS` | Tidak | `8000` | Reservasi token output untuk anggaran konteks. |
-| `RESEND_API_KEY` | Tidak | — | API key Resend untuk email undangan staf. |
-| `RESEND_FROM` | Tidak | `BISA <onboarding@resend.dev>` | Alamat pengirim email undangan. |
-| `SEED_PASSWORD` | Tidak | `password` | Password akun demo saat menjalankan seeder. |
-| `SEED_STORE_NAME` | Tidak | `BISA Local Development` | Nama usaha yang dibuat seeder. |
-| `SEED_STORE_SLUG` | Tidak | `bisa-local-development` | Slug usaha yang dibuat seeder. |
-| `SEED_EMAIL` | Tidak | — | Bila diisi, seeder hanya membuat satu akun kustom dengan email ini. |
-| `SEED_NAME` | Tidak | `Local User` | Nama akun kustom seeder. |
-| `SEED_ROLE` | Tidak | `owner` | Role akun kustom seeder (`owner`/`staff`). |
+| Variabel                | Wajib | Default                                             | Keterangan                                                                                                |
+| ----------------------- | ----- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`          | Ya    | —                                                   | Connection string PostgreSQL. API dan perintah migrate/seed gagal start bila kosong.                      |
+| `APP_NAME`              | Tidak | `bisa-api`                                          | Nama aplikasi Fiber.                                                                                      |
+| `APP_ENV`               | Tidak | `development`                                       | Saat ini API hanya berjalan pada mode `development`.                                                      |
+| `HOST`                  | Tidak | `127.0.0.1`                                         | Alamat listen; harus `127.0.0.1` atau `localhost`.                                                        |
+| `PORT`                  | Tidak | `8080`                                              | Port HTTP API.                                                                                            |
+| `MIGRATIONS_DIR`        | Tidak | `./migrations`                                      | Folder berkas migrasi SQL.                                                                                |
+| `SESSION_TTL`           | Tidak | `720h`                                              | Masa berlaku sesi login (30 hari).                                                                        |
+| `FRONTEND_URL`          | Tidak | `http://localhost:3000`                             | Base URL frontend untuk redirect OAuth dan link undangan.                                                 |
+| `CORS_ALLOW_ORIGINS`    | Tidak | origin localhost:3000/5173/5174                     | Daftar origin yang diizinkan, dipisahkan koma.                                                            |
+| `READ_TIMEOUT`          | Tidak | `10s`                                               | Timeout baca HTTP.                                                                                        |
+| `WRITE_TIMEOUT`         | Tidak | `15s`                                               | Timeout tulis HTTP.                                                                                       |
+| `IDLE_TIMEOUT`          | Tidak | `60s`                                               | Timeout koneksi idle.                                                                                     |
+| `SHUTDOWN_TIMEOUT`      | Tidak | `10s`                                               | Batas waktu graceful shutdown.                                                                            |
+| `BODY_LIMIT_MB`         | Tidak | `4`                                                 | Batas ukuran body request (MB).                                                                           |
+| `RATE_LIMIT_MAX`        | Tidak | `100`                                               | Batas per jendela waktu per sesi bearer tervalidasi; tanpa token atau token tidak valid, dihitung per IP. |
+| `RATE_LIMIT_WINDOW`     | Tidak | `1m`                                                | Jendela waktu rate limit.                                                                                 |
+| `SERVE_CLIENT`          | Tidak | `true`                                              | Sajikan `client/dist` dari server Go bila tersedia.                                                       |
+| `CLIENT_DIST`           | Tidak | `./client/dist`                                     | Lokasi hasil build frontend.                                                                              |
+| `GOOGLE_CLIENT_ID`      | Tidak | —                                                   | Client ID Google OAuth.                                                                                   |
+| `GOOGLE_CLIENT_SECRET`  | Tidak | —                                                   | Client secret Google OAuth.                                                                               |
+| `GOOGLE_REDIRECT_URL`   | Tidak | `http://localhost:8080/api/v1/auth/google/callback` | Callback OAuth Google.                                                                                    |
+| `KENARI_API_KEY`        | Tidak | —                                                   | API key untuk Chat Agent (Kenari).                                                                        |
+| `KENARI_BASE_URL`       | Tidak | `https://kenari.id/v1`                              | Base URL API Kenari.                                                                                      |
+| `KENARI_MODEL`          | Tidak | `kenari-free`                                       | Model default Chat Agent.                                                                                 |
+| `KENARI_CONTEXT_WINDOW` | Tidak | `128000`                                            | Ukuran context window model (token).                                                                      |
+| `KENARI_OUTPUT_TOKENS`  | Tidak | `8000`                                              | Reservasi token output untuk anggaran konteks.                                                            |
+| `RESEND_API_KEY`        | Tidak | —                                                   | API key Resend untuk email undangan staf.                                                                 |
+| `RESEND_FROM`           | Tidak | `BISA <onboarding@resend.dev>`                      | Alamat pengirim email undangan.                                                                           |
+| `SEED_PASSWORD`         | Tidak | `password`                                          | Password akun demo saat menjalankan seeder.                                                               |
+| `SEED_STORE_NAME`       | Tidak | `BISA Local Development`                            | Nama usaha yang dibuat seeder.                                                                            |
+| `SEED_STORE_SLUG`       | Tidak | `bisa-local-development`                            | Slug usaha yang dibuat seeder.                                                                            |
+| `SEED_EMAIL`            | Tidak | —                                                   | Bila diisi, seeder hanya membuat satu akun kustom dengan email ini.                                       |
+| `SEED_NAME`             | Tidak | `Local User`                                        | Nama akun kustom seeder.                                                                                  |
+| `SEED_ROLE`             | Tidak | `owner`                                             | Role akun kustom seeder (`owner`/`staff`).                                                                |
 
 ### Frontend web (`web/client`)
 
-| Variabel | Wajib | Default | Keterangan |
-| --- | --- | --- | --- |
+| Variabel         | Wajib | Default            | Keterangan                                                                                               |
+| ---------------- | ----- | ------------------ | -------------------------------------------------------------------------------------------------------- |
 | `PUBLIC_API_URL` | Tidak | `''` (same-origin) | Base URL API untuk build frontend. Saat dev, proxy Rsbuild meneruskan `/api` ke `http://127.0.0.1:8080`. |
 
 ### Desktop (`gui/.env`)
 
-| Variabel | Wajib | Default | Keterangan |
-| --- | --- | --- | --- |
-| `VITE_API_URL` | Tidak | `''` | Base URL backend untuk request API GUI. Saat dev, proxy Vite meneruskan `/api` ke `http://127.0.0.1:8080`. |
-| `VITE_WEB_URL` | Tidak | `http://localhost:5173/login?desktop=1` | URL halaman login web yang dibuka browser saat login desktop. |
+| Variabel       | Wajib | Default                                 | Keterangan                                                                                                 |
+| -------------- | ----- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `VITE_API_URL` | Tidak | `''`                                    | Base URL backend untuk request API GUI. Saat dev, proxy Vite meneruskan `/api` ke `http://127.0.0.1:8080`. |
+| `VITE_WEB_URL` | Tidak | `http://localhost:5173/login?desktop=1` | URL halaman login web yang dibuka browser saat login desktop.                                              |
 
 ## Getting Started
+
+> Semua contoh perintah di bawah dijalankan dari root repositori kecuali disebutkan lain.
 
 ### 1. Backend (`web/`)
 
@@ -205,10 +265,10 @@ Semua respons API memakai envelope `{ "success": ..., "data": ..., "error": ...,
 
 Jalankan `go run ./cmd/seed` dari folder `web/` terlebih dahulu. Seeder membuat usaha **BISA Local Development** dengan akun berikut:
 
-| Role | Email | Password | Akses utama |
-| --- | --- | --- | --- |
+| Role  | Email               | Password   | Akses utama                                                                                          |
+| ----- | ------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
 | Owner | `owner@example.com` | `password` | Onboarding, Beranda Owner, undangan staf, policy, Desktop Sync, Approval Gate, Audit Log, Chat Agent |
-| Staff | `staff@example.com` | `password` | Tugas Saya, Chat Agent, dan akses terbatas sesuai permission |
+| Staff | `staff@example.com` | `password` | Tugas Saya, Chat Agent, dan akses terbatas sesuai permission                                         |
 
 Nilai password dan akun dapat diubah lewat `SEED_PASSWORD`, `SEED_EMAIL`, `SEED_NAME`, dan `SEED_ROLE`. Kredensial ini hanya untuk pengembangan/demo; ganti sebelum dipakai di produksi.
 
