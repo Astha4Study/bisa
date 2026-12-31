@@ -251,6 +251,34 @@ export type JoinRequest = {
   requested_at: string;
 };
 
+export type WorkspaceMember = {
+  id: string;
+  name: string;
+  role: string;
+  is_active: boolean;
+  is_self: boolean;
+};
+
+/** Ringkasan anggota yang dapat dilihat semua peran login, termasuk staf. */
+export async function listWorkspaceMembers(): Promise<WorkspaceMember[]> {
+  return apiRequest<WorkspaceMember[]>('/api/v1/members');
+}
+
+export type AccessSummary = {
+  members: WorkspaceMember[];
+  invitations: Invitation[];
+  join_requests: JoinRequest[];
+  can_manage: boolean;
+};
+
+/**
+ * Payload kartu Hak Akses & Peran dalam satu request: anggota, undangan, dan
+ * permintaan bergabung (atau ringkasan anggota saja untuk peran staf).
+ */
+export async function getAccessSummary(): Promise<AccessSummary> {
+  return apiRequest<AccessSummary>('/api/v1/access-summary');
+}
+
 export async function getJoinRequestStatus(): Promise<
   JoinRequest['status'] | 'none'
 > {

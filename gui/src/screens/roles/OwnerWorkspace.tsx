@@ -6,11 +6,13 @@ import {
   MenuIcon,
   ReceiptTextIcon,
   SettingsIcon,
+  UserPlusIcon,
   UsersIcon,
   WalletIcon,
   XIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApprovalPinDialog } from '@/components/approval-pin-dialog';
 import { Logo } from '@/components/logo';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import { ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
@@ -26,6 +28,7 @@ import {
   reviewJoinRequestRequest,
   type UserItem,
 } from '@/lib/api';
+import { validateApprovalPin } from '@/lib/gate';
 import { ApprovalGate } from '../workspace/ApprovalGate';
 import { AuditLog } from '../workspace/AuditLog';
 import { Overview } from '../workspace/Overview';
@@ -63,7 +66,7 @@ function PantauDashboard({
   reviewingJoinRequestId,
   onRefresh,
   onToggleJoinRequests,
-  onReviewJoinRequest,
+  onMintaPin,
 }: {
   users: UserItem[];
   invitations: InvitationItem[];
@@ -74,7 +77,7 @@ function PantauDashboard({
   reviewingJoinRequestId: string | null;
   onRefresh: () => void;
   onToggleJoinRequests: () => void;
-  onReviewJoinRequest: (id: string, decision: 'approve' | 'reject') => Promise<void>;
+  onMintaPin: (id: string, decision: 'approve' | 'reject') => void;
 }) {
   const [disalin, setDisalin] = useState(false);
   const [email, setEmail] = useState('');
@@ -107,9 +110,16 @@ function PantauDashboard({
     <>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
         <Card className="p-5">
-          <span className="font-label text-xs text-muted-foreground">Antrean Approval</span>
-          <p className="mt-1 font-title text-fluid-metric font-semibold">2</p>
-          <span className="font-sans text-xs text-amber-600">menunggu keputusan</span>
+          <span className="font-label text-xs text-muted-foreground">Antrean Gabung Staf</span>
+          <p className="mt-1 font-title text-fluid-metric font-semibold">{joinRequests.length}</p>
+          <span
+            className={cn(
+              'font-sans text-xs',
+              joinRequests.length > 0 ? 'text-amber-600' : 'text-emerald-600',
+            )}
+          >
+            {joinRequests.length > 0 ? 'menunggu persetujuan owner' : 'semua sudah ditinjau'}
+          </span>
         </Card>
         <Card className="p-5">
           <span className="font-label text-xs text-muted-foreground">Karyawan Aktif</span>
@@ -193,11 +203,15 @@ function PantauDashboard({
           />
           <div className="flex flex-col gap-3 p-5">
             <p className="font-sans text-sm text-muted-foreground">
-              Permintaan hanya mendapat akses workspace setelah disetujui owner.
+              Permintaan hanya mendapat akses workspace setelah disetujui owner. Antrean ini
+              menyegarkan sendiri setiap 15 detik.
             </p>
-            <ButtonSecondary className="w-full" onClick={onToggleJoinRequests}>
-              {joinRequestsOpen ? 'Tutup Antrean' : 'Buka Antrean Approval'}
-            </ButtonSecondary>
+            <div className="flex items-center gap-2">
+              <ButtonSecondary className="flex-1" onClick={onToggleJoinRequests}>
+                {joinRequestsOpen ? 'Tutup Antrean' : 'Buka Antrean Approval'}
+              </ButtonSecondary>
+              <ButtonSecondary onClick={onRefresh}>Muat ulang</ButtonSecondary>
+            </div>
           </div>
           {joinRequestsOpen ? (
             <div className="flex flex-col gap-3 border-t p-5">
@@ -229,13 +243,13 @@ function PantauDashboard({
                   <div className="flex gap-2">
                     <ButtonPrimary
                       disabled={reviewingJoinRequestId !== null}
-                      onClick={() => void onReviewJoinRequest(request.id, 'approve')}
+                      onClick={() => onMintaPin(request.id, 'approve')}
                     >
                       {reviewingJoinRequestId === request.id ? 'Memproses…' : 'Setujui'}
                     </ButtonPrimary>
                     <ButtonSecondary
                       disabled={reviewingJoinRequestId !== null}
-                      onClick={() => void onReviewJoinRequest(request.id, 'reject')}
+                      onClick={() => onMintaPin(request.id, 'reject')}
                     >
                       Tolak
                     </ButtonSecondary>
@@ -340,34 +354,84 @@ export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
   const [joinRequestsLoading, setJoinRequestsLoading] = useState(false);
   const [joinRequestsError, setJoinRequestsError] = useState<string | null>(null);
   const [reviewingJoinRequestId, setReviewingJoinRequestId] = useState<string | null>(null);
+  const [notifikasi, setNotifikasi] = useState<string | null>(null);
+  const [pinDialog, setPinDialog] = useState<{
+    id: string;
+    decision: 'approve' | 'reject';
+    name: string;
+  } | null>(null);
+  const [pinGalat, setPinGalat] = useState<string | null>(null);
+  const joinRequestCountRef = useRef(0);
 
-  async function refreshJoinRequests() {
-    setJoinRequestsLoading(true);
+  const refreshJoinRequests = useCallback(async (tampilkanLoading = false) => {
+    if (tampilkanLoading) setJoinRequestsLoading(true);
     setJoinRequestsError(null);
     try {
-      setJoinRequests(await listJoinRequestsRequest());
+      const daftar = await listJoinRequestsRequest();
+      setJoinRequests(daftar);
+      const sebelumnya = joinRequestCountRef.current;
+      if (daftar.length > sebelumnya) {
+        setJoinRequestsOpen(true);
+        const baru = sebelumnya === 0 ? daftar.length : daftar.length - sebelumnya;
+        setNotifikasi(
+          `${baru} staf menunggu persetujuan bergabung. Tinjau di menu Pantau & Karyawan.`,
+        );
+      } else if (daftar.length < sebelumnya) {
+        setNotifikasi(null);
+      } else if (daftar.length === 0) {
+        setNotifikasi(null);
+      }
+      joinRequestCountRef.current = daftar.length;
     } catch (error) {
-      setJoinRequestsError(error instanceof Error ? error.message : 'Gagal memuat antrean bergabung.');
+      setJoinRequestsError(
+        error instanceof Error ? error.message : 'Gagal memuat antrean bergabung.',
+      );
     } finally {
-      setJoinRequestsLoading(false);
+      if (tampilkanLoading) setJoinRequestsLoading(false);
     }
-  }
+  }, []);
+
+  const refreshTeam = useCallback(
+    async (tampilkanLoading = false) => {
+      void listUsersRequest().then(setUsers).catch(() => undefined);
+      void listInvitationsRequest().then(setInvitations).catch(() => undefined);
+      await refreshJoinRequests(tampilkanLoading);
+    },
+    [refreshJoinRequests],
+  );
 
   function pilihMenu(key: string) {
     setAktif(key);
     setSidebarOpen(false);
   }
 
-  function refreshTeam() {
-    void listUsersRequest().then(setUsers).catch(() => setUsers([]));
-    void listInvitationsRequest().then(setInvitations).catch(() => setInvitations([]));
-    void refreshJoinRequests();
-  }
-
   function toggleJoinRequests() {
     const akanDibuka = !joinRequestsOpen;
     setJoinRequestsOpen(akanDibuka);
-    if (akanDibuka) void refreshJoinRequests();
+    if (akanDibuka) void refreshJoinRequests(true);
+  }
+
+  function mintaPinJoinRequest(id: string, decision: 'approve' | 'reject') {
+    const request = joinRequests.find((item) => item.id === id);
+    setPinGalat(null);
+    setPinDialog({ id, decision, name: request?.name ?? 'staf ini' });
+  }
+
+  async function konfirmasiPinJoinRequest(pin: string) {
+    if (!pinDialog) return;
+    const hasil = validateApprovalPin(
+      'owner',
+      pin,
+      pinDialog.decision === 'approve' ? 'join-approve' : 'join-reject',
+    );
+    if (!hasil.ok) {
+      setPinGalat(hasil.error);
+      return;
+    }
+    const { id, decision } = pinDialog;
+    setPinDialog(null);
+    setPinGalat(null);
+    await reviewJoinRequest(id, decision);
   }
 
   async function reviewJoinRequest(id: string, decision: 'approve' | 'reject') {
@@ -375,7 +439,7 @@ export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
     setJoinRequestsError(null);
     try {
       await reviewJoinRequestRequest(id, decision);
-      await refreshJoinRequests();
+      await refreshJoinRequests(true);
       if (decision === 'approve') {
         void listUsersRequest().then(setUsers).catch(() => undefined);
       }
@@ -387,8 +451,24 @@ export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
   }
 
   useEffect(() => {
-    refreshTeam();
-  }, []);
+    void refreshTeam(true);
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refreshTeam();
+    }, 15000);
+
+    function segarkanSaatAktif() {
+      if (document.visibilityState === 'visible') void refreshTeam();
+    }
+
+    window.addEventListener('focus', segarkanSaatAktif);
+    document.addEventListener('visibilitychange', segarkanSaatAktif);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', segarkanSaatAktif);
+      document.removeEventListener('visibilitychange', segarkanSaatAktif);
+    };
+  }, [refreshTeam]);
 
   return (
     <div className="relative flex h-screen overflow-hidden bg-background">
@@ -443,9 +523,9 @@ export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
               >
                 <Icon className="size-4" />
                 {item.label}
-                {item.key === 'approval' ? (
+                {item.key === 'pantau' && joinRequests.length > 0 ? (
                   <span className="ml-auto rounded-full bg-amber-100 px-1.5 font-label text-[10px] text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
-                    2
+                    {joinRequests.length}
                   </span>
                 ) : null}
               </button>
@@ -485,6 +565,34 @@ export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
 
         <main className="bg-grid flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 sm:py-6">
+            {joinRequests.length > 0 ? (
+              <div
+                className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-900 dark:bg-amber-950/50"
+                role="status"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/70 dark:text-amber-200">
+                    <UserPlusIcon className="size-4" />
+                  </span>
+                  <div className="flex flex-col">
+                    <p className="font-title text-sm font-semibold text-foreground">
+                      {joinRequests.length} staf menunggu persetujuan bergabung
+                    </p>
+                    <span className="font-sans text-xs text-muted-foreground">
+                      {notifikasi ?? 'Setujui atau tolak permintaan di Hak Akses & Peran.'}
+                    </span>
+                  </div>
+                </div>
+                <ButtonPrimary
+                  onClick={() => {
+                    setAktif('pantau');
+                    setJoinRequestsOpen(true);
+                  }}
+                >
+                  Tinjau Permintaan
+                </ButtonPrimary>
+              </div>
+            ) : null}
             {aktif === 'pantau' ? (
               <PantauDashboard
                 invitations={invitations}
@@ -493,7 +601,7 @@ export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
                 joinRequestsLoading={joinRequestsLoading}
                 joinRequestsOpen={joinRequestsOpen}
                 onRefresh={refreshTeam}
-                onReviewJoinRequest={reviewJoinRequest}
+                onMintaPin={mintaPinJoinRequest}
                 onToggleJoinRequests={toggleJoinRequests}
                 reviewingJoinRequestId={reviewingJoinRequestId}
                 users={users}
@@ -506,6 +614,32 @@ export function OwnerWorkspace({ namaUsaha }: OwnerWorkspaceProps) {
           </div>
         </main>
       </div>
+      <ApprovalPinDialog
+        deskripsi={
+          pinDialog
+            ? pinDialog.decision === 'approve'
+              ? `Setujui permintaan bergabung ${pinDialog.name}. PIN Owner 4 digit diperlukan untuk mengaktifkan akses staf ini.`
+              : `Tolak permintaan bergabung ${pinDialog.name}. PIN Owner 4 digit diperlukan untuk mengonfirmasi.`
+            : ''
+        }
+        galat={pinGalat}
+        judul={pinDialog?.decision === 'reject' ? 'Konfirmasi Tolak Staf' : 'Konfirmasi Setujui Staf'}
+        konfirmasiLabel={pinDialog?.decision === 'reject' ? 'Tolak Permintaan' : 'Setujui Permintaan'}
+        onBatal={() => {
+          setPinDialog(null);
+          setPinGalat(null);
+        }}
+        onKonfirmasi={(pin) => void konfirmasiPinJoinRequest(pin)}
+        proses={reviewingJoinRequestId !== null}
+        open={pinDialog !== null}
+        onLupaPin={() => {
+          setPinDialog(null);
+          setPinGalat(null);
+          setNotifikasi(
+            'PIN Owner diatur saat akun pemilik dibuat. Ubah PIN lewat tombol Ubah PIN Owner di Pengaturan Policy bagian Critical Security.',
+          );
+        }}
+      />
     </div>
   );
 }

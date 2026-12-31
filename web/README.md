@@ -83,7 +83,7 @@ Semua response memakai envelope yang sama:
 
 ## Middleware yang Terpasang
 
-`requestid` → `recover` (panic ditangkap, jadi 500 JSON) → `logger` → `helmet` → `cors` → `compress` → `limiter` (rate limit per IP, kecuali `/health` dan `/ready`).
+`requestid` → `recover` (panic ditangkap, jadi 500 JSON) → `logger` → `helmet` → `cors` → `compress` → `limiter` (per sesi bearer tervalidasi; header hilang/tidak valid memakai IP; `/health` dan `/ready` dikecualikan).
 
 `ErrorHandler` global (`internal/middleware/error.go`) adalah satu-satunya tempat error diubah menjadi response; error tak terduga di-log beserta request id dan tidak dibocorkan ke client. Semua error 4xx/5xx tetap berbentuk JSON.
 

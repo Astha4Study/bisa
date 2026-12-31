@@ -53,6 +53,20 @@ func (h *UserHandler) List(c *fiber.Ctx) error {
 	return response.OKWithMeta(c, users, fiber.Map{"total": len(users)})
 }
 
+// ListMembers returns a read-only anggota summary for every authenticated
+// role (staff included) so staf can see who the pemilik is.
+func (h *UserHandler) ListMembers(c *fiber.Ctx) error {
+	principal, ok := middleware.Principal(c)
+	if !ok {
+		return response.Fail(c, fiber.StatusUnauthorized, "UNAUTHENTICATED", "authentication is required")
+	}
+	members, err := h.service.ListMembers(c.UserContext(), h.storeIDFor(c), principal.User.ID)
+	if err != nil {
+		return handleServiceError(c, err)
+	}
+	return response.OKWithMeta(c, members, fiber.Map{"total": len(members)})
+}
+
 func (h *UserHandler) Get(c *fiber.Ctx) error {
 	user, err := h.service.Get(c.UserContext(), h.storeIDFor(c), c.Params("id"))
 	if err != nil {

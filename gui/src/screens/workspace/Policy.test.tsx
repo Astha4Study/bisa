@@ -7,7 +7,9 @@ import {
   listDevicesRequest,
   listInvitationsRequest,
   listJoinRequestsRequest,
+  listMembersRequest,
   listUsersRequest,
+  reviewJoinRequestRequest,
   revokeDeviceRequest,
   updateStoreProfileRequest,
   updateUserRequest,
@@ -21,6 +23,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
     listUsersRequest: vi.fn(),
     listInvitationsRequest: vi.fn(),
     listJoinRequestsRequest: vi.fn(),
+    listMembersRequest: vi.fn(),
     createInvitationRequest: vi.fn(),
     reviewJoinRequestRequest: vi.fn(),
     listDevicesRequest: vi.fn(),
@@ -49,7 +52,9 @@ describe('Policy', () => {
     vi.mocked(listUsersRequest).mockReset().mockResolvedValue([]);
     vi.mocked(listInvitationsRequest).mockReset().mockResolvedValue([]);
     vi.mocked(listJoinRequestsRequest).mockReset().mockResolvedValue([]);
+    vi.mocked(listMembersRequest).mockReset().mockResolvedValue([]);
     vi.mocked(createInvitationRequest).mockReset();
+    vi.mocked(reviewJoinRequestRequest).mockReset();
     vi.mocked(listDevicesRequest).mockReset();
     vi.mocked(revokeDeviceRequest).mockReset();
     vi.mocked(updateStoreProfileRequest).mockReset();
@@ -65,6 +70,73 @@ describe('Policy', () => {
     );
     expect(screen.getByText('Owner (Pak Budi)')).toBeInTheDocument();
     expect(screen.getByText('Kasir Shift')).toBeInTheDocument();
+  });
+
+  it('staf melihat nama pemilik dan rekan staf lewat ringkasan /members', async () => {
+    vi.mocked(listMembersRequest).mockResolvedValueOnce([
+      { id: 'u1', name: 'Pak Budi', role: 'owner', is_active: true, is_self: false },
+      { id: 'u2', name: 'Siti Aminah', role: 'staff', is_active: true, is_self: true },
+      { id: 'u3', name: 'Rina Kasir', role: 'staff', is_active: true, is_self: false },
+    ]);
+    render(
+      <Policy
+        role="staff"
+        session={{
+          token: 'tok-staff',
+          user: {
+            id: 'u2',
+            email: 'siti@warung.id',
+            name: 'Siti Aminah',
+            role: 'staff',
+          },
+          store: { id: 's1', name: 'Warung Nyata', slug: 'warung-nyata' },
+          role: { name: 'staff' },
+        }}
+      />,
+    );
+
+    expect(
+      await screen.findAllByText('Pak Budi'),
+    ).not.toHaveLength(0);
+    expect(screen.queryByText(/kamu satu-satunya staf di workspace ini/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Rina Kasir')).toBeInTheDocument();
+    expect(screen.getByText('Ditugaskan oleh')).toBeInTheDocument();
+    expect(
+      screen.getByText(/hanya pemilik usaha yang dapat menambah staf baru/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/gagal memuat data hak akses dari server/i),
+    ).not.toBeInTheDocument();
+    expect(listMembersRequest).toHaveBeenCalled();
+    expect(listUsersRequest).not.toHaveBeenCalled();
+    expect(listJoinRequestsRequest).not.toHaveBeenCalled();
+  });
+
+  it('staf tanpa rekan tim menampilkan pesan satu-satunya staf', async () => {
+    vi.mocked(listMembersRequest).mockResolvedValueOnce([
+      { id: 'u1', name: 'Pak Budi', role: 'owner', is_active: true, is_self: false },
+      { id: 'u2', name: 'Siti Aminah', role: 'staff', is_active: true, is_self: true },
+    ]);
+    render(
+      <Policy
+        role="staff"
+        session={{
+          token: 'tok-staff',
+          user: {
+            id: 'u2',
+            email: 'siti@warung.id',
+            name: 'Siti Aminah',
+            role: 'staff',
+          },
+          store: { id: 's1', name: 'Warung Nyata', slug: 'warung-nyata' },
+          role: { name: 'staff' },
+        }}
+      />,
+    );
+
+    expect(
+      await screen.findByText(/kamu satu-satunya staf di workspace ini/i),
+    ).toBeInTheDocument();
   });
 
   it('owner dapat mengubah batas diskon kasir', async () => {
@@ -102,7 +174,43 @@ describe('Policy', () => {
       />,
     );
     expect(await screen.findByText(/Rina Kasir/)).toBeInTheDocument();
-    expect(screen.getByText('Warung Nyata')).toBeInTheDocument();
+    expect(screen.getAllByText('Warung Nyata').length).toBeGreaterThan(0);
+  });
+
+  it('owner harus memasukkan PIN prototipe sebelum menyetujui staf yang bergabung', async () => {
+    const permintaan = {
+      id: 'jr-1',
+      user_id: 'u2',
+      invite_id: 'inv-1',
+      name: 'Siti Aminah',
+      email: 'siti@warung.id',
+      status: 'pending' as const,
+      requested_at: '2026-12-31T05:00:00.000Z',
+    };
+    vi.mocked(listUsersRequest).mockResolvedValue([
+      { id: 'u1', name: 'Pak Budi', email: 'budi@warung.id', role: 'owner', is_active: true },
+    ]);
+    vi.mocked(listInvitationsRequest).mockResolvedValue([]);
+    vi.mocked(listJoinRequestsRequest)
+      .mockResolvedValueOnce([permintaan])
+      .mockResolvedValue([]);
+    vi.mocked(reviewJoinRequestRequest).mockResolvedValueOnce({
+      ...permintaan,
+      status: 'approved',
+    });
+    const user = userEvent.setup();
+    render(<Policy role="owner" session={sesiOwner} />);
+
+    await user.click(await screen.findByRole('button', { name: 'Setujui' }));
+    const pin = screen.getByLabelText(/pin owner \(4 digit\)/i);
+    expect(reviewJoinRequestRequest).not.toHaveBeenCalled();
+
+    await user.type(pin, '4821');
+    await user.click(screen.getByRole('button', { name: 'Setujui Permintaan' }));
+
+    await waitFor(() =>
+      expect(reviewJoinRequestRequest).toHaveBeenCalledWith('jr-1', 'approve'),
+    );
   });
 
   it('Tambah Staff membuka baris email di bawah owner lalu mengirim undangan', async () => {
@@ -233,6 +341,11 @@ describe('Policy', () => {
     await user.click(
       screen.getByRole('button', { name: /simpan perubahan rina kasir/i }),
     );
+    // Aksi edit wajib dikonfirmasi PIN Owner 4 digit.
+    expect(updateUserRequest).not.toHaveBeenCalled();
+    expect(screen.getByText(/konfirmasi edit staf/i)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/pin owner \(4 digit\)/i), '4821');
+    await user.click(screen.getByRole('button', { name: /^simpan perubahan$/i }));
 
     await waitFor(() =>
       expect(updateUserRequest).toHaveBeenCalledWith('u2', {
@@ -242,6 +355,28 @@ describe('Policy', () => {
       }),
     );
     expect(await screen.findByText('Rina Baru')).toBeInTheDocument();
+  });
+
+  it('edit staf ditolak bila PIN Owner kurang dari 4 digit', async () => {
+    vi.mocked(listUsersRequest).mockResolvedValueOnce([
+      { id: 'u1', name: 'Pak Budi', email: 'budi@warung.id', role: 'owner', is_active: true },
+      { id: 'u2', name: 'Rina Kasir', email: 'rina@warung.id', role: 'staff', is_active: true },
+    ]);
+    const user = userEvent.setup();
+    render(<Policy role="owner" session={sesiOwner} />);
+    expect(await screen.findByText('Rina Kasir')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /edit rina kasir/i }));
+    await user.click(
+      screen.getByRole('button', { name: /simpan perubahan rina kasir/i }),
+    );
+    await user.type(screen.getByLabelText(/pin owner \(4 digit\)/i), '12');
+
+    expect(
+      screen.getByRole('button', { name: /^simpan perubahan$/i }),
+    ).toBeDisabled();
+    expect(updateUserRequest).not.toHaveBeenCalled();
+    expect(screen.getByText(/masukkan 4 digit angka/i)).toBeInTheDocument();
   });
 
   it('owner dapat menghapus anggota staf lewat DELETE /users/:id', async () => {
@@ -272,9 +407,44 @@ describe('Policy', () => {
     await user.click(
       screen.getByRole('button', { name: /ya, hapus rina kasir/i }),
     );
+    expect(deleteUserRequest).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText(/pin owner \(4 digit\)/i), '4821');
+    await user.click(screen.getByRole('button', { name: /^hapus staf$/i }));
 
     await waitFor(() => expect(deleteUserRequest).toHaveBeenCalledWith('u2'));
     expect(screen.queryByText('Rina Kasir')).not.toBeInTheDocument();
+  });
+
+  it('hapus staf gagal mempertahankan dialog PIN dan menampilkan error API', async () => {
+    vi.mocked(listUsersRequest).mockResolvedValueOnce([
+      {
+        id: 'u1',
+        name: 'Pak Budi',
+        email: 'budi@warung.id',
+        role: 'owner',
+        is_active: true,
+      },
+      {
+        id: 'u2',
+        name: 'Rina Kasir',
+        email: 'rina@warung.id',
+        role: 'staff',
+        is_active: true,
+      },
+    ]);
+    vi.mocked(deleteUserRequest).mockRejectedValueOnce(new Error('server gagal'));
+    const user = userEvent.setup();
+    render(<Policy role="owner" session={sesiOwner} />);
+    expect(await screen.findByText('Rina Kasir')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /hapus rina kasir/i }));
+    await user.click(screen.getByRole('button', { name: /ya, hapus rina kasir/i }));
+    await user.type(screen.getByLabelText(/pin owner \(4 digit\)/i), '4821');
+    await user.click(screen.getByRole('button', { name: /^hapus staf$/i }));
+
+    expect(await screen.findByText('server gagal')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText('Rina Kasir')).toBeInTheDocument();
   });
 
   it('owner dapat memutuskan sesi desktop aktif lalu keluar', async () => {

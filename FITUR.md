@@ -108,3 +108,20 @@
 - Policy GUI mengubah nama, jenis, dan alamat usaha via PUT /api/v1/store; sesi dan header ikut diperbarui.
 - Policy GUI mengedit nama/email/sandi staf dan menghapus staf dengan konfirmasi; akun owner tidak dapat dihapus.
 - Policy GUI memutus desktop aktif via GET /api/v1/devices dan DELETE sesi saat ini, lalu keluar dari sesi GUI.
+- Antrean persetujuan gabung staf di GUI owner menyegarkan otomatis tiap 15 detik dan saat jendela kembali fokus.
+- Badge sidebar, banner, dan KPI antrean gabung staf memakai jumlah permintaan nyata; permintaan baru langsung membuka antrean.
+- Hak Akses & Peran web ikut menyegarkan anggota, undangan, dan permintaan gabung otomatis tanpa reload halaman.
+- Hak Akses & Peran GUI refresh tiap 15 detik; web 30 detik; keduanya hanya saat tab aktif.
+- Staf yang masih menunggu persetujuan owner tidak tampil di tabel anggota; baru masuk tabel setelah disetujui.
+- Staf di Pengaturan Policy melihat nama usaha, peran, dan "Ditugaskan oleh" pemilik; daftar anggota tidak dimuat (403).
+- GET /api/v1/members (auth saja) memberi ringkasan nama/peran/status anggota; staf lihat nama pemilik dan rekan staf.
+- Hak Akses & Peran staf menampilkan nama pemilik, diri (kamu), dan staf lain; tombol kelola disembunyikan.
+- Daftar anggota staf menampilkan baris diri sendiri "(kamu)"; akun pending milik sendiri berlabel Menunggu Persetujuan.
+- Semua baris staf di daftar anggota memakai ikon pengguna yang sama; hanya baris sendiri yang diberi label "(kamu)".
+- Kolom email di Hak Akses & Peran disembunyikan untuk staf: web menampilkan "—", GUI menampilkan nama usaha.
+- Setujui/Tolak permintaan gabung staf di GUI owner memakai PIN 4 digit prototipe; validasi hanya di GUI, belum diverifikasi server.
+- Edit dan hapus staf di Pengaturan Policy GUI wajib PIN Owner 4 digit (prototype, PIN belum dicek ke server).
+- Rate limit memakai sesi bearer tervalidasi; token hilang/tidak valid memakai IP agar header palsu tak mengganti bucket.
+- Rate limiter backend memakai counter mutex sendiri; burst paralel tidak lolos batas dan header X-RateLimit-* ikut dikirim.
+- GET /api/v1/access-summary menggabungkan anggota, undangan, dan antrean gabung staf dalam satu request untuk Hak Akses & Peran.
+- Hak Akses & Peran web/GUI hanya refresh saat tab aktif; interval web 30 detik dan GUI 15 detik.

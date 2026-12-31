@@ -16,6 +16,10 @@ const principalKey = "auth.principal"
 // Auth validates the bearer token and stores the principal in Locals.
 func Auth(auth service.AuthService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
+		if _, ok := Principal(c); ok {
+			return c.Next()
+		}
+
 		token, err := bearerToken(c.Get(fiber.HeaderAuthorization))
 		if err != nil {
 			return response.Fail(c, fiber.StatusUnauthorized, "UNAUTHENTICATED", "authorization header must be 'Bearer <token>'")
@@ -49,7 +53,12 @@ func RequirePermission(permission string) fiber.Handler {
 	}
 }
 
-// Principal returns the authenticated caller stored by Auth.
+// SetPrincipal stores a principal already authenticated by trusted middleware.
+func SetPrincipal(c *fiber.Ctx, principal service.Principal) {
+	c.Locals(principalKey, principal)
+}
+
+// Principal returns the authenticated caller stored by Auth or trusted middleware.
 func Principal(c *fiber.Ctx) (service.Principal, bool) {
 	principal, ok := c.Locals(principalKey).(service.Principal)
 	return principal, ok
