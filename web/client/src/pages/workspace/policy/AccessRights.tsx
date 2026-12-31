@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react';
+import { UserRoundIcon } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import HakAksesIllustration from '@/assets/illustration/hak-akses-illustration.png';
 import { ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
 import { AccessRightsRowSkeleton } from '@/components/skeleton';
 import {
-  apiRequest,
+  getAccessSummary,
   getSession,
+  type Invitation,
   type JoinRequest,
-  listInvitations,
-  listJoinRequests,
   reviewJoinRequest,
+  type WorkspaceMember,
 } from '@/lib/auth';
+
+const PERAN_KELOLA_ANGGOTA = new Set(['owner', 'admin']);
 
 type Anggota = {
   id: string;
@@ -19,12 +22,18 @@ type Anggota = {
   is_active: boolean;
 };
 
-type Undangan = {
-  id: string;
-  email: string;
-  permissions: string[];
-  expires_at: string;
-};
+function anggotaDariRingkasan(member: WorkspaceMember): Anggota {
+  const email =
+    'email' in member && typeof member.email === 'string' ? member.email : '';
+
+  return {
+    id: member.id,
+    name: member.name,
+    email,
+    role: member.role,
+    is_active: member.is_active,
+  };
+}
 
 const opsiIzin = [
   { value: 'transaksi', label: 'Mencatat transaksi' },
@@ -47,37 +56,87 @@ function formatBerlaku(value: string): string {
 
 export default function AccessRights() {
   const session = getSession();
+  const hasSession = session !== null;
+  const peran = session?.role?.name ?? session?.user?.role ?? '';
+  const bolehKelola = PERAN_KELOLA_ANGGOTA.has(peran);
   const [anggota, setAnggota] = useState<Anggota[]>([]);
-  const [undangan, setUndangan] = useState<Undangan[]>([]);
+  const [undangan, setUndangan] = useState<Invitation[]>([]);
   const [permintaan, setPermintaan] = useState<JoinRequest[]>([]);
+  const [rekanTim, setRekanTim] = useState<WorkspaceMember[]>([]);
   const [sedangMeninjau, setSedangMeninjau] = useState<string | null>(null);
   const [memuat, setMemuat] = useState(true);
   const [galat, setGalat] = useState<string | null>(null);
+  // Mencegah state ter-update dari request lama saat halaman ditinggalkan.
+  const cancelled = useRef(false);
 
-  useEffect(() => {
-    let batal = false;
-    Promise.all([
-      apiRequest<Anggota[]>('/api/v1/users'),
-      listInvitations(),
-      listJoinRequests(),
-    ])
-      .then(([daftarAnggota, daftarUndangan, daftarPermintaan]) => {
-        if (batal) return;
-        setAnggota(daftarAnggota);
-        setUndangan(daftarUndangan);
-        setPermintaan(daftarPermintaan);
-      })
-      .catch(() => {
-        if (batal) return;
+  // Muat ulang data via satu endpoint ringkas /access-summary.
+  const muatData = useCallback(
+    async (tampilkanMemuat = false) => {
+      if (tampilkanMemuat) setMemuat(true);
+      if (!hasSession) {
+        setAnggota([]);
+        setUndangan([]);
+        setPermintaan([]);
+        setRekanTim([]);
+        setGalat(null);
+        setMemuat(false);
+        return;
+      }
+      try {
+        const ringkasan = await getAccessSummary();
+        if (cancelled.current) return;
+        if (ringkasan.can_manage) {
+          setAnggota(ringkasan.members.map(anggotaDariRingkasan));
+          setUndangan(ringkasan.invitations);
+          setPermintaan(ringkasan.join_requests);
+          setRekanTim([]);
+        } else {
+          // Staf: ringkasan anggota hanya-baca, tanpa wewenang kelola.
+          setAnggota([]);
+          setUndangan([]);
+          setPermintaan([]);
+          setRekanTim(ringkasan.members);
+        }
+        setGalat(null);
+      } catch {
         setGalat('Gagal memuat data staf.');
-      })
-      .finally(() => {
-        if (!batal) setMemuat(false);
-      });
+      } finally {
+        if (tampilkanMemuat) setMemuat(false);
+      }
+    },
+    [hasSession],
+  );
+
+  // Muat pertama saat halaman dibuka.
+  useEffect(() => {
+    cancelled.current = false;
+    void muatData(true);
     return () => {
-      batal = true;
+      cancelled.current = true;
     };
-  }, []);
+  }, [muatData]);
+
+  // Penyegaran berkala hanya saat tab aktif, supaya tidak menembak server di
+  // background dan tidak menghabiskan kuota rate limit.
+  useEffect(() => {
+    if (!hasSession) return;
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void muatData();
+    }, 30000);
+
+    const segarkanSaatAktif = () => {
+      if (document.visibilityState === 'visible') void muatData();
+    };
+
+    window.addEventListener('focus', segarkanSaatAktif);
+    document.addEventListener('visibilitychange', segarkanSaatAktif);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', segarkanSaatAktif);
+      document.removeEventListener('visibilitychange', segarkanSaatAktif);
+    };
+  }, [muatData, hasSession]);
 
   const tinjauPermintaan = async (
     id: string,
@@ -87,8 +146,7 @@ export default function AccessRights() {
     setGalat(null);
     try {
       await reviewJoinRequest(id, keputusan);
-      setPermintaan(await listJoinRequests());
-      setAnggota(await apiRequest<Anggota[]>('/api/v1/users'));
+      await muatData();
     } catch {
       setGalat('Gagal menyimpan keputusan permintaan staf.');
     } finally {
@@ -96,20 +154,35 @@ export default function AccessRights() {
     }
   };
 
-  const owner =
-    anggota.find((item) => item.role === 'owner') ??
-    (session
-      ? {
-          id: session.user.id,
-          name: session.user.name,
-          email: session.user.email,
-          role: 'owner',
-          is_active: session.user.is_active,
-        }
-      : null);
+  const ownerDariServer = anggota.find((item) => item.role === 'owner');
+  const ownerRingkas = rekanTim.find((item) => item.role === 'owner');
+  let owner: Anggota | null = ownerDariServer ?? null;
+  if (!owner && ownerRingkas) {
+    owner = {
+      id: ownerRingkas.id,
+      name: ownerRingkas.name,
+      email: session?.store?.name ?? 'Pemilik workspace ini',
+      is_active: ownerRingkas.is_active,
+      role: ownerRingkas.role,
+    };
+  } else if (!owner && session) {
+    owner = {
+      id: session.user.id,
+      name: bolehKelola ? session.user.name : 'Pemilik Usaha',
+      email: bolehKelola
+        ? session.user.email
+        : (session.store?.name ?? 'Pemilik workspace ini'),
+      is_active: session.user.is_active,
+      role: 'owner',
+    };
+  }
   const staf = anggota.filter((item) => item.role === 'staff');
+  const stafRingkas = rekanTim.filter((item) => item.role !== 'owner');
+  const stafLainRingkas = stafRingkas.filter((item) => !item.is_self);
   const emailTerdaftar = new Set(
-    anggota.map((item) => item.email.toLowerCase()),
+    anggota
+      .filter((item) => item.role !== 'pending')
+      .map((item) => item.email.toLowerCase()),
   );
   const undanganMenunggu = undangan.filter(
     (item) =>
@@ -135,12 +208,55 @@ export default function AccessRights() {
               Hak Akses &amp; Peran
             </h2>
             <span className="font-sans text-xs text-muted-foreground">
-              Undangan dibuat dari aplikasi desktop; permintaan bergabung
-              diperiksa di sini.
+              {bolehKelola
+                ? 'Undangan dibuat dari aplikasi desktop; permintaan bergabung diperiksa di sini dan disegarkan otomatis.'
+                : 'Kamu terhubung ke workspace pemilik usaha ini sebagai staf. Hanya pemilik yang dapat mengelola anggota.'}
             </span>
           </div>
         </div>
       </div>
+
+      {session ? (
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-md border bg-muted/40 px-3 py-2.5">
+          <div className="flex min-w-0 flex-col">
+            <span className="font-label text-[10px] text-muted-foreground">
+              Usaha
+            </span>
+            <span className="truncate font-sans text-sm font-medium text-foreground">
+              {session.store?.name ?? '—'}
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-col">
+            <span className="font-label text-[10px] text-muted-foreground">
+              Ditugaskan oleh
+            </span>
+            <span className="truncate font-sans text-sm text-foreground">
+              {bolehKelola
+                ? 'Kamu sendiri (pemilik usaha)'
+                : (owner?.name ?? 'Pemilik usaha')}
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-col">
+            <span className="font-label text-[10px] text-muted-foreground">
+              Peran kamu
+            </span>
+            <span className="font-sans text-sm text-foreground">
+              {peran === 'staff'
+                ? 'Staf'
+                : peran === 'owner'
+                  ? 'Pemilik Usaha'
+                  : peran || 'Tamu'}
+            </span>
+          </div>
+        </div>
+      ) : null}
+
+      {!bolehKelola && session ? (
+        <p className="mt-3 rounded-sm border border-amber-300 bg-amber-50 px-3 py-2 font-sans text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-300">
+          Kamu adalah staf di workspace ini. Permintaan bergabung dan
+          pengelolaan anggota hanya dapat dilakukan pemilik usaha.
+        </p>
+      ) : null}
 
       {galat ? (
         <p
@@ -198,7 +314,7 @@ export default function AccessRights() {
                 </td>
                 <td className="px-3 py-3.5">
                   <span className="font-label text-xs text-muted-foreground">
-                    {owner.email}
+                    {bolehKelola ? owner.email : '—'}
                   </span>
                 </td>
                 <td className="px-3 py-3.5">
@@ -228,7 +344,7 @@ export default function AccessRights() {
                     </td>
                     <td className="px-3 py-3.5">
                       <span className="font-label text-xs text-muted-foreground">
-                        {item.email}
+                        {bolehKelola ? item.email : '—'}
                       </span>
                     </td>
                     <td className="px-3 py-3.5">
@@ -256,13 +372,74 @@ export default function AccessRights() {
                   </tr>
                 ))
               : null}
-            {!memuat && staf.length === 0 ? (
+            {!memuat && bolehKelola && staf.length === 0 ? (
               <tr>
                 <td
                   className="py-4 font-sans text-sm text-muted-foreground"
                   colSpan={5}
                 >
                   Belum ada staf yang terdaftar.
+                </td>
+              </tr>
+            ) : null}
+            {!memuat && !bolehKelola
+              ? stafRingkas.map((item) => (
+                  <tr key={item.id}>
+                    <td className="py-3.5 pr-4">
+                      <span className="inline-flex items-center gap-1.5 font-sans text-sm font-medium text-foreground">
+                        <UserRoundIcon className="size-3.5 text-muted-foreground" />
+                        {item.name}
+                        {item.is_self ? (
+                          <span className="font-label text-[10px] text-muted-foreground">
+                            (kamu)
+                          </span>
+                        ) : null}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <span className="font-label text-xs text-muted-foreground">
+                        —
+                      </span>
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <span
+                        className={
+                          item.role === 'pending'
+                            ? 'inline-flex items-center rounded-sm border border-amber-200 bg-amber-50 px-2 py-0.5 font-label text-xs text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300'
+                            : 'inline-flex items-center rounded-sm border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-label text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300'
+                        }
+                      >
+                        {item.role === 'pending'
+                          ? 'Menunggu Persetujuan'
+                          : 'Staf'}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <span
+                        className={
+                          item.is_active
+                            ? 'font-label text-xs text-emerald-700 dark:text-emerald-300'
+                            : 'font-label text-xs text-muted-foreground'
+                        }
+                      >
+                        {item.is_active ? 'Aktif' : 'Nonaktif'}
+                      </span>
+                    </td>
+                    <td className="py-3.5 pl-3">
+                      <span className="font-sans text-sm text-muted-foreground">
+                        Operasional harian &amp; tugas agen
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              : null}
+            {!memuat && !bolehKelola && stafLainRingkas.length === 0 ? (
+              <tr>
+                <td
+                  className="py-4 font-sans text-sm text-muted-foreground"
+                  colSpan={5}
+                >
+                  Kamu satu-satunya staf di workspace ini.
                 </td>
               </tr>
             ) : null}

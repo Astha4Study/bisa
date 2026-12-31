@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { permissionsFor, roleLabel } from './rbac';
 
 describe('permissionsFor', () => {
-  it('owner dapat menyetujui gate, mengubah policy, dan mengelola sumber lokal', () => {
+  it('owner dapat menyetujui gate, mengubah policy, mengelola sumber lokal, dan kelola anggota', () => {
     expect(permissionsFor('owner')).toEqual({
       canApproveGate: true,
       canEditPolicy: true,
       canManageLocalSources: true,
+      canManageUsers: true,
       auditScope: 'all',
     });
   });
@@ -16,6 +17,7 @@ describe('permissionsFor', () => {
       canApproveGate: false,
       canEditPolicy: false,
       canManageLocalSources: false,
+      canManageUsers: false,
       auditScope: 'own',
     });
   });
@@ -25,6 +27,7 @@ describe('permissionsFor', () => {
       canApproveGate: false,
       canEditPolicy: false,
       canManageLocalSources: false,
+      canManageUsers: false,
       auditScope: 'all',
     });
   });

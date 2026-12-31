@@ -212,6 +212,18 @@ export async function listInvitationsRequest(): Promise<InvitationItem[]> {
   return authedRequest<InvitationItem[]>('/api/v1/invitations');
 }
 
+export type WorkspaceMember = {
+  id: string;
+  name: string;
+  role: string;
+  is_active: boolean;
+  is_self: boolean;
+};
+
+export async function listMembersRequest(): Promise<WorkspaceMember[]> {
+  return authedRequest<WorkspaceMember[]>('/api/v1/members');
+}
+
 export async function listJoinRequestsRequest(): Promise<JoinRequest[]> {
   return authedRequest<JoinRequest[]>('/api/v1/invitations/join-requests');
 }

@@ -1,14 +1,16 @@
-import { HashIcon, KeyRoundIcon, LockIcon, MegaphoneIcon, MonitorIcon, PercentIcon, ReceiptTextIcon, ShieldCheckIcon, WalletIcon } from "lucide-react";
-import { Fragment, type FormEvent, useEffect, useState } from "react";
+import { HashIcon, KeyRoundIcon, LockIcon, MegaphoneIcon, MonitorIcon, PercentIcon, ReceiptTextIcon, ShieldCheckIcon, StoreIcon, UserRoundIcon, WalletIcon } from "lucide-react";
+import { Fragment, type FormEvent, useCallback, useEffect, useState } from "react";
+import { ApprovalPinDialog } from "@/components/approval-pin-dialog";
 import { ButtonDanger, ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
 import { Badge, Card, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { SelectBasic } from "@/components/ui/select-basic";
 import { Switch } from "@/components/ui/switch";
-import { type ApiSession, clearSession, createInvitationRequest, deleteUserRequest, type InvitationItem, type JoinRequest, listDevicesRequest, listInvitationsRequest, listJoinRequestsRequest, listUsersRequest, reviewJoinRequestRequest, revokeDeviceRequest, updateStoreProfileRequest, updateUserRequest, type UserItem } from "@/lib/api";
+import { type ApiSession, clearSession, createInvitationRequest, deleteUserRequest, type InvitationItem, type JoinRequest, listDevicesRequest, listInvitationsRequest, listJoinRequestsRequest, listMembersRequest, listUsersRequest, reviewJoinRequestRequest, revokeDeviceRequest, updateStoreProfileRequest, updateUserRequest, type UserItem, type WorkspaceMember } from "@/lib/api";
 import { useNamaPerangkat } from "@/lib/perangkat";
-import { permissionsFor, type PeranAktif } from "@/lib/rbac";
+import { validateApprovalPin } from "@/lib/gate";
+import { permissionsFor, roleLabel, type PeranAktif } from "@/lib/rbac";
 
 interface PolicyProps {
   role: PeranAktif;
@@ -52,6 +54,7 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
   const izin = permissionsFor(role);
   const editable = izin.canEditPolicy;
   const [anggota, setAnggota] = useState<UserItem[]>([]);
+  const [rekanTim, setRekanTim] = useState<WorkspaceMember[]>([]);
   const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
   const [undangan, setUndangan] = useState<InvitationItem[]>([]);
   const [galat, setGalat] = useState<string | null>(null);
@@ -61,44 +64,80 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
     setToko(session?.store ?? null);
   }, [session]);
 
-  useEffect(() => {
+  const muatHakAkses = useCallback(async () => {
     if (!session) {
       setAnggota([]);
+      setRekanTim([]);
       setJoinRequests([]);
       setUndangan([]);
+      setGalat(null);
       return;
     }
-    let batal = false;
-    Promise.all([listUsersRequest(), listJoinRequestsRequest(), listInvitationsRequest()])
-      .then(([users, requests, invites]) => {
-        if (batal) return;
+    try {
+      if (izin.canManageUsers) {
+        const [users, requests, invites] = await Promise.all([
+          listUsersRequest(),
+          listJoinRequestsRequest(),
+          listInvitationsRequest(),
+        ]);
         setAnggota(users);
         setJoinRequests(requests ?? []);
         setUndangan(invites ?? []);
-        setGalat(null);
-      })
-      .catch(() => {
-        if (!batal) {
-          setGalat("Gagal memuat data hak akses dari server.");
-        }
-      });
-    return () => {
-      batal = true;
-    };
-  }, [session]);
+      } else {
+        // Staf tidak boleh memakai endpoint kelola anggota; cukup ringkasan
+        // nama & peran agar tahu siapa pemilik dan rekan stafnya.
+        setAnggota([]);
+        setJoinRequests([]);
+        setUndangan([]);
+        setRekanTim(await listMembersRequest());
+      }
+      setGalat(null);
+    } catch {
+      setGalat("Gagal memuat data hak akses dari server.");
+    }
+  }, [izin.canManageUsers, session]);
 
-  const owner =
-    anggota.find((u) => u.role === "owner") ??
-    (session
+  useEffect(() => {
+    void muatHakAkses();
+
+    if (!session) return;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void muatHakAkses();
+    }, 15000);
+    const segarkanSaatAktif = () => {
+      if (document.visibilityState === "visible") void muatHakAkses();
+    };
+    window.addEventListener("focus", segarkanSaatAktif);
+    document.addEventListener("visibilitychange", segarkanSaatAktif);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", segarkanSaatAktif);
+      document.removeEventListener("visibilitychange", segarkanSaatAktif);
+    };
+  }, [izin.canManageUsers, muatHakAkses, session]);
+
+  const ownerDariServer = anggota.find((u) => u.role === "owner");
+  const ownerRingkas = rekanTim.find((u) => u.role === "owner");
+  const owner = ownerDariServer
+    ? { id: ownerDariServer.id, name: ownerDariServer.name, email: ownerDariServer.email, is_active: ownerDariServer.is_active }
+    : ownerRingkas
       ? {
-          id: session.user.id,
-          name: session.user.name,
-          email: session.user.email,
-          role: "owner",
-          is_active: true,
+          id: ownerRingkas.id,
+          name: ownerRingkas.name,
+          email: `Pemilik usaha ${toko?.name ?? session?.store?.name ?? ""}`.trim(),
+          is_active: ownerRingkas.is_active,
         }
-      : null);
-  const staf = anggota.filter((u) => u.role !== "owner");
+      : session
+        ? {
+            id: session.user.id,
+            name: "Pemilik Usaha",
+            email: session.store?.name ?? "Pemilik workspace ini",
+            is_active: true,
+          }
+        : null;
+  const staf = anggota.filter((u) => u.role !== "owner" && u.role !== "pending");
+  const stafRingkas = rekanTim.filter((u) => u.role !== "owner");
+  const stafLainRingkas = stafRingkas.filter((u) => !u.is_self);
   const emailTerdaftar = new Set(anggota.map((u) => u.email.toLowerCase()));
   const undanganMenunggu = undangan.filter((u) => !emailTerdaftar.has(u.email.toLowerCase()) && new Date(u.expires_at).getTime() > Date.now());
   const namaUsaha = toko?.name ?? session?.store?.name ?? "Warung Bakso Berkah";
@@ -142,6 +181,14 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
   const [konfirmasiHapus, setKonfirmasiHapus] = useState<string | null>(null);
   const [galatAnggota, setGalatAnggota] = useState<string | null>(null);
   const [suksesAnggota, setSuksesAnggota] = useState<string | null>(null);
+  // Penghapusan staf menunggu konfirmasi PIN 4 digit.
+  const [pinAnggota, setPinAnggota] = useState<{
+    aksi: "staff-delete";
+    id: string;
+    nama: string;
+    terapkan: () => Promise<boolean>;
+  } | null>(null);
+  const [galatPinAnggota, setGalatPinAnggota] = useState<string | null>(null);
 
   const [memutusPerangkat, setMemutusPerangkat] = useState(false);
   const [galatPerangkat, setGalatPerangkat] = useState<string | null>(null);
@@ -152,13 +199,7 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
     try {
       await reviewJoinRequestRequest(id, decision);
       setJoinRequests((prev) => prev.filter((item) => item.id !== id));
-      if (decision === "approve") {
-        try {
-          setAnggota(await listUsersRequest());
-        } catch {
-          // daftar anggota akan diperbarui saat halaman dimuat ulang
-        }
-      }
+      void muatHakAkses();
     } catch (error) {
       setGalatJoin(error instanceof Error ? error.message : "Gagal memproses permintaan bergabung.");
     } finally {
@@ -273,9 +314,8 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
     setGalatAnggota(null);
   }
 
-  async function simpanAnggota(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!mengeditStaff) return;
+  async function terapkanSimpanAnggota(): Promise<boolean> {
+    if (!mengeditStaff) return false;
     setGalatAnggota(null);
     setSuksesAnggota(null);
     const name = editNamaStaff.trim();
@@ -283,23 +323,23 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
     const password = editSandiStaff;
     if (!name) {
       setGalatAnggota("Nama staf wajib diisi.");
-      return;
+      return false;
     }
     if (name.length < 2) {
       setGalatAnggota("Nama staf minimal 2 karakter.");
-      return;
+      return false;
     }
     if (name.length > 100) {
       setGalatAnggota("Nama staf maksimal 100 karakter.");
-      return;
+      return false;
     }
     if (!email) {
       setGalatAnggota("Email staf wajib diisi.");
-      return;
+      return false;
     }
     if (password && (password.length < 8 || password.length > 72)) {
       setGalatAnggota("Kata sandi baru harus 8–72 karakter.");
-      return;
+      return false;
     }
     setMenyimpanAnggota(true);
     try {
@@ -316,16 +356,18 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
       setEditEmailStaff("");
       setEditSandiStaff("");
       setSuksesAnggota(`Data ${updated.name} diperbarui.`);
+      return true;
     } catch (error) {
       setGalatAnggota(
         error instanceof Error ? error.message : "Gagal memperbarui anggota staf.",
       );
+      return false;
     } finally {
       setMenyimpanAnggota(false);
     }
   }
 
-  async function hapusAnggota(id: string) {
+  async function terapkanHapusAnggota(id: string): Promise<boolean> {
     setGalatAnggota(null);
     setSuksesAnggota(null);
     setMenghapusAnggota(id);
@@ -340,13 +382,48 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
       }
       setKonfirmasiHapus(null);
       setSuksesAnggota("Anggota staf dihapus.");
+      return true;
     } catch (error) {
       setGalatAnggota(
         error instanceof Error ? error.message : "Gagal menghapus anggota staf.",
       );
+      return false;
     } finally {
       setMenghapusAnggota(null);
     }
+  }
+
+  // Penghapusan staf hanya berjalan setelah PIN Owner 4 digit valid.
+  async function konfirmasiPinAnggota(pin: string) {
+    if (!pinAnggota) return;
+    const hasil = validateApprovalPin(role, pin, pinAnggota.aksi);
+    if (!hasil.ok) {
+      setGalatPinAnggota(hasil.error);
+      return;
+    }
+    setGalatPinAnggota(null);
+    const diterapkan = await pinAnggota.terapkan();
+    if (diterapkan) {
+      setPinAnggota(null);
+    }
+  }
+
+
+  function simpanAnggota(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void terapkanSimpanAnggota();
+  }
+
+  function mintaPinHapusAnggota(item: UserItem) {
+    setGalatAnggota(null);
+    setSuksesAnggota(null);
+    setGalatPinAnggota(null);
+    setPinAnggota({
+      aksi: "staff-delete",
+      id: item.id,
+      nama: item.name,
+      terapkan: () => terapkanHapusAnggota(item.id),
+    });
   }
 
   async function putuskanDesktop() {
@@ -586,7 +663,50 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
           subtitle="Hak akses per peran untuk data lokal dan keputusan gate."
           title="Hak Akses & Peran"
         />
-        {!bisaUndang ? <p className="border-b bg-amber-50 px-4 py-2.5 font-sans text-xs text-amber-800 sm:px-5 dark:bg-amber-950/40 dark:text-amber-300">Hanya Owner yang sudah login yang dapat menambah staf baru.</p> : null}
+        {!bisaUndang ? (
+          <p className="border-b bg-amber-50 px-4 py-2.5 font-sans text-xs text-amber-800 sm:px-5 dark:bg-amber-950/40 dark:text-amber-300">
+            {session
+              ? "Hanya pemilik usaha yang dapat menambah staf baru. Kamu dapat melihat peran dan akses di workspace ini."
+              : "Masuk sebagai Owner untuk mengelola anggota staf workspace."}
+          </p>
+        ) : null}
+        {session ? (
+          <div className="flex flex-col gap-2 border-b bg-muted/30 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:px-5">
+            <div className="flex min-w-0 items-center gap-2">
+              <StoreIcon className="size-4 shrink-0 text-muted-foreground" />
+              <div className="flex min-w-0 flex-col">
+                <span className="font-label text-[10px] text-muted-foreground">Usaha</span>
+                <span className="truncate font-title text-sm font-semibold text-foreground">
+                  {toko?.name ?? session.store?.name ?? "—"}
+                </span>
+              </div>
+            </div>
+            <div className="flex min-w-0 items-center gap-2">
+              <UserRoundIcon className="size-4 shrink-0 text-muted-foreground" />
+              <div className="flex min-w-0 flex-col">
+                <span className="font-label text-[10px] text-muted-foreground">Ditugaskan oleh</span>
+                <span className="truncate font-sans text-sm text-foreground">
+                  {izin.canManageUsers
+                    ? "Kamu sendiri (pemilik usaha)"
+                    : (owner?.name ?? "Pemilik usaha")}
+                  {!izin.canManageUsers && owner?.email && owner.email !== namaUsaha ? (
+                    <span className="ml-1.5 font-label text-[10px] text-muted-foreground">{owner.email}</span>
+                  ) : null}
+                </span>
+              </div>
+            </div>
+            <div className="flex min-w-0 items-center gap-2">
+              <ShieldCheckIcon className="size-4 shrink-0 text-muted-foreground" />
+              <div className="flex min-w-0 flex-col">
+                <span className="font-label text-[10px] text-muted-foreground">Peran kamu</span>
+                <span className="font-sans text-sm text-foreground">{roleLabel(role)}</span>
+              </div>
+            </div>
+            {infoToko ? (
+              <span className="font-sans text-xs text-muted-foreground">{infoToko}</span>
+            ) : null}
+          </div>
+        ) : null}
         {galat ? (
           <p className="border-b bg-amber-50 px-4 py-2.5 font-sans text-xs text-amber-800 sm:px-5 dark:bg-amber-950/40 dark:text-amber-300" role="alert">
             {galat}
@@ -598,7 +718,7 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
           </p>
         ) : null}
         {suksesUndangan ? <p className="border-b bg-emerald-50 px-4 py-2.5 font-sans text-xs text-emerald-700 sm:px-5 dark:bg-emerald-950/40 dark:text-emerald-300">{suksesUndangan}</p> : null}
-        {galatAnggota ? (
+        {galatAnggota && !pinAnggota ? (
           <p className="border-b bg-red-50 px-4 py-2.5 font-sans text-xs text-red-700 sm:px-5 dark:bg-red-950/40 dark:text-red-300" role="alert">
             {galatAnggota}
           </p>
@@ -610,7 +730,7 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
             <thead>
               <tr className="border-b font-label text-xs text-muted-foreground">
                 <th className="px-5 py-2 font-normal">Nama</th>
-                <th className="px-5 py-2 font-normal">Email</th>
+                <th className="px-5 py-2 font-normal">{izin.canManageUsers ? "Email" : "Usaha"}</th>
                 <th className="px-5 py-2 font-normal">Kedudukan</th>
                 <th className="px-5 py-2 font-normal">Status</th>
                 <th className="px-5 py-2 font-normal">Akses</th>
@@ -731,10 +851,10 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
                                   aria-label={`Ya, hapus ${item.name}`}
                                   className="px-2.5 py-1 text-xs"
                                   disabled={menghapusAnggota === item.id}
-                                  onClick={() => void hapusAnggota(item.id)}
+                                  onClick={() => mintaPinHapusAnggota(item)}
                                   type="button"
                                 >
-                                  {menghapusAnggota === item.id ? "Menghapus…" : "Ya, Hapus"}
+                                  Hapus dengan PIN
                                 </ButtonDanger>
                                 <ButtonSecondary
                                   className="px-2.5 py-1 text-xs"
@@ -835,10 +955,46 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
                       ) : null}
                     </Fragment>
                   ))}
-              {session && staf.length === 0 ? (
+              {izin.canManageUsers && session && staf.length === 0 ? (
                 <tr>
                   <td className="px-5 py-4 font-sans text-sm text-muted-foreground" colSpan={kolomAnggota}>
                     Belum ada staf yang terdaftar.
+                  </td>
+                </tr>
+              ) : null}
+              {!izin.canManageUsers
+                ? stafRingkas.map((item) => (
+                    <tr className="border-b font-sans text-sm text-foreground last:border-0" key={item.id}>
+                      <td className="px-5 py-2.5">
+                        <span className="inline-flex items-center gap-1.5">
+                          <UserRoundIcon className="size-3.5 text-muted-foreground" />
+                          {item.name}
+                          {item.is_self ? <span className="font-label text-[10px] text-muted-foreground">(kamu)</span> : null}
+                        </span>
+                      </td>
+                      <td className="px-5 py-2.5 font-label text-xs text-muted-foreground">{namaUsaha}</td>
+                      <td className="px-5 py-2.5">
+                        <span
+                          className={
+                            item.role === "pending"
+                              ? "inline-flex items-center rounded-sm border border-amber-200 bg-amber-50 px-2 py-0.5 font-label text-xs text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300"
+                              : "inline-flex items-center rounded-sm border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-label text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300"
+                          }
+                        >
+                          {item.role === "pending" ? "Menunggu Persetujuan" : "Staf"}
+                        </span>
+                      </td>
+                      <td className={item.is_active ? "px-5 py-2.5 font-label text-xs text-emerald-700 dark:text-emerald-300" : "px-5 py-2.5 font-label text-xs text-muted-foreground"}>
+                        {item.is_active ? "Aktif" : "Nonaktif"}
+                      </td>
+                      <td className="px-5 py-2.5 text-muted-foreground">Operasional harian &amp; tugas agen</td>
+                    </tr>
+                  ))
+                : null}
+              {!izin.canManageUsers && stafLainRingkas.length === 0 ? (
+                <tr>
+                  <td className="px-5 py-4 font-sans text-sm text-muted-foreground" colSpan={kolomAnggota}>
+                    Kamu satu-satunya staf di workspace ini.
                   </td>
                 </tr>
               ) : null}
@@ -938,6 +1094,23 @@ export function Policy({ role, session = null, onLogout, onStoreUpdated }: Polic
           </p>
         ) : null}
       </Card>
+      <ApprovalPinDialog
+        deskripsi={
+          pinAnggota
+            ? `Hapus staf ${pinAnggota.nama} dari workspace. PIN Owner 4 digit diperlukan untuk mengonfirmasi.`
+            : ""
+        }
+        galat={galatPinAnggota ?? (pinAnggota ? galatAnggota : null)}
+        judul="Konfirmasi Hapus Staf"
+        konfirmasiLabel="Hapus Staf"
+        onBatal={() => {
+          setPinAnggota(null);
+          setGalatPinAnggota(null);
+        }}
+        onKonfirmasi={(pin) => void konfirmasiPinAnggota(pin)}
+        proses={menyimpanAnggota || menghapusAnggota !== null}
+        open={pinAnggota !== null}
+      />
     </div>
   );
 }

@@ -58,8 +58,20 @@ type UpdateUserInput struct {
 	Avatar   string
 }
 
+// MemberSummary is the public-safe view of a workspace anggota. It is exposed
+// to every authenticated role (staff included) so staf tahu siapa pemiliknya,
+// tanpa membuka email lengkap, hash sandi, atau PIN approval.
+type MemberSummary struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Role     string `json:"role"`
+	IsActive bool   `json:"is_active"`
+	IsSelf   bool   `json:"is_self"`
+}
+
 type UserService interface {
 	List(ctx context.Context, storeID string) ([]model.User, error)
+	ListMembers(ctx context.Context, storeID, currentUserID string) ([]MemberSummary, error)
 	Get(ctx context.Context, storeID, id string) (model.User, error)
 	Create(ctx context.Context, storeID string, input CreateUserInput) (model.User, error)
 	Update(ctx context.Context, storeID, id string, input UpdateUserInput) (model.User, error)
@@ -77,6 +89,34 @@ func NewUserService(repo repository.UserRepository) UserService {
 
 func (s *userService) List(ctx context.Context, storeID string) ([]model.User, error) {
 	return s.repo.List(ctx, storeID)
+}
+
+// ListMembers mengembalikan anggota workspace dalam bentuk ringkas: pemilik,
+// staf aktif/nonaktif, ditambah akun pemanggil sendiri (agar tetap terbaca
+// meski statusnya masih pending).
+func (s *userService) ListMembers(ctx context.Context, storeID, currentUserID string) ([]MemberSummary, error) {
+	// Ambil data mentah agar akun pemanggil sendiri tetap terlihat walau masih
+	// berstatus pending; visibilitas daftar ringkas diatur khusus di bawah.
+	users, err := s.repo.List(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	members := make([]MemberSummary, 0, len(users))
+	for _, user := range users {
+		// Akun berstatus pending belum punya peran; pemiliknya sendiri tetap
+		// ditampilkan agar staf tahu siapa yang mengelola workspace.
+		if strings.EqualFold(user.Role, "pending") && user.ID != currentUserID {
+			continue
+		}
+		members = append(members, MemberSummary{
+			ID:       user.ID,
+			Name:     user.Name,
+			Role:     user.Role,
+			IsActive: user.IsActive,
+			IsSelf:   user.ID == currentUserID,
+		})
+	}
+	return members, nil
 }
 
 func (s *userService) Get(ctx context.Context, storeID, id string) (model.User, error) {

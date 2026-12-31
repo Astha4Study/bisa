@@ -13,7 +13,15 @@ Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md), sedangkan detail pengem
 
 - Autentikasi email & kata sandi, Google OAuth, sesi bearer token 30 hari, dan logout.
 - Registrasi mandiri untuk owner; staf bergabung lewat undangan email dan persetujuan owner.
+- Antrean persetujuan gabung staf di GUI owner menyegarkan otomatis (polling 15 detik, fokus jendela) dengan badge, banner, dan tombol Tinjau Permintaan.
 - RBAC owner/staff dengan permission tersimpan di database dan penegakan akses di backend.
+- Staf yang mendaftar via link undangan berstatus `pending`: hanya muncul di antrean persetujuan owner, baru masuk tabel anggota setelah disetujui.
+- Tampilan Pengaturan Policy untuk staf menampilkan usaha, peran, dan pemilik yang menugaskan tanpa galat akses daftar anggota.
+- Owner dapat menyetujui/menolak staf tanpa PIN; GUI meminta PIN Owner 4 digit prototipe hanya saat menghapus staf (belum diverifikasi server).
+- Hak Akses & Peran web memuat anggota, undangan, dan antrean gabung lewat satu endpoint; refresh otomatis hanya saat tab aktif setiap 30 detik.
+- Staf melihat nama pemilik usaha dan rekan staf lewat endpoint ringkas hanya-baca `GET /api/v1/members` (tanpa wewenang kelola anggota).
+- Daftar anggota untuk staf menyertakan baris diri sendiri berlabel "(kamu)", sehingga akun yang masih pending pun tetap terlihat.
+- Email anggota tidak ditampilkan ke staf (kolom "—" di web, nama usaha di GUI); hanya pemilik yang melihat email lengkap.
 - Onboarding profil usaha untuk owner serta pengalihan staf ke halaman Tugas Saya.
 - Policy GUI: owner dapat mengubah identitas usaha, mengedit/menghapus staf, dan memutus desktop aktif.
 - Chat Agent dengan streaming SSE via API Golang ke model Kenari, tool calling data lokal, sub-agent, dan riwayat SQLite.
@@ -65,7 +73,7 @@ Berkas `.env` diabaikan Git; jangan pernah meng-commit kredensial. Contoh tersed
 | `IDLE_TIMEOUT` | Tidak | `60s` | Timeout koneksi idle. |
 | `SHUTDOWN_TIMEOUT` | Tidak | `10s` | Batas waktu graceful shutdown. |
 | `BODY_LIMIT_MB` | Tidak | `4` | Batas ukuran body request (MB). |
-| `RATE_LIMIT_MAX` | Tidak | `100` | Jumlah request maksimum per jendela waktu. |
+| `RATE_LIMIT_MAX` | Tidak | `100` | Batas per jendela waktu per sesi bearer tervalidasi; tanpa token atau token tidak valid, dihitung per IP. |
 | `RATE_LIMIT_WINDOW` | Tidak | `1m` | Jendela waktu rate limit. |
 | `SERVE_CLIENT` | Tidak | `true` | Sajikan `client/dist` dari server Go bila tersedia. |
 | `CLIENT_DIST` | Tidak | `./client/dist` | Lokasi hasil build frontend. |

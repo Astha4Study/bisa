@@ -5,6 +5,7 @@ export interface Permissions {
   canApproveGate: boolean;
   canEditPolicy: boolean;
   canManageLocalSources: boolean;
+  canManageUsers: boolean;
   auditScope: 'all' | 'own';
 }
 
@@ -26,6 +27,7 @@ export function permissionsFor(role: PeranAktif): Permissions {
         canApproveGate: true,
         canEditPolicy: true,
         canManageLocalSources: true,
+        canManageUsers: true,
         auditScope: 'all',
       };
     case 'staff':
@@ -33,6 +35,7 @@ export function permissionsFor(role: PeranAktif): Permissions {
         canApproveGate: false,
         canEditPolicy: false,
         canManageLocalSources: false,
+        canManageUsers: false,
         auditScope: 'own',
       };
     case 'guest':
@@ -40,6 +43,7 @@ export function permissionsFor(role: PeranAktif): Permissions {
         canApproveGate: false,
         canEditPolicy: false,
         canManageLocalSources: false,
+        canManageUsers: false,
         auditScope: 'all',
       };
   }

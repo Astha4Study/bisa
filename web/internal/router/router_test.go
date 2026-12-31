@@ -560,6 +560,73 @@ func TestStaffJoinWaitsForOwnerApproval(t *testing.T) {
 	}
 }
 
+func TestMembersSummaryVisibleToStaff(t *testing.T) {
+	app := newTestApp(t)
+	owner := registerOwner(t, app, "budi@example.com")
+	code := createInvite(t, app, owner.Token, "siti@example.com")
+
+	resp, body := doRequest(t, app, http.MethodPost, "/api/v1/auth/register",
+		`{"name":"Siti","email":"siti@example.com","password":"bisa-test-password","role":"staff","invite_code":"`+code+`"}`)
+	if resp.StatusCode != fiber.StatusCreated {
+		t.Fatalf("register staff: want 201, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	var staff sessionPayload
+	if err := json.Unmarshal(body.Data, &staff); err != nil {
+		t.Fatalf("decode register staff: %v", err)
+	}
+
+	_, body = doAuthRequest(t, app, http.MethodGet, "/api/v1/invitations/join-requests", "", owner.Token)
+	var requests []model.StoreJoinRequest
+	if err := json.Unmarshal(body.Data, &requests); err != nil || len(requests) != 1 {
+		t.Fatalf("pending request: want one request, got %d (err=%v)", len(requests), err)
+	}
+	resp, body = doAuthRequest(t, app, http.MethodPost, "/api/v1/invitations/join-requests/"+requests[0].ID+"/approve", "", owner.Token)
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("approve join request: want 200, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+
+	resp, body = doAuthRequest(t, app, http.MethodGet, "/api/v1/members", "", staff.Token)
+	if resp.StatusCode != fiber.StatusOK {
+		t.Fatalf("staff members: want 200, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+	var members []struct {
+		ID       string `json:"id"`
+		Name     string `json:"name"`
+		Role     string `json:"role"`
+		IsActive bool   `json:"is_active"`
+		IsSelf   bool   `json:"is_self"`
+	}
+	if err := json.Unmarshal(body.Data, &members); err != nil {
+		t.Fatalf("decode members: %v", err)
+	}
+	if len(members) != 2 {
+		t.Fatalf("want owner and staff, got %+v", members)
+	}
+	var pemilik, diri bool
+	for _, member := range members {
+		switch member.Role {
+		case "owner":
+			pemilik = member.Name == owner.User.Name
+		case "staff":
+			diri = member.IsSelf && member.Name == "Siti"
+		}
+	}
+	if !pemilik || !diri {
+		t.Fatalf("members summary incomplete: %+v", members)
+	}
+
+	// Staf tetap tidak boleh memakai endpoint kelola anggota.
+	resp, body = doAuthRequest(t, app, http.MethodGet, "/api/v1/users", "", staff.Token)
+	if resp.StatusCode != fiber.StatusForbidden {
+		t.Fatalf("staff list users: want 403, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+
+	resp, body = doAuthRequest(t, app, http.MethodGet, "/api/v1/members", "", "")
+	if resp.StatusCode != fiber.StatusUnauthorized {
+		t.Fatalf("anonymous members: want 401, got %d (%+v)", resp.StatusCode, body.Error)
+	}
+}
+
 func TestInviteRejectsRegisteredEmail(t *testing.T) {
 	app := newTestApp(t)
 	owner := registerOwner(t, app, "budi@example.com")

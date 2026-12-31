@@ -1,17 +1,20 @@
 package router
 
 import (
+	"errors"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/compress"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/helmet"
-	"github.com/gofiber/fiber/v2/middleware/limiter"
 	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/gofiber/fiber/v2/middleware/requestid"
@@ -51,15 +54,27 @@ func New(cfg *config.Config, deps Dependencies) *fiber.App {
 		DisableStartupMessage: cfg.IsProduction(),
 	})
 
-	registerMiddleware(app, cfg)
-	registerAPI(app, cfg, deps)
+	authService := newAuthService(cfg, deps)
+	registerMiddleware(app, cfg, authService)
+	registerAPI(app, cfg, deps, authService)
 	registerClient(app, cfg)
 	app.Use(notFound)
 
 	return app
 }
 
-func registerMiddleware(app *fiber.App, cfg *config.Config) {
+func newAuthService(cfg *config.Config, deps Dependencies) service.AuthService {
+	return service.NewAuthService(
+		deps.Users, deps.Stores, deps.Roles, deps.Invites, deps.Sessions, deps.SessionTTL,
+		service.GoogleOAuthConfig{
+			ClientID:     cfg.GoogleClientID,
+			ClientSecret: cfg.GoogleClientSecret,
+			RedirectURL:  cfg.GoogleRedirectURL,
+		},
+	)
+}
+
+func registerMiddleware(app *fiber.App, cfg *config.Config, authService service.AuthService) {
 	app.Use(requestid.New(requestid.Config{
 		Header:    fiber.HeaderXRequestID,
 		Generator: utils.UUID,
@@ -83,19 +98,10 @@ func registerMiddleware(app *fiber.App, cfg *config.Config) {
 		MaxAge:           3600,
 	}))
 	app.Use(compress.New())
-	app.Use(limiter.New(limiter.Config{
-		Max:        cfg.RateLimitMax,
-		Expiration: cfg.RateLimitWindow,
-		Next: func(c *fiber.Ctx) bool {
-			return c.Path() == "/health" || c.Path() == "/ready"
-		},
-		LimitReached: func(c *fiber.Ctx) error {
-			return response.Fail(c, fiber.StatusTooManyRequests, "RATE_LIMITED", "too many requests, please try again later")
-		},
-	}))
+	app.Use(newRateLimitMiddleware(cfg, authService))
 }
 
-func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies) {
+func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies, authService service.AuthService) {
 	healthHandler := handler.NewHealthHandler()
 	app.Get("/health", healthHandler.Liveness)
 	app.Get("/ready", healthHandler.Readiness)
@@ -105,20 +111,13 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies) {
 	userService := service.NewUserService(deps.Users)
 	userHandler := handler.NewUserHandler(userService, v, deps.DefaultStoreID)
 
-	authService := service.NewAuthService(
-		deps.Users, deps.Stores, deps.Roles, deps.Invites, deps.Sessions, deps.SessionTTL,
-		service.GoogleOAuthConfig{
-			ClientID:     cfg.GoogleClientID,
-			ClientSecret: cfg.GoogleClientSecret,
-			RedirectURL:  cfg.GoogleRedirectURL,
-		},
-	)
 	authHandler := handler.NewAuthHandler(authService, v, handler.GoogleOAuthOptions{
 		ClientID:    cfg.GoogleClientID,
 		RedirectURL: cfg.GoogleRedirectURL,
 		FrontendURL: cfg.FrontendURL,
 	})
 	joinRequestHandler := handler.NewJoinRequestHandler(authService)
+	accessSummaryHandler := handler.NewAccessSummaryHandler(userService, deps.Invites, authService)
 
 	storeService := service.NewStoreService(deps.Stores)
 	storeHandler := handler.NewStoreHandler(storeService, v)
@@ -147,6 +146,13 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies) {
 	invitations.Get("/join-requests", joinRequestHandler.ListPending)
 	invitations.Post("/join-requests/:id/approve", joinRequestHandler.Approve)
 	invitations.Post("/join-requests/:id/reject", joinRequestHandler.Reject)
+
+	// Ringkasan anggota hanya-baca untuk semua peran login (staf dapat melihat
+	// pemilik dan rekan staf tanpa wewenang kelola user).
+	api.Get("/members", middleware.Auth(authService), userHandler.ListMembers)
+	// Satu request untuk kartu Hak Akses & Peran (anggota + undangan + antrean
+	// gabung) agar polling dashboard tidak menghabiskan rate limit.
+	api.Get("/access-summary", middleware.Auth(authService), accessSummaryHandler.Summary)
 
 	users := api.Group("/users", middleware.Auth(authService), middleware.RequirePermission("user.manage"))
 	users.Get("", userHandler.List)
@@ -210,4 +216,90 @@ func registerClient(app *fiber.App, cfg *config.Config) {
 
 func notFound(c *fiber.Ctx) error {
 	return response.Fail(c, fiber.StatusNotFound, "NOT_FOUND", "route not found")
+}
+
+// bearerTokenFromHeader extracts the token from an "Authorization: Bearer <token>"
+// header. It returns an error for missing or malformed headers.
+func bearerTokenFromHeader(header string) (string, error) {
+	header = strings.TrimSpace(header)
+	parts := strings.SplitN(header, " ", 2)
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		return "", errors.New("malformed authorization header")
+	}
+	token := strings.TrimSpace(parts[1])
+	if token == "" {
+		return "", errors.New("empty bearer token")
+	}
+	return token, nil
+}
+
+// newRateLimitMiddleware builds the global rate limiter. Valid bearer sessions
+// get an independent bucket; missing, malformed, or invalid tokens fall back to
+// the client IP so an arbitrary Authorization header cannot evade the limit.
+//
+// Hitungan disimpan di sini (mutex + peta sederhana) alih-alih memakai Storage
+// bawaan fiber, karena limiter bawaan hanya meng-update storage lewat goroutine
+// `manager.set`: burst paralel bisa membaca counter lama dan lolos dari batas.
+func newRateLimitMiddleware(cfg *config.Config, auth service.AuthService) fiber.Handler {
+	maxHits := cfg.RateLimitMax
+	if maxHits <= 0 {
+		maxHits = 100
+	}
+	window := cfg.RateLimitWindow
+	if window <= 0 {
+		window = time.Minute
+	}
+
+	var mu sync.Mutex
+	counters := make(map[string]rateLimitHit)
+	terakhirBersih := time.Now()
+
+	return func(c *fiber.Ctx) error {
+		if c.Path() == "/health" || c.Path() == "/ready" {
+			return c.Next()
+		}
+
+		token, err := bearerTokenFromHeader(c.Get(fiber.HeaderAuthorization))
+		key := "ip:" + c.IP()
+		if err == nil {
+			if principal, authErr := auth.Authenticate(c.UserContext(), token); authErr == nil {
+				key = "session:" + principal.SessionID
+				middleware.SetPrincipal(c, principal)
+			}
+		}
+
+		now := time.Now()
+		mu.Lock()
+		if now.Sub(terakhirBersih) > window {
+			for k, hit := range counters {
+				if now.After(hit.exp) {
+					delete(counters, k)
+				}
+			}
+			terakhirBersih = now
+		}
+		hit, ok := counters[key]
+		if !ok || now.After(hit.exp) {
+			hit = rateLimitHit{exp: now.Add(window)}
+		}
+		hit.count++
+		counters[key] = hit
+		sisa := maxHits - hit.count
+		retrySetelah := time.Until(hit.exp)
+		mu.Unlock()
+
+		c.Set("X-RateLimit-Limit", strconv.Itoa(maxHits))
+		if sisa < 0 {
+			c.Set("X-RateLimit-Remaining", "0")
+			c.Set(fiber.HeaderRetryAfter, strconv.Itoa(int(math.Ceil(retrySetelah.Seconds()))))
+			return response.Fail(c, fiber.StatusTooManyRequests, "RATE_LIMITED", "too many requests, please try again later")
+		}
+		c.Set("X-RateLimit-Remaining", strconv.Itoa(sisa))
+		return c.Next()
+	}
+}
+
+type rateLimitHit struct {
+	count int
+	exp   time.Time
 }
