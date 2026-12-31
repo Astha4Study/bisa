@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/Tauri-v2-FFC131?style=for-the-badge&logo=tauri&logoColor=black" alt="Tauri">
   <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL">
   <img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite">
-  <img src="https://img.shields.io/badge/License-Belum%20ditetapkan-lightgrey?style=for-the-badge" alt="License">
+  <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License">
 </p>
 
 ---
@@ -274,6 +274,6 @@ Nilai password dan akun dapat diubah lewat `SEED_PASSWORD`, `SEED_EMAIL`, `SEED_
 
 ## License & Acknowledgments
 
-**License:** Repositori ini belum memiliki berkas `LICENSE`, sehingga ketentuan lisensi belum ditetapkan secara resmi. Hubungi pemilik repositori sebelum menggunakan, menyalin, atau mendistribusikan kode.
+**License:** Proyek ini dirilis di bawah lisensi **MIT** — bebas digunakan, dimodifikasi, dan didistribusikan dengan tetap menyertakan pemberitahuan hak cipta. Lihat berkas [`LICENSE`](LICENSE) untuk detail lengkapnya.
 
 **Acknowledgments:** Terima kasih kepada proyek dan layanan open source yang dipakai, antara lain Go, Fiber, pgx, go-playground/validator, React, TanStack Router, Rsbuild/Rspack, Tailwind CSS, Base UI, shadcn/ui, Recharts, GSAP, lucide-react, next-themes, Tauri, Rust, rusqlite, calamine, Vite, Vitest, Biome, Fontsource (Plus Jakarta Sans, Rubik, Geist Mono), serta layanan Google OAuth, Kenari AI, Resend, dan PostgreSQL/Neon.
