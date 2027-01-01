@@ -1,5 +1,5 @@
 import { Download, Monitor, Play, Pointer, ShieldCheck, Zap } from "lucide-react";
-import CtaIllustration from "@/assets/illustration/illustration-CTA.png";
+import CtaScene from "@/components/cta-scene";
 import { ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
 import { grid } from "@/lib/grid";
 
@@ -24,7 +24,7 @@ export default function CTASection({ variant = "landing" }: CTASectionProps) {
     <section id="unduh" style={grid} className={`scroll-mt-16 ${variant === "download" ? "py-16 lg:py-20" : "py-14 lg:py-16"}`}>
       <div className="mx-auto max-w-7xl px-5 lg:px-6">
         <div className="relative isolate min-h-126 overflow-hidden rounded-3xl border border-border bg-card shadow-sm lg:min-h-166">
-          <img src={CtaIllustration} alt="" aria-hidden="true" width={2636} height={1472} className="pointer-events-none absolute inset-0 -z-10 size-full object-cover object-[70%_100%] [image-rendering:pixelated]" />
+          <CtaScene />
 
           <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 px-5 pt-10 text-center sm:px-8 sm:pt-12">
             <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-1.5 font-label text-xs text-blue-700 dark:text-blue-300 shadow-sm">

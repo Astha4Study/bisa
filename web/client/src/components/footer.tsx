@@ -2,6 +2,7 @@ import { Download, ShieldCheck } from 'lucide-react';
 import { Logo } from '@/components/icon';
 import { Link } from '@/components/link';
 import { ButtonPrimary } from '@/components/pixel-button';
+import { ThemeSwitcher } from '@/components/theme-switcher';
 
 const navGroups = [
   {
@@ -105,10 +106,13 @@ export default function Footer() {
             </span>
           </div>
 
-          <ButtonPrimary className="shrink-0 gap-2" to="/download">
-            <Download className="size-4 shrink-0" aria-hidden="true" />
-            <span className="whitespace-nowrap">Download BISA (.exe)</span>
-          </ButtonPrimary>
+          <div className="flex shrink-0 items-center gap-2">
+            <ThemeSwitcher />
+            <ButtonPrimary className="shrink-0 gap-2" to="/download">
+              <Download className="size-4 shrink-0" aria-hidden="true" />
+              <span className="whitespace-nowrap">Download BISA (.exe)</span>
+            </ButtonPrimary>
+          </div>
         </div>
       </div>
     </footer>
