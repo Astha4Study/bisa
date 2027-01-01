@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 )
 
 type ModelLimit struct {
@@ -80,12 +81,7 @@ func tokenMessages(msgs []chatMessage) int {
 	return total
 }
 
-// pangkasRiwayat membuang pesan terlama sambil menjaga pasangan tool call/result.
-func pangkasRiwayat(msgs []chatMessage, capTokens int, compactAt, compactTarget int) []chatMessage {
-	if len(msgs) == 0 {
-		return msgs
-	}
-	// jangan memisahkan tool result dari assistant tool_calls sebelumnya
+func kelompokkanPesan(msgs []chatMessage) [][]chatMessage {
 	groups := [][]chatMessage{}
 	for i := 0; i < len(msgs); i++ {
 		if msgs[i].Role == "assistant" && len(msgs[i].ToolCalls) > 0 {
@@ -99,13 +95,23 @@ func pangkasRiwayat(msgs []chatMessage, capTokens int, compactAt, compactTarget 
 			groups = append(groups, []chatMessage{msgs[i]})
 		}
 	}
-	build := func(gs [][]chatMessage) []chatMessage {
-		out := []chatMessage{}
-		for _, g := range gs {
-			out = append(out, g...)
-		}
-		return out
+	return groups
+}
+
+func ratakanGrup(gs [][]chatMessage) []chatMessage {
+	out := []chatMessage{}
+	for _, g := range gs {
+		out = append(out, g...)
 	}
+	return out
+}
+
+// pangkasRiwayat membuang pesan terlama sambil menjaga pasangan tool call/result.
+func pangkasRiwayat(msgs []chatMessage, capTokens int, compactAt, compactTarget int) []chatMessage {
+	if len(msgs) == 0 {
+		return msgs
+	}
+	groups := kelompokkanPesan(msgs)
 	total := tokenMessages(msgs)
 	target := capTokens
 	if total > compactAt {
@@ -119,7 +125,139 @@ func pangkasRiwayat(msgs []chatMessage, capTokens int, compactAt, compactTarget 
 		groups = groups[1:]
 		total -= tokenMessages(removed)
 	}
-	return build(groups)
+	return ratakanGrup(groups)
+}
+
+func potongKontenToken(content string, maxTokens int) string {
+	if maxTokens < 32 {
+		maxTokens = 32
+	}
+	maxBytes := maxTokens * 4
+	if len(content) <= maxBytes {
+		return content
+	}
+	cut := maxBytes
+	for cut > 0 && !utf8.RuneStart(content[cut]) {
+		cut--
+	}
+	return content[:cut] + "\n...[dipadatkan otomatis]"
+}
+
+// autoCompactMessages memadatkan percakapan sebelum dikirim ke provider.
+// Dipicu otomatis saat token melewati CompactAt (atau target InputBudget),
+// mempertahankan system prompt, pertanyaan user aktif, dan pasangan tool call/result.
+func autoCompactMessages(messages []chatMessage, budget ContextBudget, force bool) ([]chatMessage, bool) {
+	if len(messages) <= 1 {
+		return messages, false
+	}
+	awal := tokenMessages(messages)
+	total := awal
+	trigger := budget.CompactAt
+	if budget.InputBudget > 0 && budget.InputBudget < trigger {
+		trigger = budget.InputBudget
+	}
+	if trigger <= 0 {
+		trigger = 64000
+	}
+	if !force && total <= trigger {
+		return messages, false
+	}
+	target := budget.CompactTarget
+	if target <= 0 || target >= trigger {
+		target = trigger / 2
+	}
+	if target < 32 {
+		target = 32
+	}
+	if force && total <= target {
+		// estimasi bisa lebih kecil dari tokenizer asli; paksa turunkan lagi.
+		target = total / 2
+		if target < 32 {
+			target = 32
+		}
+	}
+
+	system := messages[0]
+	body := messages[1:]
+	lastUser := -1
+	for i := len(body) - 1; i >= 0; i-- {
+		if body[i].Role == "user" {
+			lastUser = i
+			break
+		}
+	}
+	var older, current []chatMessage
+	if lastUser > 0 {
+		older = body[:lastUser]
+		current = body[lastUser:]
+	} else {
+		current = body
+	}
+
+	// 1) Buang riwayat lama sebelum pertanyaan aktif, kelompok tertua dulu.
+	groups := kelompokkanPesan(older)
+	for len(groups) > 0 && total > target {
+		total -= tokenMessages(groups[0])
+		groups = groups[1:]
+	}
+	older = ratakanGrup(groups)
+
+	// 2) Jika masih besar, buang putaran tool lama di giliran aktif (sisakan terbaru).
+	for total > target {
+		cgs := kelompokkanPesan(current)
+		toolGroups := 0
+		for _, g := range cgs {
+			if len(g) > 0 && g[0].Role == "assistant" && len(g[0].ToolCalls) > 0 {
+				toolGroups++
+			}
+		}
+		if toolGroups <= 1 {
+			break
+		}
+		dropIdx := -1
+		for i, g := range cgs {
+			if len(g) > 0 && g[0].Role == "assistant" && len(g[0].ToolCalls) > 0 {
+				dropIdx = i
+				break
+			}
+		}
+		if dropIdx < 0 {
+			break
+		}
+		total -= tokenMessages(cgs[dropIdx])
+		cgs = append(cgs[:dropIdx], cgs[dropIdx+1:]...)
+		current = ratakanGrup(cgs)
+	}
+
+	// 3) Masih besar: potong isi hasil tool secara proporsional (tetap valid berpasangan).
+	toolIdx := []int{}
+	nonTool := tokenMessages([]chatMessage{system}) + tokenMessages(older)
+	for i, m := range current {
+		if m.Role == "tool" {
+			toolIdx = append(toolIdx, i)
+		} else {
+			nonTool += tokenMessages([]chatMessage{m})
+		}
+	}
+	if len(toolIdx) > 0 && total > target {
+		allowance := target - nonTool
+		if allowance < 32*len(toolIdx) {
+			allowance = 32 * len(toolIdx)
+		}
+		per := allowance / len(toolIdx)
+		currentCopy := append([]chatMessage(nil), current...)
+		for _, idx := range toolIdx {
+			currentCopy[idx].Content = potongKontenToken(currentCopy[idx].Content, per)
+		}
+		current = currentCopy
+	}
+
+	out := make([]chatMessage, 0, 1+len(older)+len(current))
+	out = append(out, system)
+	out = append(out, older...)
+	out = append(out, current...)
+	changed := len(out) != len(messages) || tokenMessages(out) < awal
+	return out, changed
 }
 
 type ToolResultStore struct {

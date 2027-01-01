@@ -17,5 +17,26 @@ func dataToolDefinitions() []map[string]any {
 		{"type": "function", "function": map[string]any{"name": "check_low_stock", "description": "Mencari produk dengan stok di bawah stok minimum.", "parameters": map[string]any{"type": "object", "properties": map[string]any{"file": fileParam, "stock_column": str("Kolom stok saat ini"), "min_column": str("Kolom stok minimum")}, "required": []string{"file", "stock_column", "min_column"}}}},
 		{"type": "function", "function": map[string]any{"name": "list_receivables", "description": "Menampilkan piutang belum lunas dan hari terlambat.", "parameters": map[string]any{"type": "object", "properties": map[string]any{"file": fileParam, "due_column": str("Kolom jatuh tempo"), "amount_column": str("Kolom jumlah"), "paid_column": str("Kolom status")}, "required": []string{"file", "due_column", "amount_column"}}}},
 		{"type": "function", "function": map[string]any{"name": "search_data", "description": "Mencari kata atau nilai di semua kolom dan sheet.", "parameters": map[string]any{"type": "object", "properties": map[string]any{"file": fileParam, "query": str("Kata yang dicari")}, "required": []string{"file", "query"}}}},
+		{"type": "function", "function": map[string]any{
+			"name":        "whatsapp_drafts",
+			"description": "Menyiapkan draf pesan WhatsApp dari data pelanggan yang memiliki nomor WA/HP. WAJIB dipanggil saat pengguna meminta kirim, broadcast, atau pengingat WhatsApp. Membaca file CSV/XLSX/ODS, mencari kolom nomor otomatis, dan mengembalikan maksimal 10 baris berisi nama, nomor 62xxxx, pesan, dan tautan wa.me. Jika tidak ada nomor valid, tool mengembalikan status no_number; sampaikan apa adanya ke pengguna tanpa mengarang nomor.",
+			"parameters": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"file":          fileParam,
+					"nomor_column":  str("Nama kolom nomor WA/HP opsional; dideteksi otomatis bila kosong"),
+					"nama_column":   str("Nama kolom nama penerima opsional; dideteksi otomatis bila kosong"),
+					"pesan_column":  str("Nama kolom yang berisi isi pesan opsional"),
+					"template":      str("Template pesan, placeholder {nama} dan {nama_kolom}, mis. Halo {nama}, tagihan {tagihan} belum dibayar."),
+					"filter_column": str("Nama kolom untuk menyaring baris, mis. status"),
+					"filter_value":  str("Nilai filter yang dicocokkan, mis. belum"),
+					"sort_column":   str("Nama kolom untuk mengurutkan baris, mis. sisa_utang"),
+					"sort_order":    str("Arah urutan: desc (terbesar dulu) atau asc"),
+					"limit":         num("Jumlah penerima, default 10, maksimal 10"),
+					"sheet":         str("Nama sheet opsional untuk Excel/ODS"),
+				},
+				"required": []string{"file"},
+			},
+		}},
 	}
 }

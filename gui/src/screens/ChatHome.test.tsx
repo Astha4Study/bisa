@@ -60,6 +60,63 @@ describe('ChatHome k3', () => {
     expect(screen.getByRole('button', { name: /^kirim$/i })).toBeInTheDocument();
   });
 
+  it('panel sub-agent terbuka saat stream berjalan dan otomatis terlipat setelah selesai', async () => {
+    const encoder = new TextEncoder();
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/api/v1/chat/stream')) {
+          return new Response(
+            new ReadableStream<Uint8Array>({
+              start(c) {
+                controller = c;
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+          );
+        }
+        return new Response('{}', { status: 404 });
+      }),
+    );
+    const user = userEvent.setup();
+    render(<ChatHome />);
+    await user.type(
+      screen.getByPlaceholderText('Tanya tentang penjualan atau stok...'),
+      'cek utang',
+    );
+    await user.click(screen.getByRole('button', { name: /^kirim$/i }));
+
+    controller.enqueue(
+      encoder.encode(
+        'data: {"type":"agent_status","id":"c1","agent":"Pemindai File","tool":"list_files","status":"berjalan"}\n\n',
+      ),
+    );
+    const toggle = await screen.findByRole('button', { name: /Pemindai File • 1 tool call/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('list_files')).toBeInTheDocument();
+    expect(screen.getByText('Berjalan')).toBeInTheDocument();
+
+    controller.enqueue(
+      encoder.encode(
+        'data: {"type":"agent_status","id":"c1","agent":"Pemindai File","tool":"list_files","status":"selesai"}\n\n' +
+          'data: {"type":"done","content":"Selesai cek utang.","tools_called":["list_files"]}\n\n',
+      ),
+    );
+    controller.close();
+    expect(await screen.findByText('Selesai cek utang.')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /Pemindai File • 1 tool call/ }),
+      ).toHaveAttribute('aria-expanded', 'false'),
+    );
+    expect(screen.queryByText('list_files')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Pemindai File • 1 tool call/ }));
+    expect(screen.getByText('list_files')).toBeInTheDocument();
+  });
+
   it('menampilkan trace tool dan daftar file human-readable dari list_files', async () => {
     sseEvents = [
       '{"type":"agent_status","id":"c1","agent":"Pengumpul Data","tool":"list_files","tujuan":"folder_sumber/","status":"berjalan"}',
@@ -77,6 +134,127 @@ describe('ChatHome k3', () => {
     expect(screen.getByText('penjualan.csv')).toBeInTheDocument();
     expect(screen.getByText('produk_stok.csv')).toBeInTheDocument();
     expect(screen.getByText(/51,5 KB/)).toBeInTheDocument();
+  });
+
+  it('menampilkan kartu WhatsApp dari event done', async () => {
+    sseEvents = [
+      JSON.stringify({
+        type: 'done',
+        content: 'Draf WhatsApp siap.',
+        tools_called: ['whatsapp_drafts'],
+        whatsapp: {
+          status: 'ok',
+          file: 'piutang.csv',
+          total: 1,
+          shown: 1,
+          total_amount: 850000,
+          rows: [
+            {
+              nama: 'Ibu Sari',
+              nomor: '6281234567890',
+              referensi: 'INV-204',
+              pesan: 'Halo Ibu Sari, tagihan belum dibayar.',
+              url: 'https://wa.me/6281234567890?text=Halo%20Ibu%20Sari%2C%20tagihan%20belum%20dibayar.',
+            },
+          ],
+        },
+      }),
+    ];
+    const user = userEvent.setup();
+    render(<ChatHome />);
+    await user.type(
+      screen.getByPlaceholderText('Tanya tentang penjualan atau stok...'),
+      'kirim whatsapp ke ibu sari',
+    );
+    await user.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText('Persetujuan Kirim WhatsApp')).toBeInTheDocument();
+    expect(screen.getAllByText('Ibu Sari').length).toBeGreaterThan(0);
+    expect(screen.getByText('1 Pelanggan • Total Rp 850.000')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /setujui & kirim \(1\)/i })).toHaveAttribute(
+      'href',
+      'https://wa.me/6281234567890?text=Halo%20Ibu%20Sari%2C%20tagihan%20belum%20dibayar.',
+    );
+  });
+
+  it('tidak menampilkan kartu daftar file saat list_files hanya dipakai sebelum analisis lain', async () => {
+    sseEvents = [
+      '{"type":"agent_status","id":"c1","agent":"Pemindai File","tool":"list_files","tujuan":"folder_sumber/","status":"selesai","hasil":"[{\\"name\\":\\"Catatan_Utang_2027_isi.xlsx\\",\\"size\\":10700}]"}',
+      '{"type":"agent_status","id":"c2","agent":"Analis Data","tool":"aggregate_data","status":"selesai"}',
+      '{"type":"done","content":"Siti adalah yang utangnya paling banyak.","tools_called":["list_files","aggregate_data"]}',
+    ];
+    const user = userEvent.setup();
+    render(<ChatHome />);
+    await user.type(
+      screen.getByPlaceholderText('Tanya tentang penjualan atau stok...'),
+      'yang utang paling banyak siapa',
+    );
+    await user.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText(/Siti adalah yang utangnya paling banyak/)).toBeInTheDocument();
+    expect(screen.queryByText('Tersedia 1 file')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Semuanya siap dibaca/)).not.toBeInTheDocument();
+  });
+
+  it('menampilkan ringkasan sub-agent selesai beserta durasi', async () => {
+    sseEvents = [
+      '{"type":"agent_status","id":"c1","agent":"Pengumpul Data","tool":"read_rows","status":"selesai"}',
+      '{"type":"agent_status","id":"c2","agent":"Penyusun Aksi","tool":"susun_aksi","status":"selesai"}',
+      '{"type":"done","content":"Selesai menganalisis.","tools_called":["read_rows","susun_aksi"]}',
+    ];
+    const user = userEvent.setup();
+    render(<ChatHome />);
+    await user.type(
+      screen.getByPlaceholderText('Tanya tentang penjualan atau stok...'),
+      'cek faktur',
+    );
+    await user.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText(/2 Sub-Agent selesai dalam \d+\.\d dtk/)).toBeInTheDocument();
+  });
+
+  it('tombol salin, ulangi, suka, dan tidak suka berfungsi', async () => {
+    const tulis = vi.fn().mockResolvedValue(undefined);
+    const bodyStream: unknown[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/api/v1/chat/stream')) {
+        bodyStream.push(JSON.parse(String(init?.body ?? '{}')));
+        return new Response(
+          'data: {"type":"delta","content":"balasan dari model"}\n\n' +
+            'data: {"type":"done","content":"balasan dari model","tools_called":[]}\n\n',
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: tulis },
+      configurable: true,
+    });
+    render(<ChatHome />);
+    await user.type(
+      screen.getByPlaceholderText('Tanya tentang penjualan atau stok...'),
+      'halo',
+    );
+    await user.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText('balasan dari model')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /salin/i }));
+    expect(tulis).toHaveBeenCalledWith('balasan dari model');
+    expect(screen.getByText(/tersalin/i)).toBeInTheDocument();
+
+    const suka = screen.getByRole('button', { name: /^suka$/i });
+    const tidakSuka = screen.getByRole('button', { name: /tidak suka/i });
+    await user.click(suka);
+    expect(suka).toHaveAttribute('aria-pressed', 'true');
+    await user.click(tidakSuka);
+    expect(tidakSuka).toHaveAttribute('aria-pressed', 'true');
+    expect(suka).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(screen.getByRole('button', { name: /ulangi/i }));
+    await waitFor(() => expect(bodyStream).toHaveLength(2));
+    const body = bodyStream[1] as { messages?: { content: string }[] };
+    expect(body.messages?.[body.messages.length - 1]?.content).toBe('halo');
   });
 
   it('tombol Hentikan menghentikan request', async () => {
@@ -224,6 +402,135 @@ describe('ChatHome riwayat sqlite/localStorage', () => {
     vi.unstubAllGlobals();
     localStorage.removeItem('bisa.chat.1');
     localStorage.removeItem('bisa.chat.history');
+  });
+
+  it('menyimpan like dan dislike pesan asisten ke penyimpanan percakapan', async () => {
+    sseEvents = [
+      '{"type":"delta","content":"balasan dari model"}',
+      '{"type":"done","content":"balasan dari model","tools_called":[]}',
+    ];
+    vi.stubGlobal('fetch', mockFetch());
+    localStorage.setItem(
+      'bisa.chat.1',
+      JSON.stringify([
+        { role: 'user', content: 'halo lama' },
+        { role: 'assistant', content: 'balasan lama' },
+      ]),
+    );
+    const user = userEvent.setup();
+    render(<ChatHome conversationId="1" />);
+    expect(await screen.findByText('balasan lama')).toBeInTheDocument();
+    await user.type(
+      screen.getByPlaceholderText('Tanya tentang penjualan atau stok...'),
+      'halo',
+    );
+    await user.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText('balasan dari model')).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: /^suka$/i }).at(-1)!);
+    await waitFor(() => {
+      const rows = JSON.parse(localStorage.getItem('bisa.chat.1') ?? '[]') as {
+        role: string;
+        feedback?: string;
+      }[];
+      const asisten = rows.filter((r) => r.role === 'assistant');
+      expect(asisten[asisten.length - 1]?.feedback).toBe('like');
+    });
+    await user.click(screen.getAllByRole('button', { name: /tidak suka/i }).at(-1)!);
+    await waitFor(() => {
+      const rows = JSON.parse(localStorage.getItem('bisa.chat.1') ?? '[]') as {
+        role: string;
+        feedback?: string;
+      }[];
+      const asisten = rows.filter((r) => r.role === 'assistant');
+      expect(asisten[asisten.length - 1]?.feedback).toBe('dislike');
+    });
+  });
+
+  it('memulihkan kartu WhatsApp dari metadata riwayat tersimpan', async () => {
+    const whatsapp = {
+      status: 'ok',
+      total: 1,
+      shown: 1,
+      total_amount: 850000,
+      rows: [
+        {
+          nama: 'Ibu Sari',
+          nomor: '6281234567890',
+          referensi: 'INV-204',
+          pesan: 'Halo Ibu Sari, tagihan belum dibayar.',
+          url: 'https://wa.me/6281234567890?text=Halo',
+        },
+      ],
+    };
+    localStorage.setItem(
+      'bisa.chat.1',
+      JSON.stringify([
+        { role: 'user', content: 'kirim whatsapp' },
+        {
+          role: 'assistant',
+          content: 'Berikut 1 draf pesan WhatsApp yang siap dikirim.',
+          metadata: JSON.stringify({ whatsapp }),
+        },
+      ]),
+    );
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
+    render(<ChatHome conversationId="1" />);
+    expect(await screen.findByText('Persetujuan Kirim WhatsApp')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /kirim whatsapp/i })).toHaveAttribute(
+      'href',
+      'https://wa.me/6281234567890?text=Halo%20Ibu%20Sari%2C%20tagihan%20belum%20dibayar.',
+    );
+  });
+
+  it('menyimpan payload WhatsApp sebagai metadata pesan asisten', async () => {
+    sseEvents = [
+      JSON.stringify({
+        type: 'done',
+        content: 'Berikut 1 draf pesan WhatsApp yang siap dikirim.',
+        tools_called: ['whatsapp_drafts'],
+        whatsapp: {
+          status: 'ok',
+          total: 1,
+          shown: 1,
+          rows: [
+            {
+              nama: 'Ibu Sari',
+              nomor: '6281234567890',
+              pesan: 'Halo Ibu Sari',
+              url: 'https://wa.me/6281234567890?text=Halo%20Ibu%20Sari',
+            },
+          ],
+        },
+      }),
+    ];
+    vi.stubGlobal('fetch', mockFetch());
+    localStorage.setItem(
+      'bisa.chat.1',
+      JSON.stringify([
+        { role: 'user', content: 'halo lama' },
+        { role: 'assistant', content: 'balasan lama' },
+      ]),
+    );
+    const user = userEvent.setup();
+    render(<ChatHome conversationId="1" />);
+    expect(await screen.findByText('balasan lama')).toBeInTheDocument();
+    await user.type(
+      screen.getByPlaceholderText('Tanya tentang penjualan atau stok...'),
+      'kirim wa',
+    );
+    await user.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText('Persetujuan Kirim WhatsApp')).toBeInTheDocument();
+    await waitFor(() => {
+      const rows = JSON.parse(localStorage.getItem('bisa.chat.1') ?? '[]') as {
+        role: string;
+        metadata?: string;
+      }[];
+      const asisten = rows.filter((r) => r.role === 'assistant');
+      const meta = JSON.parse(asisten[asisten.length - 1]?.metadata ?? '{}') as {
+        whatsapp?: { status?: string };
+      };
+      expect(meta.whatsapp?.status).toBe('ok');
+    });
   });
 
   it('memuat riwayat percakapan tersimpan saat halaman dibuka', async () => {

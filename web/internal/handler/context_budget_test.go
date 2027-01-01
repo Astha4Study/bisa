@@ -24,6 +24,97 @@ func TestHitungAnggaran(t *testing.T) {
 	}
 }
 
+func TestAutoCompactOtomatisSaatMelewatiAmbang(t *testing.T) {
+	budget := ContextBudget{
+		ContextWindow: 1000, OutputReserve: 100, Margin: 50,
+		InputBudget: 850, CompactAt: 600, CompactTarget: 350,
+	}
+	msgs := []chatMessage{
+		{Role: "system", Content: strings.Repeat("s", 200)},
+		{Role: "user", Content: strings.Repeat("u", 400)},
+		{Role: "assistant", Content: strings.Repeat("a", 400)},
+		{Role: "user", Content: strings.Repeat("b", 400)},
+		{Role: "assistant", Content: strings.Repeat("c", 400)},
+		{Role: "user", Content: "cek data terbaru"},
+		{Role: "assistant", ToolCalls: []toolCall{{ID: "t1", Function: toolFunction{Name: "read_rows", Arguments: "{}"}}}},
+		{Role: "tool", ToolCallID: "t1", Content: strings.Repeat("x", 1600)},
+	}
+	totalAwal := tokenMessages(msgs)
+	if totalAwal <= budget.CompactAt {
+		t.Fatalf("fixture harus melewati ambang: total=%d ambang=%d", totalAwal, budget.CompactAt)
+	}
+	out, compacted := autoCompactMessages(msgs, budget, false)
+	if !compacted {
+		t.Fatal("kompaksi otomatis harus terpicu saat token melewati CompactAt")
+	}
+	if got := tokenMessages(out); got > budget.CompactTarget+40 {
+		t.Fatalf("setelah kompaksi token = %d, mau <= target %d", got, budget.CompactTarget)
+	}
+	if out[0].Role != "system" || out[0].Content != msgs[0].Content {
+		t.Fatal("system prompt harus dipertahankan")
+	}
+	adaUserTerbaru := false
+	for _, m := range out {
+		if m.Role == "user" && m.Content == "cek data terbaru" {
+			adaUserTerbaru = true
+		}
+	}
+	if !adaUserTerbaru {
+		t.Fatalf("pesan user terbaru tidak boleh ikut terbuang: %+v", out)
+	}
+	for i, m := range out {
+		if m.Role == "tool" && (i == 0 || out[i-1].Role != "assistant" || len(out[i-1].ToolCalls) == 0) {
+			t.Fatalf("pasangan tool call/result rusak: %+v", out)
+		}
+	}
+}
+
+func TestAutoCompactTidakJalanDiBawahAmbang(t *testing.T) {
+	budget := ContextBudget{InputBudget: 850, CompactAt: 600, CompactTarget: 350}
+	msgs := []chatMessage{
+		{Role: "system", Content: "sys"},
+		{Role: "user", Content: "halo"},
+		{Role: "assistant", Content: "hai"},
+	}
+	out, compacted := autoCompactMessages(msgs, budget, false)
+	if compacted || len(out) != len(msgs) {
+		t.Fatalf("di bawah ambang tidak boleh dikompaksi: compacted=%v len=%d", compacted, len(out))
+	}
+}
+
+func TestAutoCompactPaksaSaatOverflowTetapDiBawahInputBudget(t *testing.T) {
+	budget := ContextBudget{ContextWindow: 1000, OutputReserve: 100, InputBudget: 850, CompactAt: 600, CompactTarget: 350}
+	msgs := []chatMessage{
+		{Role: "system", Content: strings.Repeat("s", 200)},
+		{Role: "user", Content: "pertanyaan sekarang"},
+		{Role: "assistant", ToolCalls: []toolCall{{ID: "a", Function: toolFunction{Name: "preview_rows", Arguments: "{}"}}}},
+		{Role: "tool", ToolCallID: "a", Content: strings.Repeat("A", 2000)},
+		{Role: "assistant", ToolCalls: []toolCall{{ID: "b", Function: toolFunction{Name: "preview_rows", Arguments: "{}"}}}},
+		{Role: "tool", ToolCallID: "b", Content: strings.Repeat("B", 2000)},
+	}
+	out, compacted := autoCompactMessages(msgs, budget, true)
+	if !compacted {
+		t.Fatal("force compaction harus jalan")
+	}
+	if got := tokenMessages(out); got > budget.InputBudget {
+		t.Fatalf("token setelah force compaction = %d, masih di atas InputBudget %d", got, budget.InputBudget)
+	}
+	adaPertanyaan := false
+	for _, m := range out {
+		if m.Role == "user" && m.Content == "pertanyaan sekarang" {
+			adaPertanyaan = true
+		}
+	}
+	if !adaPertanyaan {
+		t.Fatal("pertanyaan user aktif harus dipertahankan")
+	}
+	for i, m := range out {
+		if m.Role == "tool" && (i == 0 || out[i-1].Role != "assistant" || len(out[i-1].ToolCalls) == 0) {
+			t.Fatalf("pasangan tool call/result rusak: %+v", out)
+		}
+	}
+}
+
 func TestPangkasRiwayatMenjagaPasanganTool(t *testing.T) {
 	msgs := []chatMessage{
 		{Role: "user", Content: strings.Repeat("a", 400)},

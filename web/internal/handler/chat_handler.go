@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -19,7 +21,7 @@ import (
 	"bisa/pkg/response"
 )
 
-const agenUtamaPrompt = "Kamu Agen Utama BISA, ambassador platform BISA, asisten usaha untuk UMKM (analisis penjualan, stok, piutang, dan tindakan usaha). Bersikap ramah, profesional, dan ringkas. Jawab dalam bahasa pengguna, selalu bahasa Indonesia untuk jawaban akhir. Jawab langsung untuk sapaan, pertanyaan umum, atau pertanyaan tentang platform BISA; jelaskan BISA sebagai platform asisten usaha UMKM bila ditanya. Jika pertanyaan butuh data usaha: bila folder sumber berisi file, JANGAN panggil kumpulkan_data; panggil list_files sekali jika nama file belum tahu, lalu langsung panggil tool data yang tepat (untuk terbesar/terbanyak/tertinggi pakai aggregate_data dengan op=sum, order=desc, limit=5). Jangan panggil inspect_file atau preview_rows berulang jika nama file dan kolom sudah jelas. Setelah hasil tool cukup, langsung tulis jawaban akhir dan JANGAN panggil tool lagi. Panggil susun_aksi hanya jika pengguna meminta draf atau tindakan; jika butuh data, kumpulkan dulu lalu tunggu hasilnya. Jika permintaan tidak jelas, tanyakan satu hal. Jangan mengarang data atau angka; jika data tidak tersedia, katakan dengan jelas."
+const agenUtamaPrompt = "Kamu Agen Utama BISA, ambassador platform BISA, asisten usaha untuk UMKM (analisis penjualan, stok, piutang, dan tindakan usaha). Bersikap ramah, profesional, dan ringkas. Jawab dalam bahasa pengguna, selalu bahasa Indonesia untuk jawaban akhir. Jawab langsung untuk sapaan, pertanyaan umum, atau pertanyaan tentang platform BISA; jelaskan BISA sebagai platform asisten usaha UMKM bila ditanya. Jika pertanyaan butuh data usaha: bila folder sumber berisi file, JANGAN panggil kumpulkan_data; panggil list_files sekali jika nama file belum tahu, lalu langsung panggil tool data yang tepat (untuk terbesar/terbanyak/tertinggi pakai aggregate_data dengan op=sum, order=desc, limit=5). Jangan panggil inspect_file atau preview_rows berulang jika nama file dan kolom sudah jelas. Setelah hasil tool cukup, langsung tulis jawaban akhir dan JANGAN panggil tool lagi. Panggil susun_aksi hanya jika pengguna meminta draf atau tindakan; jika butuh data, kumpulkan dulu lalu tunggu hasilnya. Jika pengguna meminta kirim/broadcast/pengingat WhatsApp (termasuk minta template WhatsApp), WAJIB panggil whatsapp_drafts dengan file data pelanggan dan template pesan seperti \"Halo {nama}, izin mengingatkan sisa utang Anda sebesar Rp{sisa utang} yang belum lunas. Terima kasih.\"; tool mengembalikan tautan wa.me untuk nomor yang ada di data (maksimal 10 baris) dan GUI menampilkan tombol Kirim WhatsApp. Jangan mengarang nomor atau tautan WhatsApp. Jika hasil whatsapp_drafts berstatus no_number atau no_rows, jelaskan kepada pengguna bahwa nomor/data WhatsApp tidak ditemukan dan sarankan perbaiki kolom nomor di data. JANGAN menuliskan daftar tautan wa.me, daftar tombol, atau template panjang di jawaban akhir karena aplikasi merender kartu WhatsApp otomatis; cukup satu kalimat pengantar singkat. Jika permintaan tidak jelas, tanyakan satu hal. Jangan mengarang data atau angka; jika data tidak tersedia, katakan dengan jelas."
 
 // AIGateway resolves active provider credentials and records call telemetry.
 type AIGateway interface {
@@ -107,6 +109,7 @@ type chatData struct {
 	SubAgents     []subAgentResult `json:"sub_agents,omitempty"`
 	NeedsApproval bool             `json:"needs_approval,omitempty"`
 	ActionLabel   string           `json:"action_label,omitempty"`
+	WhatsApp      map[string]any   `json:"whatsapp,omitempty"`
 	ToolsCalled   []string         `json:"tools_called,omitempty"`
 }
 
@@ -188,6 +191,7 @@ func (h *ChatHandler) Chat(c *fiber.Ctx) error {
 		SubAgents:     res.subAgents,
 		NeedsApproval: res.needsApproval,
 		ActionLabel:   res.actionLabel,
+		WhatsApp:      res.whatsapp,
 		ToolsCalled:   res.toolsCalled,
 	})
 }
@@ -223,7 +227,7 @@ func (h *ChatHandler) ChatStream(c *fiber.Ctx) error {
 		}
 		res := h.runAgent(ctx, model, req, emit)
 		mu.Lock()
-		_ = tulisSSE(w, map[string]any{
+		done := map[string]any{
 			"type":           "done",
 			"content":        res.reply,
 			"model":          model,
@@ -232,7 +236,11 @@ func (h *ChatHandler) ChatStream(c *fiber.Ctx) error {
 			"tools_called":   res.toolsCalled,
 			"context_tokens": res.contextTokens,
 			"context_limit":  res.contextLimit,
-		})
+		}
+		if res.whatsapp != nil {
+			done["whatsapp"] = res.whatsapp
+		}
+		_ = tulisSSE(w, done)
 		mu.Unlock()
 	})
 	return nil
@@ -243,6 +251,7 @@ type agentResult struct {
 	subAgents     []subAgentResult
 	needsApproval bool
 	actionLabel   string
+	whatsapp      map[string]any
 	toolsCalled   []string
 	contextTokens int
 	contextLimit  int
@@ -283,8 +292,9 @@ func (h *ChatHandler) runAgent(
 		"list_files": true, "inspect_file": true, "detect_header": true, "preview_rows": true,
 		"read_rows": true, "profile_data": true, "filter_rows": true, "aggregate_data": true,
 		"join_tables": true, "check_low_stock": true, "list_receivables": true, "search_data": true,
-		"read_header": true,
+		"read_header": true, "whatsapp_drafts": true,
 	}
+	touchedFiles := make([]string, 0, 8)
 	maxRounds := 8
 
 	for round := 0; round < maxRounds; round++ {
@@ -295,15 +305,21 @@ func (h *ChatHandler) runAgent(
 			emit(map[string]any{"type": "delta", "content": res.reply})
 			return res
 		}
+		// Auto compaction: padatkan otomatis sebelum request melewati ambang context.
+		if padat, compacted := autoCompactMessages(messages, budget, false); compacted {
+			messages = padat
+			emit(map[string]any{"type": "status", "stage": "kompaksi", "status": "selesai", "context_tokens": tokenMessages(messages)})
+		}
 		emit(map[string]any{"type": "status", "stage": "agen_utama", "status": "berjalan", "putaran": round + 1})
 		var out llmResponse
 		for percobaan := 0; percobaan < 2; percobaan++ {
 			out = h.callProviderWithTools(ctx, storeID, req.StoreName, model, messages, tools)
-			if out.Err != nil && percobaan == 0 && strings.Contains(strings.ToLower(out.Err.Error()), "context") {
-				// context overflow: padatkan riwayat lalu coba ulang sekali
-				sisa := messages[1:]
-				padat := pangkasRiwayat(sisa, budget.CompactTarget, budget.CompactAt, budget.CompactTarget)
-				messages = append([]chatMessage{{Role: "system", Content: systemContent}}, padat...)
+			if out.Err != nil && percobaan == 0 && isContextOverflowError(out.Err) {
+				// context overflow: padatkan paksa lalu coba ulang sekali
+				if padat, compacted := autoCompactMessages(messages, budget, true); compacted {
+					messages = padat
+					emit(map[string]any{"type": "status", "stage": "kompaksi", "status": "selesai", "context_tokens": tokenMessages(messages)})
+				}
 				continue
 			}
 			if out.Err == nil || ctx.Err() != nil {
@@ -324,6 +340,8 @@ func (h *ChatHandler) runAgent(
 		}
 		if len(out.ToolCalls) == 0 {
 			res.reply = strings.TrimSpace(out.Content)
+			h.lengkapiWhatsApp(toolbox, storeID, userMsg, touchedFiles, &res)
+			ringkasJawabanWhatsApp(&res)
 			emit(map[string]any{"type": "status", "stage": "agen_utama", "status": "selesai"})
 			if res.reply != "" {
 				emit(map[string]any{"type": "delta", "content": res.reply})
@@ -348,7 +366,9 @@ func (h *ChatHandler) runAgent(
 		// Jalankan tool call pada respons ini secara paralel.
 		results := make([]string, len(out.ToolCalls))
 		toolNames := make([]string, len(out.ToolCalls))
+		toolFiles := make([]string, len(out.ToolCalls))
 		subResults := make([]subAgentResult, len(out.ToolCalls))
+		whatsappResults := make([]map[string]any, len(out.ToolCalls))
 		var wg sync.WaitGroup
 		for i, call := range out.ToolCalls {
 			wg.Add(1)
@@ -357,11 +377,11 @@ func (h *ChatHandler) runAgent(
 				name := tc.Function.Name
 				args := parseArgs(tc.Function.Arguments)
 				toolNames[idx] = name
-				displayName := "Pengumpul Data"
-				if name == "susun_aksi" {
-					displayName = "Penyusun Aksi"
-				}
+				displayName := subAgentNameForTool(name)
 				tujuan := args["tujuan"]
+				if tujuan == "" {
+					tujuan = defaultTujuanTool(name, tc.Function.Arguments)
+				}
 				emit(map[string]any{
 					"type":   "agent_status",
 					"id":     tc.ID,
@@ -379,6 +399,12 @@ func (h *ChatHandler) runAgent(
 					_ = json.Unmarshal([]byte(tc.Function.Arguments), &argMap)
 					if argMap == nil {
 						argMap = map[string]any{}
+					}
+					if name == "whatsapp_drafts" {
+						terapkanIntentWhatsApp(argMap, userMsg)
+					}
+					if f, ok := argMap["file"].(string); ok {
+						toolFiles[idx] = f
 					}
 					if len(req.Folders) == 0 {
 						hasil = "TOOL_ERROR: belum ada folder sumber yang dipilih di Sumber Database & Folder Lokal"
@@ -407,6 +433,12 @@ func (h *ChatHandler) runAgent(
 				if err != nil {
 					hasil = "TOOL_ERROR: " + err.Error()
 				}
+				if name == "whatsapp_drafts" && err == nil {
+					var wa map[string]any
+					if json.Unmarshal([]byte(hasil), &wa) == nil && wa["status"] != nil {
+						whatsappResults[idx] = wa
+					}
+				}
 				results[idx] = hasil
 				status := "selesai"
 				if err != nil {
@@ -426,8 +458,26 @@ func (h *ChatHandler) runAgent(
 		}
 		wg.Wait()
 		for i := range out.ToolCalls {
+			if toolFiles[i] != "" {
+				touchedFiles = append(touchedFiles, toolFiles[i])
+			}
+			if toolNames[i] == "list_files" {
+				var daftar []struct {
+					Name string `json:"name"`
+				}
+				if json.Unmarshal([]byte(results[i]), &daftar) == nil {
+					for _, item := range daftar {
+						if item.Name != "" {
+							touchedFiles = append(touchedFiles, item.Name)
+						}
+					}
+				}
+			}
 			res.toolsCalled = append(res.toolsCalled, toolNames[i])
 			res.subAgents = append(res.subAgents, subResults[i])
+			if whatsappResults[i] != nil {
+				res.whatsapp = whatsappResults[i]
+			}
 			if toolNames[i] == "susun_aksi" {
 				res.needsApproval = true
 				res.actionLabel = "Setujui Draf Aksi"
@@ -446,8 +496,200 @@ func (h *ChatHandler) runAgent(
 	}
 
 	res.reply = "Maaf, proses berpikir terlalu panjang. Silakan persempit pertanyaan Anda."
+	h.lengkapiWhatsApp(toolbox, storeID, userMsg, touchedFiles, &res)
+	ringkasJawabanWhatsApp(&res)
 	emit(map[string]any{"type": "delta", "content": res.reply})
 	return res
+}
+
+func jumlahPenerimaWA(v any) int {
+	switch rows := v.(type) {
+	case []map[string]any:
+		return len(rows)
+	case []any:
+		return len(rows)
+	}
+	return 0
+}
+
+// ringkasJawabanWhatsApp mencegah jawaban akhir berisi daftar tautan/tombol
+// yang berantakan; GUI sudah merender kartu WhatsApp yang rapi.
+func ringkasJawabanWhatsApp(res *agentResult) {
+	if res.whatsapp == nil {
+		return
+	}
+	status, _ := res.whatsapp["status"].(string)
+	switch status {
+	case "ok":
+		n := jumlahPenerimaWA(res.whatsapp["rows"])
+		if n == 0 {
+			if shown, ok := res.whatsapp["shown"].(float64); ok {
+				n = int(shown)
+			} else if shown, ok := res.whatsapp["shown"].(int); ok {
+				n = shown
+			}
+		}
+		if n == 1 {
+			nama := ""
+			if rows, ok := res.whatsapp["rows"].([]map[string]any); ok && len(rows) > 0 {
+				nama, _ = rows[0]["nama"].(string)
+			}
+			if nama != "" {
+				res.reply = fmt.Sprintf("Berikut draf pesan WhatsApp untuk %s. Tinjau atau edit pesan di kartu, lalu klik tombol Kirim WhatsApp.", nama)
+				return
+			}
+		}
+		res.reply = fmt.Sprintf("Berikut %d draf pesan WhatsApp yang siap dikirim. Tinjau atau edit pesan di kartu, lalu klik tombol Kirim WhatsApp.", n)
+	case "no_number":
+		res.reply = "Nomor WhatsApp tidak ditemukan di data. Pastikan kolom nomor WA/HP berisi nomor aktif (contoh 0812xxxx atau +62812xxxx), lalu coba lagi."
+	case "no_rows":
+		res.reply = "Tidak ada baris data penerima yang cocok untuk dikirimi pesan WhatsApp."
+	}
+}
+
+func isContextOverflowError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	for _, key := range []string{
+		"context", "too many token", "token limit", "prompt is too long",
+		"request too large", "reduce the length", "length exceeded", "413",
+	} {
+		if strings.Contains(msg, key) {
+			return true
+		}
+	}
+	return false
+}
+
+func wantsWhatsAppIntent(text string) bool {
+	t := strings.ToLower(text)
+	if strings.Contains(t, "whatsapp") || strings.Contains(t, "broadcast") ||
+		strings.Contains(t, "pengingat") || strings.Contains(t, "mengingatkan") {
+		return true
+	}
+	if strings.Contains(t, " wa ") || strings.HasPrefix(t, "wa ") || strings.HasSuffix(t, " wa") {
+		return true
+	}
+	return strings.Contains(t, "kirim") && strings.Contains(t, "pesan")
+}
+
+var angkaPenerimaWA = regexp.MustCompile(`(?i)(\d+)\s*(?:aja|saja|orang|penerima|pelanggan)`)
+
+// intentWhatsApp membaca permintaan pengguna untuk menentukan urutan dan
+// jumlah penerima: "utang paling banyak 1 aja" -> urut terbesar, ambil 1.
+func intentWhatsApp(userMsg string) (urut string, limit int) {
+	t := strings.ToLower(userMsg)
+	if strings.Contains(t, "paling banyak") || strings.Contains(t, "terbesar") ||
+		strings.Contains(t, "tertinggi") || strings.Contains(t, "terlilit") ||
+		strings.Contains(t, "top ") {
+		urut = "desc"
+	}
+	if m := angkaPenerimaWA.FindStringSubmatch(t); len(m) == 2 {
+		if n, err := strconv.Atoi(m[1]); err == nil && n > 0 {
+			limit = n
+		}
+	} else if strings.Contains(t, "satu aja") || strings.Contains(t, "satu saja") ||
+		strings.Contains(t, "1 aja") || strings.Contains(t, "1 saja") {
+		limit = 1
+	}
+	if limit <= 0 {
+		limit = 10
+	}
+	if limit > 10 {
+		limit = 10
+	}
+	return urut, limit
+}
+
+// terapkanIntentWhatsApp memaksa argumen whatsapp_drafts mengikuti intent
+// pengguna walau model lupa mengisi sort/limit.
+func terapkanIntentWhatsApp(args map[string]any, userMsg string) {
+	urut, limit := intentWhatsApp(userMsg)
+	if urut != "" {
+		args["sort_order"] = urut
+		if _, ok := args["sort_column"]; !ok {
+			args["sort_column"] = ""
+		}
+	}
+	if limit > 0 {
+		args["limit"] = float64(limit)
+	}
+}
+
+// lengkapiWhatsApp adalah jaring pengaman: jika pengguna meminta WhatsApp tetapi
+// model lupa memanggil tool whatsapp_drafts, server tetap menyiapkan draf dari
+// file data yang sudah disentuh (atau daftar file di folder sumber).
+func (h *ChatHandler) lengkapiWhatsApp(
+	toolbox *datatools.Toolbox,
+	storeID, userMsg string,
+	files []string,
+	res *agentResult,
+) {
+	if res.whatsapp != nil || !wantsWhatsAppIntent(userMsg) {
+		return
+	}
+	seen := map[string]bool{}
+	candidates := make([]string, 0, len(files)+4)
+	add := func(f string) {
+		f = strings.TrimSpace(f)
+		if f == "" || seen[f] {
+			return
+		}
+		seen[f] = true
+		candidates = append(candidates, f)
+	}
+	for i := len(files) - 1; i >= 0; i-- {
+		add(files[i])
+	}
+	if list, err := toolbox.Execute(storeID, "list_files", map[string]any{}); err == nil {
+		if b, e := json.Marshal(list); e == nil {
+			var arr []struct {
+				Name string `json:"name"`
+			}
+			if json.Unmarshal(b, &arr) == nil {
+				for _, item := range arr {
+					add(item.Name)
+				}
+			}
+		}
+	}
+	urut, limit := intentWhatsApp(userMsg)
+	var tanpaNomor map[string]any
+	for _, file := range candidates {
+		// Coba batasi ke status "Belum Lunas" lebih dulu; jika kolom/status tidak ada, pakai semua baris.
+		if wa, err := toolbox.WhatsAppDrafts(storeID, file, "", "", "", "", "", "status", "Belum Lunas", "", urut, limit); err == nil {
+			if wa["status"] == "ok" {
+				res.whatsapp = wa
+				return
+			}
+			if wa["status"] == "no_number" {
+				if matched, _ := wa["matched"].(int); matched > 0 {
+					if tanpaNomor == nil {
+						tanpaNomor = wa
+					}
+					continue
+				}
+			}
+		}
+		wa, err := toolbox.WhatsAppDrafts(storeID, file, "", "", "", "", "", "", "", "", urut, limit)
+		if err != nil {
+			continue
+		}
+		switch wa["status"] {
+		case "ok":
+			res.whatsapp = wa
+			return
+		case "no_number":
+			if tanpaNomor == nil {
+				tanpaNomor = wa
+			}
+		}
+	}
+	if tanpaNomor != nil {
+		res.whatsapp = tanpaNomor
+	}
 }
 
 func parseArgs(raw string) map[string]string {
@@ -466,6 +708,49 @@ func parseArgs(raw string) map[string]string {
 		out["data_pendukung"] = raw
 	}
 	return out
+}
+
+// subAgentNameForTool memberi identitas sub-agent sesuai peran tugasnya agar
+// GUI bisa menampilkan ringkasan beberapa sub-agent paralel, bukan satu agen.
+func defaultTujuanTool(name, rawArgs string) string {
+	var argMap map[string]any
+	_ = json.Unmarshal([]byte(rawArgs), &argMap)
+	file, _ := argMap["file"].(string)
+	switch name {
+	case "whatsapp_drafts":
+		if file != "" {
+			return "Siapkan draf WhatsApp dari " + file
+		}
+		return "Siapkan draf WhatsApp"
+	case "aggregate_data":
+		if file != "" {
+			return "Hitung agregasi " + file
+		}
+		return "Hitung agregasi data"
+	case "list_files":
+		return "Pindai daftar file sumber"
+	case "preview_rows", "read_rows", "inspect_file", "read_header", "detect_header", "profile_data":
+		if file != "" {
+			return "Periksa " + file
+		}
+		return "Periksa struktur data"
+	case "susun_aksi":
+		return "Susun draf aksi"
+	default:
+		if file != "" {
+			return file
+		}
+		return name
+	}
+}
+
+func subAgentNameForTool(tool string) string {
+	switch tool {
+	case "susun_aksi", "whatsapp_drafts", "draft_message", "propose_update", "execute_action":
+		return "Penyusun Aksi"
+	default:
+		return "Pengumpul Data"
+	}
 }
 
 func (h *ChatHandler) jalankanTool(

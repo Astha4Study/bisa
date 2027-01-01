@@ -392,6 +392,7 @@ export type ChatStreamEvent =
       intent?: string;
       needs_approval?: boolean;
       action_label?: string;
+      whatsapp?: import("@/components/WhatsAppCard").WhatsAppPayload;
       tools_called?: string[];
       context_tokens?: number;
       context_limit?: number;

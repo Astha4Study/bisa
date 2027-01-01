@@ -152,3 +152,10 @@
 - Stream SSE Chat Agent memakai WRITE_TIMEOUT default 150s; watchdog GUI 120s dan timeout agen 110s agar jawaban panjang tidak terputus.
 - Deskripsi tool data dan system prompt Agen Utama diperjelas: langsung aggregate_data untuk ranking, jawab setelah data cukup, ramah sebagai ambassador BISA.
 - Tool agregasi/profile/filter kini membaca file XLSX/ODS juga, bukan hanya CSV, sehingga tidak memicu putaran tool berulang.
+- Chat GUI merender tabel markdown rapi (scroll horizontal, perataan kolom), blockquote, garis pemisah, coret, dan tautan aman.
+- Chat WhatsApp: maks 10 penerima, urut & limit dari permintaan (mis. utang terbesar 1), placeholder template terisi, kartu dari metadata.
+- Auto compaction log/riwayat chat otomatis saat token mendekati batas 128k, menjaga system prompt, pertanyaan aktif, dan pasangan tool.
+- Chat GUI ala k7: panel sub-agent terbuka saat stream berjalan, terlipat otomatis setelah selesai (bisa dibuka manual); kartu WhatsApp ringkas.
+- Agen Utama rencanakan tool lalu delegasi ke 1-2 sub-agent (Pengumpul Data, Penyusun Aksi), ambil hasil, susun jawaban; tanpa tool tidak spawn.
+- Chat GUI hanya punya satu area scroll thread (tanpa scrollbar ganda) dan auto-scroll berhenti saat pengguna menggulir ke atas.
+- Balasan agen punya tombol Salin, Ulangi, Suka, Tidak suka; like/dislike tersimpan di kolom feedback SQLite chat_messages.

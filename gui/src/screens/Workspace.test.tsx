@@ -42,6 +42,16 @@ describe('Workspace (shell ala Docker)', () => {
     expect(screen.getByText(/agen berjalan/i)).toBeInTheDocument();
   });
 
+  it('halaman chat hanya memakai thread sebagai satu-satunya area scroll', () => {
+    render(<Workspace role="owner" namaUsaha="Warung Bakso Berkah" />);
+    const main = document.querySelector('main');
+    expect(main?.className).toContain('overflow-hidden');
+    expect(main?.className).not.toContain('overflow-y-auto');
+    const thread = document.getElementById('chat-thread');
+    expect(thread?.className).toContain('overflow-y-auto');
+    expect(thread?.className).toContain('overflow-x-hidden');
+  });
+
   it('memanggil onLogin saat tombol Masuk diklik', async () => {
     const user = userEvent.setup();
     const onLogin = vi.fn();

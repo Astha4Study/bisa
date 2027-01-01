@@ -79,8 +79,8 @@ export function AppShell({ role, namaUsaha, namaPengguna, emailPengguna, avatarP
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background">
-      <div className="flex min-h-0 flex-1">
+    <div className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-background">
+      <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
         {drawerOpen ? <button aria-label="Tutup panel menu" className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={() => setDrawerOpen(false)} type="button" /> : null}
 
         {/* Sidebar setinggi layar, jadi garisnya lurus sampai atas */}
@@ -199,7 +199,7 @@ export function AppShell({ role, namaUsaha, namaPengguna, emailPengguna, avatarP
           </div>
         </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-card px-2.5" data-tauri-drag-region>
             <button aria-controls="app-sidebar" aria-expanded={drawerOpen} aria-label="Buka menu" className={cn(tombolKotak, "lg:hidden")} onClick={() => setDrawerOpen(true)} type="button">
               <MenuIcon className="size-4" />
@@ -260,7 +260,7 @@ export function AppShell({ role, namaUsaha, namaPengguna, emailPengguna, avatarP
             </div>
           </header>
 
-          <main className="bg-grid min-h-0 flex-1 overflow-y-auto">{children}</main>
+          <main className={cn("bg-grid min-h-0 min-w-0 flex-1", diChat ? "overflow-hidden" : "overflow-y-auto")}>{children}</main>
         </div>
       </div>
 

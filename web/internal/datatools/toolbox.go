@@ -203,6 +203,21 @@ func (t *Toolbox) Execute(storeID, name string, args map[string]any) (any, error
 		return t.ExportReport(storeID, str(args, "output"), str(args, "format"), rows)
 	case "draft_message":
 		return t.DraftMessage(str(args, "message_type"), str(args, "recipient"), str(args, "context")), nil
+	case "whatsapp_drafts":
+		return t.WhatsAppDrafts(
+			storeID,
+			str(args, "file"),
+			str(args, "sheet"),
+			str(args, "nomor_column"),
+			str(args, "nama_column"),
+			str(args, "pesan_column"),
+			str(args, "template"),
+			str(args, "filter_column"),
+			str(args, "filter_value"),
+			str(args, "sort_column"),
+			str(args, "sort_order"),
+			intAt(args, "limit", 10),
+		)
 	case "propose_update":
 		changes, _ := args["changes"].(map[string]string)
 		return t.ProposeUpdate(storeID, str(args, "file"), str(args, "key_column"), str(args, "key_value"), changes)

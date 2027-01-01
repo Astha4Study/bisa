@@ -3,12 +3,17 @@ package handler
 import (
 	"bytes"
 	"context"
-	"os"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -286,6 +291,621 @@ func TestLocalToolListFiles(t *testing.T) {
 	}
 	if !strings.Contains(body.Data.Reply, "penjualan.csv") {
 		t.Fatalf("jawaban tidak menyebut file: %q", body.Data.Reply)
+	}
+}
+
+func TestChatStreamWhatsAppDrafts(t *testing.T) {
+	dir := t.TempDir()
+	csv := "pelanggan,no_wa,tagihan,status\nIbu Sari,0812-3456-7890,850000,belum\nPak Budi,+62 812 9999 8888,500000,belum\n"
+	if err := os.WriteFile(filepath.Join(dir, "piutang.csv"), []byte(csv), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []struct {
+				Role string `json:"role"`
+			} `json:"messages"`
+			Tools []map[string]any `json:"tools"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		hasTool := false
+		for _, m := range req.Messages {
+			if m.Role == "tool" {
+				hasTool = true
+			}
+		}
+		var msg map[string]any
+		if len(req.Tools) > 0 && !hasTool {
+			msg = toolCallMessage("wa1", "whatsapp_drafts", `{"file":"piutang.csv","template":"Halo {nama}, tagihan {tagihan} belum dibayar.","filter_column":"status","filter_value":"belum"}`)
+		} else {
+			msg = map[string]any{"role": "assistant", "content": "Draf WhatsApp siap dikirim."}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []map[string]any{{"message": msg}}})
+	}))
+	defer upstream.Close()
+
+	h := NewChatHandler("test-key", upstream.URL, "kenari-free", []string{"kenari-free"})
+	raw, _ := json.Marshal(map[string]any{
+		"mode":     "agen",
+		"folders":  []string{dir},
+		"messages": []map[string]string{{"role": "user", "content": "kirim pengingat whatsapp ke pelanggan yang belum bayar"}},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/chat/stream", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := newChatApp(h).Test(req, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	body := string(b)
+	if !strings.Contains(body, `"type":"done"`) {
+		t.Fatalf("SSE tidak lengkap: %s", body)
+	}
+	if !strings.Contains(body, `"whatsapp"`) || !strings.Contains(body, `"status":"ok"`) {
+		t.Fatalf("event done harus memuat draf WhatsApp: %s", body)
+	}
+	if !strings.Contains(body, "https://wa.me/6281234567890?text=") {
+		t.Fatalf("tautan wa.me nomor 62 tidak ditemukan: %s", body)
+	}
+	if strings.Contains(body, "Ibu Sari, tagihan {tagihan}") {
+		t.Fatalf("template belum diisi: %s", body)
+	}
+}
+
+func TestChatStreamWhatsAppFallbackSaatModelTidakPanggilTool(t *testing.T) {
+	dir := t.TempDir()
+	csv := "Pemberi Utang,No. WhatsApp (contoh),Jumlah Utang (Rp),Total Dibayar,Sisa Utang,Status\n" +
+		"Siti,0812-3456-7890,1000000,150000,850000,Belum Lunas\n" +
+		"Budi,+62 812 9999 8888,500000,500000,0,Lunas\n" +
+		"Tanpa Nomor,,200000,0,200000,Belum Lunas\n"
+	if err := os.WriteFile(filepath.Join(dir, "Catatan_Utang_2027_isi.csv"), []byte(csv), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []struct {
+				Role    string `json:"role"`
+				Content string `json:"content"`
+			} `json:"messages"`
+			Tools []map[string]any `json:"tools"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		hasTool := false
+		for _, m := range req.Messages {
+			if m.Role == "tool" {
+				hasTool = true
+			}
+		}
+		var msg map[string]any
+		// Model hanya membaca file, tidak memanggil whatsapp_drafts.
+		if len(req.Tools) > 0 && !hasTool {
+			msg = toolCallMessage("p1", "preview_rows", `{"file":"Catatan_Utang_2027_isi.csv","limit":3}`)
+		} else {
+			msg = map[string]any{"role": "assistant", "content": "Berikut tombol-tombol siap kirim. Klik salah satu tautan di bawah ini: https://wa.me/6281234567890 Siti (Utang: Rp850000)"}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []map[string]any{{"message": msg}}})
+	}))
+	defer upstream.Close()
+
+	h := NewChatHandler("test-key", upstream.URL, "kenari-free", []string{"kenari-free"})
+	raw, _ := json.Marshal(map[string]any{
+		"mode":     "agen",
+		"folders":  []string{dir},
+		"messages": []map[string]string{{"role": "user", "content": "berikan template whatsapp untuk mengingatkan utang pelanggan"}},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/chat/stream", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := newChatApp(h).Test(req, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	body := string(b)
+	if !strings.Contains(body, `"whatsapp"`) || !strings.Contains(body, `"status":"ok"`) {
+		t.Fatalf("fallback harus mengirim draf WhatsApp ke GUI walau model tidak memanggil tool: %s", body)
+	}
+	if !strings.Contains(body, `"nama":"Siti"`) || !strings.Contains(body, `https://wa.me/6281234567890?text=`) {
+		t.Fatalf("draf harus memakai nama & nomor dari data: %s", body)
+	}
+	if !strings.Contains(body, "850000") {
+		t.Fatalf("template harus terisi sisa utang: %s", body)
+	}
+	if !strings.Contains(body, `"missing_number":1`) {
+		t.Fatalf("baris tanpa nomor harus dihitung: %s", body)
+	}
+	if !strings.Contains(body, `"total_amount":850000`) {
+		t.Fatalf("total sisa utang penerima valid harus dikirim ke GUI: %s", body)
+	}
+	if strings.Contains(body, "Klik salah satu tautan") || strings.Contains(body, "Berikut tombol-tombol") {
+		t.Fatalf("jawaban teks berisi daftar tautan/tombol harus diganti ringkasan bersih: %s", body)
+	}
+	if !strings.Contains(body, "Kirim WhatsApp") {
+		t.Fatalf("jawaban akhir harus mengarahkan ke tombol kartu WhatsApp: %s", body)
+	}
+}
+
+func TestChatStreamAutoCompactTidakMengirimRequestOverflow(t *testing.T) {
+	t.Setenv("AI_CONTEXT_WINDOW", "10000")
+	t.Setenv("AI_OUTPUT_TOKENS", "1000")
+	dir := t.TempDir()
+	var b strings.Builder
+	b.WriteString("id,nama,keterangan\n")
+	for i := 0; i < 60; i++ {
+		b.WriteString(fmt.Sprintf("%d,Pelanggan %d,%s\n", i, i, strings.Repeat("data panjang ", 16)))
+	}
+	if err := os.WriteFile(filepath.Join(dir, "besar.csv"), []byte(b.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	const window = 10000
+	const outputReserve = 1000
+	margin := int(0.05 * float64(window))
+	inputBudget := window - outputReserve - margin // 8500
+
+	sawOverflow := false
+	requestCount := 0
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []chatMessage   `json:"messages"`
+			Tools    json.RawMessage `json:"tools"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		estimasi := tokenMessages(req.Messages) + estimateTokens(string(req.Tools))
+		if estimasi > inputBudget {
+			sawOverflow = true
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"error": map[string]any{"message": "This model's maximum context length is 10000 tokens"},
+			})
+			return
+		}
+		requestCount++
+		var msg map[string]any
+		if requestCount <= 4 {
+			msg = toolCallMessage(fmt.Sprintf("r%d", requestCount), "read_rows", `{"file":"besar.csv","offset":0,"limit":50}`)
+		} else {
+			msg = map[string]any{"role": "assistant", "content": "Selesai cek data."}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []map[string]any{{"message": msg}}})
+	}))
+	defer upstream.Close()
+
+	h := NewChatHandler("test-key", upstream.URL, "kenari-free", []string{"kenari-free"})
+	raw, _ := json.Marshal(map[string]any{
+		"mode":     "agen",
+		"folders":  []string{dir},
+		"messages": []map[string]string{{"role": "user", "content": "baca data besar berulang"}},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/chat/stream", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := newChatApp(h).Test(req, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	bodyBytes, _ := io.ReadAll(resp.Body)
+	body := string(bodyBytes)
+	if sawOverflow {
+		t.Fatalf("auto compaction harus terpicu sebelum request melewati %d token", inputBudget)
+	}
+	if strings.Contains(body, `"type":"error"`) {
+		t.Fatalf("stream tidak boleh error karena context overflow: %s", body)
+	}
+	if !strings.Contains(body, "Selesai cek data.") {
+		t.Fatalf("jawaban akhir tidak ditemukan: %s", body)
+	}
+}
+
+func TestChatStreamWhatsAppTanpaNomor(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "pelanggan.csv"), []byte("pelanggan,tagihan\nIbu Sari,850000\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []struct {
+				Role string `json:"role"`
+			} `json:"messages"`
+			Tools []map[string]any `json:"tools"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		hasTool := false
+		for _, m := range req.Messages {
+			if m.Role == "tool" {
+				hasTool = true
+			}
+		}
+		var msg map[string]any
+		if len(req.Tools) > 0 && !hasTool {
+			msg = toolCallMessage("wa2", "whatsapp_drafts", `{"file":"pelanggan.csv","template":"Halo {nama}"}`)
+		} else {
+			msg = map[string]any{"role": "assistant", "content": "Nomor WhatsApp tidak ditemukan di data."}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []map[string]any{{"message": msg}}})
+	}))
+	defer upstream.Close()
+
+	h := NewChatHandler("test-key", upstream.URL, "kenari-free", []string{"kenari-free"})
+	raw, _ := json.Marshal(map[string]any{
+		"mode":     "agen",
+		"folders":  []string{dir},
+		"messages": []map[string]string{{"role": "user", "content": "kirim whatsapp ke pelanggan"}},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/chat/stream", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := newChatApp(h).Test(req, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	body := string(b)
+	if !strings.Contains(body, `"status":"no_number"`) {
+		t.Fatalf("status no_number harus dikirim ke GUI: %s", body)
+	}
+	if strings.Contains(body, "https://wa.me/") {
+		t.Fatalf("tidak boleh ada tautan wa.me saat nomor tidak ada: %s", body)
+	}
+}
+
+func TestPertanyaanSederhanaTanpaSubAgent(t *testing.T) {
+	upstream := providerToolMock(t)
+	defer upstream.Close()
+	h := NewChatHandler("test-key", upstream.URL, "kenari-free", []string{"kenari-free"})
+
+	raw, _ := json.Marshal(map[string]any{
+		"mode":     "agen",
+		"messages": []map[string]string{{"role": "user", "content": "halo"}},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/chat/stream", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := newChatApp(h).Test(req, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	body := string(b)
+	if strings.Contains(body, `"type":"agent_status"`) {
+		t.Fatalf("pertanyaan sederhana tanpa tool tidak boleh spawn sub-agent: %s", body)
+	}
+
+	nonStream := jalankanChat(t, newChatApp(h), "halo")
+	if len(nonStream.Data.SubAgents) != 0 {
+		t.Fatalf("pertanyaan sederhana tidak boleh menghasilkan sub-agent: %+v", nonStream.Data.SubAgents)
+	}
+}
+
+func TestSubAgentDibuatUntukSetiapToolData(t *testing.T) {
+	dir := t.TempDir()
+	csv := "nama,no_wa,sisa_utang,status\nSiti,081200000002,750000,Belum Lunas\nAgus,081200000003,400000,Belum Lunas\n"
+	if err := os.WriteFile(filepath.Join(dir, "utang.csv"), []byte(csv), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []struct {
+				Role string `json:"role"`
+			} `json:"messages"`
+			Tools []map[string]any `json:"tools"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		hasTool := false
+		for _, m := range req.Messages {
+			if m.Role == "tool" {
+				hasTool = true
+			}
+		}
+		var msg map[string]any
+		if len(req.Tools) > 0 && !hasTool {
+			msg = map[string]any{
+				"role":    "assistant",
+				"content": "",
+				"tool_calls": []map[string]any{
+					{"id": "t1", "type": "function", "function": map[string]any{"name": "aggregate_data", "arguments": `{"file":"utang.csv","group_by":"nama","column":"sisa_utang","op":"sum","order":"desc","limit":5}`}},
+					{"id": "t2", "type": "function", "function": map[string]any{"name": "whatsapp_drafts", "arguments": `{"file":"utang.csv","template":"Halo {nama}, sisa utang Rp{sisa_utang}"}`}},
+				},
+			}
+		} else {
+			msg = map[string]any{"role": "assistant", "content": "Selesai."}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []map[string]any{{"message": msg}}})
+	}))
+	defer upstream.Close()
+
+	h := NewChatHandler("test-key", upstream.URL, "kenari-free", []string{"kenari-free"})
+	raw, _ := json.Marshal(map[string]any{
+		"mode":     "agen",
+		"folders":  []string{dir},
+		"messages": []map[string]string{{"role": "user", "content": "yang utang paling banyak siapa dan buatkan template whatsapp"}},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/chat", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := newChatApp(h).Test(req, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var body chatResp
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if len(body.Data.SubAgents) != 2 {
+		t.Fatalf("dua tool data harus menghasilkan dua sub-agent, dapat %+v", body.Data.SubAgents)
+	}
+	names := map[string]bool{}
+	for _, sa := range body.Data.SubAgents {
+		names[sa.Name] = true
+	}
+	if !names["Pengumpul Data"] || !names["Penyusun Aksi"] {
+		t.Fatalf("sub-agent harus memakai peran Pengumpul Data dan Penyusun Aksi, dapat %+v", body.Data.SubAgents)
+	}
+}
+
+func TestFallbackWhatsAppUtangTerbesarSatuPenerima(t *testing.T) {
+	dir := t.TempDir()
+	csv := "nama,no_wa,sisa_utang,status\n" +
+		"Siti,081200000002,750000,Belum Lunas\n" +
+		"Agus,081200000003,1200000,Belum Lunas\n" +
+		"Budi,081200000004,500000,Belum Lunas\n"
+	if err := os.WriteFile(filepath.Join(dir, "Catatan_Utang.csv"), []byte(csv), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []struct {
+				Role string `json:"role"`
+			} `json:"messages"`
+			Tools []map[string]any `json:"tools"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		hasTool := false
+		for _, m := range req.Messages {
+			if m.Role == "tool" {
+				hasTool = true
+			}
+		}
+		var msg map[string]any
+		if len(req.Tools) > 0 && !hasTool {
+			msg = toolCallMessage("p1", "preview_rows", `{"file":"Catatan_Utang.csv","limit":3}`)
+		} else {
+			msg = map[string]any{"role": "assistant", "content": "Siti adalah yang utangnya paling banyak."}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []map[string]any{{"message": msg}}})
+	}))
+	defer upstream.Close()
+
+	h := NewChatHandler("test-key", upstream.URL, "kenari-free", []string{"kenari-free"})
+	raw, _ := json.Marshal(map[string]any{
+		"mode":     "agen",
+		"folders":  []string{dir},
+		"messages": []map[string]string{{"role": "user", "content": "yang utang paling banyak siapa 1 aja bikinkan chat whatsapp nya"}},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/chat/stream", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := newChatApp(h).Test(req, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	body := string(b)
+	if !strings.Contains(body, `"status":"ok"`) || !strings.Contains(body, `"shown":1`) {
+		t.Fatalf("fallback harus membuat 1 draf WhatsApp: %s", body)
+	}
+	if !strings.Contains(body, `"nama":"Agus"`) || strings.Contains(body, `"nama":"Siti"`) {
+		t.Fatalf("penerima harus utang terbesar saja (Agus): %s", body)
+	}
+	if !strings.Contains(body, `"total_amount":1200000`) || !strings.Contains(body, `"total":1`) {
+		t.Fatalf("total harus hanya penerima terpilih: %s", body)
+	}
+	if strings.Contains(body, "{sum") || strings.Contains(body, "{Sisa") {
+		t.Fatalf("placeholder template tidak boleh tersisa: %s", body)
+	}
+	if !strings.Contains(body, "Agus") || !strings.Contains(body, "Kirim WhatsApp") {
+		t.Fatalf("jawaban akhir harus menyebut Agus dan mengarah ke kartu: %s", body)
+	}
+}
+
+func TestToolDataBerjalanParalelDanStreamBertahap(t *testing.T) {
+	dir := t.TempDir()
+	csv := "nama,no_wa,sisa_utang,status\nSiti,081200000002,750000,Belum Lunas\nAgus,081200000003,1200000,Belum Lunas\n"
+	if err := os.WriteFile(filepath.Join(dir, "utang.csv"), []byte(csv), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []struct {
+				Role string `json:"role"`
+			} `json:"messages"`
+			Tools []map[string]any `json:"tools"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		hasTool := false
+		for _, m := range req.Messages {
+			if m.Role == "tool" {
+				hasTool = true
+			}
+		}
+		var msg map[string]any
+		if len(req.Tools) > 0 && !hasTool {
+			msg = map[string]any{
+				"role":    "assistant",
+				"content": "",
+				"tool_calls": []map[string]any{
+					{"id": "p1", "type": "function", "function": map[string]any{"name": "preview_rows", "arguments": `{"file":"utang.csv","limit":1}`}},
+					{"id": "p2", "type": "function", "function": map[string]any{"name": "whatsapp_drafts", "arguments": `{"file":"utang.csv","template":"Halo {nama}, sisa utang Rp{sum(Sisa Utang)}"}`}},
+				},
+			}
+		} else {
+			msg = map[string]any{"role": "assistant", "content": "Selesai."}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []map[string]any{{"message": msg}}})
+	}))
+	defer upstream.Close()
+
+	h := NewChatHandler("test-key", upstream.URL, "kenari-free", []string{"kenari-free"})
+	raw, _ := json.Marshal(map[string]any{
+		"mode":     "agen",
+		"folders":  []string{dir},
+		"messages": []map[string]string{{"role": "user", "content": "utang paling banyak 1 aja whatsapp"}},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/chat/stream", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := newChatApp(h).Test(req, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	type ev struct {
+		Type   string `json:"type"`
+		ID     string `json:"id"`
+		Status string `json:"status"`
+	}
+	seenStart := map[string]int{}
+	seenDone := map[string]int{}
+	idx := 0
+	doneArrivedWhileToolsPending := false
+	bodyBytes, _ := io.ReadAll(resp.Body)
+	for _, line := range strings.Split(string(bodyBytes), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		var rawEv map[string]any
+		if err := json.Unmarshal([]byte(strings.TrimSpace(strings.TrimPrefix(line, "data:"))), &rawEv); err != nil {
+			continue
+		}
+		idx++
+		typ, _ := rawEv["type"].(string)
+		if typ == "agent_status" {
+			id, _ := rawEv["id"].(string)
+			st, _ := rawEv["status"].(string)
+			if st == "berjalan" {
+				seenStart[id] = idx
+			} else {
+				seenDone[id] = idx
+			}
+		}
+		if typ == "done" {
+			for _, id := range []string{"p1", "p2"} {
+				if seenDone[id] == 0 {
+					doneArrivedWhileToolsPending = true
+				}
+			}
+		}
+	}
+	if len(seenStart) != 2 || len(seenDone) != 2 {
+		t.Fatalf("dua sub-agent harus mulai dan selesai, start=%v done=%v", seenStart, seenDone)
+	}
+	// Paralel: kedua event 'berjalan' harus muncul sebelum ada yang 'selesai'.
+	firstDone := seenDone["p1"]
+	if seenDone["p2"] < firstDone {
+		firstDone = seenDone["p2"]
+	}
+	lastStart := seenStart["p1"]
+	if seenStart["p2"] > lastStart {
+		lastStart = seenStart["p2"]
+	}
+	if lastStart > firstDone {
+		t.Fatalf("tool tidak berjalan paralel: start=%v done=%v", seenStart, seenDone)
+	}
+	if doneArrivedWhileToolsPending {
+		t.Fatalf("event done tidak boleh datang sebelum tool selesai: start=%v done=%v", seenStart, seenDone)
+	}
+}
+
+func TestSubAgentLLMBerjalanParalelDanEventStreaming(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []struct {
+				Role    string `json:"role"`
+				Content string `json:"content"`
+			} `json:"messages"`
+			Tools []map[string]any `json:"tools"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		// Panggilan sub-agent LLM: tidak membawa tools, beri jeda agar tumpang tindih terukur.
+		if len(req.Tools) == 0 {
+			time.Sleep(200 * time.Millisecond)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"choices": []map[string]any{{"message": map[string]any{"content": "hasil sub-agent"}}},
+			})
+			return
+		}
+		hasTool := false
+		for _, m := range req.Messages {
+			if m.Role == "tool" {
+				hasTool = true
+			}
+		}
+		var msg map[string]any
+		if !hasTool {
+			msg = map[string]any{
+				"role":    "assistant",
+				"content": "",
+				"tool_calls": []map[string]any{
+					{"id": "s1", "type": "function", "function": map[string]any{"name": "kumpulkan_data", "arguments": `{"tujuan":"kumpulkan data utang","data_dibutuhkan":"utang"}`}},
+					{"id": "s2", "type": "function", "function": map[string]any{"name": "susun_aksi", "arguments": `{"tujuan":"susun pengingat","data_pendukung":"utang"}`}},
+				},
+			}
+		} else {
+			msg = map[string]any{"role": "assistant", "content": "Selesai."}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []map[string]any{{"message": msg}}})
+	}))
+	defer upstream.Close()
+
+	h := NewChatHandler("test-key", upstream.URL, "kenari-free", []string{"kenari-free"})
+	var mu sync.Mutex
+	berjalan := map[string]time.Time{}
+	selesai := map[string]time.Time{}
+	mulai := time.Now()
+	emit := func(ev map[string]any) {
+		if ev["type"] != "agent_status" {
+			return
+		}
+		id, _ := ev["id"].(string)
+		mu.Lock()
+		defer mu.Unlock()
+		if ev["status"] == "berjalan" {
+			berjalan[id] = time.Now()
+		} else {
+			selesai[id] = time.Now()
+		}
+	}
+	raw, _ := json.Marshal(map[string]any{
+		"mode":     "agen",
+		"messages": []map[string]string{{"role": "user", "content": "buat pengingat utang"}},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/chat", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	httpReq := httptest.NewRequest(http.MethodPost, "/api/v1/chat", bytes.NewReader(raw))
+	_ = req
+	_ = httpReq
+
+	var reqBody chatRequest
+	_ = json.Unmarshal(raw, &reqBody)
+	_ = h.runAgent(context.Background(), "", reqBody, emit)
+	semua := time.Since(mulai)
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(berjalan) != 2 || len(selesai) != 2 {
+		t.Fatalf("dua sub-agent harus berjalan & selesai: berjalan=%v selesai=%v", berjalan, selesai)
+	}
+	// Streaming: event berjalan terkirim sebelum sub-agent selesai (bukan ditahan).
+	for id := range berjalan {
+		if !berjalan[id].Before(selesai[id]) {
+			t.Fatalf("event berjalan harus dikirim sebelum selesai untuk %s", id)
+		}
+	}
+	// Paralel: dua panggilan LLM masing-masing 200ms selesai < 350ms total.
+	if semua > 380*time.Millisecond {
+		t.Fatalf("dua sub-agent tampak berurutan, total %v", semua)
 	}
 }
 

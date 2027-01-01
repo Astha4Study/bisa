@@ -1,8 +1,9 @@
-import { ArrowUpIcon, BotIcon, ChevronDownIcon, ChevronUpIcon, CircleCheckIcon, LayersIcon, Link2OffIcon, LogInIcon, PaperclipIcon, RefreshCwIcon, ShieldCheckIcon, SparklesIcon, SquareIcon, TerminalIcon, TriangleAlertIcon } from "lucide-react";
+import { ArrowUpIcon, BotIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, CircleCheckIcon, CopyIcon, LayersIcon, Link2OffIcon, LogInIcon, PaperclipIcon, RefreshCwIcon, ShieldCheckIcon, SparklesIcon, SquareIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import avatarAgen from "@/assets/illustration/agent-owner.png";
 import belumLoginIllustration from "@/assets/illustration/belum-login-illustration.png";
 import { Markdown } from "@/components/Markdown";
+import { WhatsAppCard, type WhatsAppPayload } from "@/components/WhatsAppCard";
 import { ButtonDanger, ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { isTauriRuntime } from "@/lib/api";
@@ -20,6 +21,8 @@ interface Step {
   hasil?: string;
 }
 
+type FeedbackPesan = "like" | "dislike";
+
 interface Turn {
   id: number;
   userText: string;
@@ -29,6 +32,10 @@ interface Turn {
   error?: string;
   needsApproval?: boolean;
   actionLabel?: string;
+  whatsapp?: WhatsAppPayload;
+  feedback?: FeedbackPesan;
+  durasiMs?: number;
+  convId?: number;
 }
 
 interface FileItem {
@@ -107,21 +114,38 @@ function formatTime(iso?: string) {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")} WIB`;
 }
 
-function TracePill({ steps }: { steps: Step[] }) {
-  const [open, setOpen] = useState(false);
+function TracePill({ steps, durasiMs, selesai = false }: { steps: Step[]; durasiMs?: number; selesai?: boolean }) {
+  const [open, setOpen] = useState(!selesai);
+  useEffect(() => {
+    setOpen(!selesai);
+  }, [selesai]);
+  const terbuka = !selesai || open;
   const agentName = steps[0]?.agent || "Pengumpul Data";
+  const selesaiAgents = Array.from(new Set(steps.filter((s) => s.status === "selesai").map((s) => s.agent || "Sub-Agent")));
+  const pakaiRingkasan = selesaiAgents.length >= 2;
+  const label = pakaiRingkasan
+    ? `${selesaiAgents.length} Sub-Agent selesai dalam ${((durasiMs ?? 0) / 1000).toFixed(1)} dtk`
+    : `${agentName} • ${steps.length} tool call${steps.length > 1 ? "s" : ""}`;
   return (
     <div className="overflow-hidden rounded-md border border-border bg-card">
-      <button aria-expanded={open} className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50" onClick={() => setOpen((v) => !v)} type="button">
+      <button
+        aria-expanded={terbuka}
+        className={cn(
+          "flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors",
+          selesai ? "cursor-pointer hover:bg-muted/50" : "cursor-default",
+        )}
+        onClick={() => {
+          if (selesai) setOpen((v) => !v);
+        }}
+        type="button"
+      >
         <div className="flex min-w-0 items-center gap-2">
-          <TerminalIcon className="size-4 shrink-0 text-blue-600" />
-          <span className="truncate font-label text-xs text-foreground">
-            {agentName} • {steps.length} tool call{steps.length > 1 ? "s" : ""}
-          </span>
+          {pakaiRingkasan ? <SparklesIcon className="size-4 shrink-0 text-blue-600" /> : <TerminalIcon className="size-4 shrink-0 text-blue-600" />}
+          <span className="truncate font-label text-xs text-foreground">{label}</span>
         </div>
-        {open ? <ChevronUpIcon className="size-4 shrink-0 text-muted-foreground" /> : <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />}
+        {terbuka ? <ChevronUpIcon className="size-4 shrink-0 text-muted-foreground" /> : <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />}
       </button>
-      {open ? (
+      {terbuka ? (
         <div className="flex flex-col gap-2 border-t border-border bg-muted/30 px-3.5 py-2.5">
           {steps.map((s) => (
             <div className="flex items-center justify-between gap-3" key={s.id}>
@@ -164,11 +188,51 @@ function FileListCard({ files }: { files: FileItem[] }) {
   );
 }
 
-function TurnAgen({ turn, tampilkanThinking, onSetuju, onRetry }: { turn: Turn; tampilkanThinking: boolean; onSetuju: (id: number) => void; onRetry: (teks: string) => void }) {
-  const fileStep = turn.steps.find((s) => s.tool === "list_files" && s.status === "selesai");
+function TurnAgen({
+  turn,
+  tampilkanThinking,
+  onSetuju,
+  onRetry,
+  onFeedback,
+}: {
+  turn: Turn;
+  tampilkanThinking: boolean;
+  onSetuju: (id: number) => void;
+  onRetry: (teks: string) => void;
+  onFeedback: (id: number, konten: string, feedback: FeedbackPesan | "", convId?: number) => void;
+}) {
+  const [tersalin, setTersalin] = useState(false);
+  const hanyaDaftarFile = turn.steps.length > 0 && turn.steps.every((s) => s.tool === "list_files");
+  const fileStep = hanyaDaftarFile
+    ? turn.steps.find((s) => s.tool === "list_files" && s.status === "selesai")
+    : undefined;
   const files = parseListFiles(fileStep?.hasil);
   const menunggu = !turn.selesai && !turn.reply && !turn.error;
   const terkonfirmasi = turn.needsApproval && turn.actionLabel === "Dikonfirmasi";
+
+  async function salinBalasan() {
+    try {
+      await navigator.clipboard.writeText(turn.reply);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = turn.reply;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand("copy");
+      } finally {
+        document.body.removeChild(area);
+      }
+    }
+    setTersalin(true);
+    window.setTimeout(() => setTersalin(false), 1500);
+  }
+
+  function pilihFeedback(next: FeedbackPesan) {
+    onFeedback(turn.id, turn.reply, turn.feedback === next ? "" : next, turn.convId);
+  }
 
   return (
     <div className="flex items-start gap-3">
@@ -181,7 +245,7 @@ function TurnAgen({ turn, tampilkanThinking, onSetuju, onRetry }: { turn: Turn; 
           <span className={turn.selesai ? pillEmerald : pillBlue}>{menunggu ? `Memproses • ${turn.steps.length} tool call` : turn.selesai ? "Selesai" : "Memproses"}</span>
         </div>
 
-        {turn.steps.length > 0 && tampilkanThinking ? <TracePill steps={turn.steps} /> : null}
+        {turn.steps.length > 0 && tampilkanThinking ? <TracePill durasiMs={turn.durasiMs} selesai={turn.selesai} steps={turn.steps} /> : null}
 
         {menunggu ? (
           <div className="inline-flex items-center gap-2.5 self-start rounded-lg rounded-tl-sm border border-border bg-card px-4 py-3 shadow-sm">
@@ -194,6 +258,8 @@ function TurnAgen({ turn, tampilkanThinking, onSetuju, onRetry }: { turn: Turn; 
         ) : null}
 
         {files.length > 0 ? <FileListCard files={files} /> : null}
+
+        {turn.whatsapp ? <WhatsAppCard data={turn.whatsapp} /> : null}
 
         {turn.reply ? (
           <div className="flex flex-col gap-3 rounded-lg rounded-tl-sm border border-border bg-card p-4 shadow-sm">
@@ -212,6 +278,60 @@ function TurnAgen({ turn, tampilkanThinking, onSetuju, onRetry }: { turn: Turn; 
                   <span className="whitespace-nowrap font-label text-xs font-medium">{terkonfirmasi ? "Dikonfirmasi" : turn.actionLabel || "Setujui Draf Aksi"}</span>
                 </button>
                 <span className="font-label text-xs text-muted-foreground">{terkonfirmasi ? "Draf disetujui Owner" : "Draf menunggu persetujuan Owner (tidak dikirim otomatis)"}</span>
+              </div>
+            ) : null}
+            {turn.selesai ? (
+              <div className="flex flex-wrap items-center gap-1 border-t border-border pt-2">
+                <button
+                  aria-label="Salin"
+                  className="inline-flex items-center gap-1 rounded px-2 py-1 font-label text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  onClick={() => void salinBalasan()}
+                  title="Salin"
+                  type="button"
+                >
+                  {tersalin ? <CheckIcon className="size-3.5 text-emerald-600" /> : <CopyIcon className="size-3.5" />}
+                  <span className="sr-only">Salin</span>
+                </button>
+                {tersalin ? <span className="font-label text-xs text-emerald-700 dark:text-emerald-300">Tersalin</span> : null}
+                <button
+                  aria-label="Ulangi"
+                  className="inline-flex items-center gap-1 rounded px-2 py-1 font-label text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  onClick={() => onRetry(turn.userText)}
+                  title="Ulangi"
+                  type="button"
+                >
+                  <RefreshCwIcon className="size-3.5" />
+                  <span className="sr-only">Ulangi</span>
+                </button>
+                <span className="mx-1 h-4 w-px bg-border" />
+                <button
+                  aria-label="Suka"
+                  aria-pressed={turn.feedback === "like"}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded px-2 py-1 font-label text-xs transition-colors hover:bg-muted",
+                    turn.feedback === "like" ? "text-blue-600" : "text-muted-foreground hover:text-foreground",
+                  )}
+                  onClick={() => pilihFeedback("like")}
+                  title="Suka"
+                  type="button"
+                >
+                  <ThumbsUpIcon className="size-3.5" />
+                  <span className="sr-only">Suka</span>
+                </button>
+                <button
+                  aria-label="Tidak suka"
+                  aria-pressed={turn.feedback === "dislike"}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded px-2 py-1 font-label text-xs transition-colors hover:bg-muted",
+                    turn.feedback === "dislike" ? "text-red-600" : "text-muted-foreground hover:text-foreground",
+                  )}
+                  onClick={() => pilihFeedback("dislike")}
+                  title="Tidak suka"
+                  type="button"
+                >
+                  <ThumbsDownIcon className="size-3.5" />
+                  <span className="sr-only">Tidak suka</span>
+                </button>
               </div>
             ) : null}
           </div>
@@ -258,8 +378,25 @@ function TurnAgen({ turn, tampilkanThinking, onSetuju, onRetry }: { turn: Turn; 
 const CONV_KEY = "bisa.conversations";
 
 interface ChatRow {
+  id?: number;
   role: string;
   content: string;
+  feedback?: string;
+  metadata?: string;
+}
+
+function normalisasiFeedback(nilai?: string): FeedbackPesan | undefined {
+  return nilai === "like" || nilai === "dislike" ? nilai : undefined;
+}
+
+function bacaWhatsApp(metadata?: string): WhatsAppPayload | undefined {
+  if (!metadata) return undefined;
+  try {
+    const parsed = JSON.parse(metadata) as { whatsapp?: WhatsAppPayload };
+    return parsed.whatsapp;
+  } catch {
+    return undefined;
+  }
 }
 
 interface ConvRow {
@@ -276,7 +413,7 @@ async function muatRiwayatChat(id: number | string): Promise<ChatRow[]> {
     if (isTauriRuntime()) {
       const { invoke } = await import("@tauri-apps/api/core");
       const rows = await invoke<ChatRow[]>("list_chat_messages", { conversationId: Number(id) });
-      return rows.map((r) => ({ role: r.role, content: r.content }));
+      return rows.map((r) => ({ id: r.id, role: r.role, content: r.content, feedback: r.feedback, metadata: r.metadata }));
     }
   } catch {
     // fallback localStorage
@@ -290,12 +427,22 @@ async function muatRiwayatChat(id: number | string): Promise<ChatRow[]> {
   return [];
 }
 
-async function simpanChat(id: number | string, role: string, content: string) {
+async function simpanChat(
+  id: number | string,
+  role: string,
+  content: string,
+  metadata = "",
+) {
   if (!content.trim()) return;
   try {
     if (isTauriRuntime()) {
       const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("save_chat_message", { conversationId: Number(id), role, content });
+      await invoke("save_chat_message", {
+        conversationId: Number(id),
+        role,
+        content,
+        metadata,
+      });
       return;
     }
   } catch {
@@ -303,7 +450,39 @@ async function simpanChat(id: number | string, role: string, content: string) {
   }
   try {
     const rows = await muatRiwayatChat(id);
-    rows.push({ role, content });
+    rows.push({ role, content, feedback: "", metadata });
+    localStorage.setItem(chatKey(id), JSON.stringify(rows));
+  } catch {
+    // abaikan
+  }
+}
+
+async function simpanFeedback(
+  id: number | string,
+  content: string,
+  feedback: FeedbackPesan | "",
+) {
+  try {
+    if (isTauriRuntime()) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("set_chat_feedback", {
+        conversationId: Number(id),
+        content,
+        feedback,
+      });
+      return;
+    }
+  } catch {
+    // fallback localStorage
+  }
+  try {
+    const rows = await muatRiwayatChat(id);
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (rows[i].role === "assistant" && rows[i].content === content) {
+        rows[i] = { ...rows[i], feedback };
+        break;
+      }
+    }
     localStorage.setItem(chatKey(id), JSON.stringify(rows));
   } catch {
     // abaikan
@@ -342,6 +521,7 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
   const inputRef = useRef<HTMLInputElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const ikutiBawahRef = useRef(true);
   const resetAwal = useRef(true);
   const convBaruRef = useRef<number | null>(null);
 
@@ -372,8 +552,18 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
       let id = 1;
       for (let i = 0; i < rows.length; i++) {
         if (rows[i].role === "user") {
-          const next = rows[i + 1]?.role === "assistant" ? rows[i + 1].content : "";
-          hasil.push({ id: id++, userText: rows[i].content, reply: next, steps: [], selesai: true });
+          const asisten = rows[i + 1]?.role === "assistant" ? rows[i + 1] : null;
+          const next = asisten?.content ?? "";
+          hasil.push({
+            id: id++,
+            userText: rows[i].content,
+            reply: next,
+            steps: [],
+            selesai: true,
+            feedback: normalisasiFeedback(asisten?.feedback),
+            whatsapp: bacaWhatsApp(asisten?.metadata),
+            convId: convNum ?? undefined,
+          });
           if (next) i++;
         }
       }
@@ -395,12 +585,14 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
 
   useEffect(() => {
     const el = threadRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el && ikutiBawahRef.current) el.scrollTop = el.scrollHeight;
   }, [turns]);
 
   async function kirimPesan(teksKirim: string) {
     const bersih = teksKirim.trim();
     if (guest || !bersih || mengirim) return;
+    const mulai = Date.now();
+    ikutiBawahRef.current = true;
     setMengirim(true);
     setTeks("");
     const id = nextId.current++;
@@ -417,10 +609,12 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
     }
     void simpanChat(convId, "user", bersih);
     let balasan = "";
+    let whatsappTerkirim: WhatsAppPayload | undefined;
     let steps: Step[] = [];
     const perbarui = (patch: Partial<Turn>) => {
-      setTurns((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+      setTurns((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch, convId } : t)));
     };
+    perbarui({ convId });
     const controller = new AbortController();
     abortRef.current = controller;
     let timedOut = false;
@@ -470,11 +664,14 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
             perbarui({ reply: balasan });
           } else if (ev.type === "done") {
             balasan = ev.content || balasan;
+            whatsappTerkirim = ev.whatsapp;
             perbarui({
               reply: balasan,
               selesai: true,
               needsApproval: ev.needs_approval ?? false,
               actionLabel: ev.action_label,
+              whatsapp: ev.whatsapp,
+              durasiMs: Date.now() - mulai,
             });
             if (ev.context_tokens != null) {
               setKonteks({ tokens: ev.context_tokens, limit: ev.context_limit ?? 128000 });
@@ -484,8 +681,11 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
           }
         },
       });
-      perbarui({ selesai: true });
-      if (balasan && convId != null) void simpanChat(convId, "assistant", balasan);
+      perbarui({ selesai: true, durasiMs: Date.now() - mulai });
+      if (balasan && convId != null) {
+        const metadata = whatsappTerkirim ? JSON.stringify({ whatsapp: whatsappTerkirim }) : "";
+        await simpanChat(convId, "assistant", balasan, metadata);
+      }
     } catch (err) {
       const aborted = err instanceof DOMException && err.name === "AbortError";
       const pesan = timedOut ? "Waktu habis – proses dihentikan otomatis." : aborted ? "Proses dihentikan oleh pengguna." : `Gagal memproses permintaan: ${err instanceof Error ? err.message : "kesalahan tidak diketahui"}`;
@@ -514,9 +714,17 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
     modelItems[0] ?? { label: "Belum ada model", value: "" };
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col">
+    <div className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden">
       {/* Hanya area ini yang di-scroll, jadi kotak chat selalu diam di bawah */}
-      <div className="min-h-0 flex-1 overflow-y-auto" id="chat-thread" ref={threadRef}>
+      <div
+        className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
+        id="chat-thread"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          ikutiBawahRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 80;
+        }}
+        ref={threadRef}
+      >
         <div className={cn("mx-auto flex min-h-full w-full flex-col gap-5 px-4 py-6 sm:px-6", guest ? "max-w-3xl py-8" : "max-w-4xl")}>
           {guest ? (
             <div className="flex flex-1 items-center justify-center">
@@ -576,7 +784,20 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
                   <p className="whitespace-pre-wrap font-sans text-[15px] leading-6">{turn.userText}</p>
                 </div>
               </div>
-              <TurnAgen tampilkanThinking={tampilkanThinking} onRetry={(teksUlang) => void kirimPesan(teksUlang)} onSetuju={(turnId) => setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, actionLabel: "Dikonfirmasi" } : t)))} turn={turn} />
+              <TurnAgen
+                onFeedback={(turnId, konten, feedback, convId) => {
+                  setTurns((prev) =>
+                    prev.map((t) =>
+                      t.id === turnId ? { ...t, feedback: feedback || undefined } : t,
+                    ),
+                  );
+                  if (convId != null) void simpanFeedback(convId, konten, feedback);
+                }}
+                onRetry={(teksUlang) => void kirimPesan(teksUlang)}
+                onSetuju={(turnId) => setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, actionLabel: "Dikonfirmasi" } : t)))}
+                tampilkanThinking={tampilkanThinking}
+                turn={turn}
+              />
             </div>
           ))}
         </div>
