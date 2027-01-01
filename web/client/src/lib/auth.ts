@@ -582,6 +582,83 @@ export async function listDesktopLogs(): Promise<DesktopSyncLog[]> {
   return apiRequest<DesktopSyncLog[]>('/api/v1/desktop/logs');
 }
 
+export type OverviewRange = '7d' | '30d';
+
+export type OverviewTotals = {
+  requests: number;
+  tokens_in: number;
+  tokens_out: number;
+  tokens_total: number;
+  cost_idr: number;
+};
+
+export type OverviewSummary = {
+  requests: number;
+  errors: number;
+  unpriced_requests?: number;
+  tokens_in: number;
+  tokens_out: number;
+  tokens_total: number;
+  cost_idr: number;
+  avg_requests_per_day: number;
+  avg_cost_per_day: number;
+  previous: OverviewTotals;
+};
+
+export type OverviewDaily = {
+  date: string;
+  requests: number;
+  errors: number;
+  tokens_in: number;
+  tokens_out: number;
+  tokens_total: number;
+  cost_idr: number;
+};
+
+export type OverviewBreakdown = {
+  model: string;
+  requests: number;
+  unpriced_requests?: number;
+  tokens_in: number;
+  tokens_out: number;
+  tokens_total: number;
+  cost_idr: number;
+};
+
+export type OverviewDesktop = {
+  sources_total: number;
+  sources_active: number;
+  rows_total: number;
+  last_sync_at: string | null;
+};
+
+export type OverviewActivity = {
+  id: string;
+  type: string;
+  title: string;
+  detail: string;
+  status: string;
+  created_at: string;
+};
+
+export type OverviewData = {
+  range: OverviewRange;
+  timezone: string;
+  generated_at: string;
+  summary: OverviewSummary;
+  daily: OverviewDaily[];
+  breakdown: OverviewBreakdown[];
+  desktop: OverviewDesktop;
+  recent_activity: OverviewActivity[];
+};
+
+/** Ringkasan Overview & Usage tenant, endpoint yang sama dengan BISA Desktop. */
+export async function getOverview(
+  range: OverviewRange = '7d',
+): Promise<OverviewData> {
+  return apiRequest<OverviewData>(`/api/v1/overview?range=${range}`);
+}
+
 export type GatewayProvider = {
   id: string;
   name: string;

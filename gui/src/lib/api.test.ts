@@ -11,6 +11,7 @@ import {
   logoutRequest,
   meRequest,
   meWithToken,
+  overviewRequest,
   registerDeviceRequest,
   revokeDeviceRequest,
   storeSession,
@@ -237,6 +238,40 @@ describe('api client', () => {
     expect(logs[0].change).toBe('Sinkronisasi manual');
     expect(fetchMock.mock.calls[0][0]).toContain('/api/v1/desktop/sources');
     expect(fetchMock.mock.calls[1][0]).toContain('/api/v1/desktop/logs');
+  });
+
+  it('overviewRequest memanggil /api/v1/overview dengan range dan bearer token', async () => {
+    storeSession(sesi);
+    const fetchMock = mockFetch(200, {
+      success: true,
+      data: {
+        range: '30d',
+        timezone: 'Asia/Jakarta',
+        generated_at: '2027-01-01T06:00:00Z',
+        summary: {
+          requests: 0,
+          errors: 0,
+          tokens_in: 0,
+          tokens_out: 0,
+          tokens_total: 0,
+          cost_idr: 0,
+          avg_requests_per_day: 0,
+          avg_cost_per_day: 0,
+          previous: { requests: 0, tokens_in: 0, tokens_out: 0, tokens_total: 0, cost_idr: 0 },
+        },
+        daily: [],
+        breakdown: [],
+        desktop: { sources_total: 0, sources_active: 0, rows_total: 0, last_sync_at: null },
+        recent_activity: [],
+      },
+    });
+
+    const hasil = await overviewRequest('30d');
+
+    expect(hasil.range).toBe('30d');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain('/api/v1/overview?range=30d');
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer tok-123');
   });
 
   it('updateUserRequest dan deleteUserRequest memanggil endpoint users dengan id', async () => {

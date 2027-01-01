@@ -23,6 +23,7 @@ type GatewayRepository interface {
 	ListPricing(ctx context.Context) ([]model.AIPricing, error)
 	SavePricing(ctx context.Context, rows []model.AIPricing) ([]model.AIPricing, error)
 	ListLogs(ctx context.Context, since time.Time, limit int) ([]model.AIGatewayLog, error)
+	ListStoreLogs(ctx context.Context, storeID string, since, until time.Time) ([]model.AIGatewayLog, error)
 	AddLog(ctx context.Context, entry model.AIGatewayLog) error
 }
 
@@ -135,6 +136,20 @@ func (r *InMemoryGatewayRepository) ListLogs(_ context.Context, since time.Time,
 	}
 	if limit > 0 && len(out) > limit {
 		out = out[:limit]
+	}
+	return out, nil
+}
+
+func (r *InMemoryGatewayRepository) ListStoreLogs(_ context.Context, storeID string, since, until time.Time) ([]model.AIGatewayLog, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]model.AIGatewayLog, 0)
+	for i := len(r.logs) - 1; i >= 0; i-- {
+		entry := r.logs[i]
+		if entry.StoreID != storeID || entry.CreatedAt.Before(since) || !entry.CreatedAt.Before(until) {
+			continue
+		}
+		out = append(out, entry)
 	}
 	return out, nil
 }
@@ -295,6 +310,29 @@ func (r *PostgresGatewayRepository) ListLogs(ctx context.Context, since time.Tim
 		SELECT id::text, COALESCE(store_id::text, ''), store_name, model, endpoint,
 			usage_in, usage_out, latency_ms, status_code, detail, created_at
 		FROM ai_gateway_logs WHERE created_at >= $1 ORDER BY created_at DESC LIMIT $2`, since, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]model.AIGatewayLog, 0)
+	for rows.Next() {
+		var l model.AIGatewayLog
+		if err := rows.Scan(&l.ID, &l.StoreID, &l.StoreName, &l.Model, &l.Endpoint,
+			&l.UsageIn, &l.UsageOut, &l.LatencyMS, &l.StatusCode, &l.Detail, &l.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+
+func (r *PostgresGatewayRepository) ListStoreLogs(ctx context.Context, storeID string, since, until time.Time) ([]model.AIGatewayLog, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id::text, COALESCE(store_id::text, ''), store_name, model, endpoint,
+			usage_in, usage_out, latency_ms, status_code, detail, created_at
+		FROM ai_gateway_logs
+		WHERE store_id = $1 AND created_at >= $2 AND created_at < $3
+		ORDER BY created_at DESC`, storeID, since, until)
 	if err != nil {
 		return nil, err
 	}

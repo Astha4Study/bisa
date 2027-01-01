@@ -5,40 +5,38 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '@/components/ui/chart';
-
-const chartData = [
-  { day: 'Sen', reasoning: 138, local: 88 },
-  { day: 'Sel', reasoning: 164, local: 104 },
-  { day: 'Rab', reasoning: 192, local: 122 },
-  { day: 'Kam', reasoning: 155, local: 98 },
-  { day: 'Jum', reasoning: 216, local: 146 },
-  { day: 'Sab', reasoning: 228, local: 156 },
-  { day: 'Min', reasoning: 199, local: 128 },
-];
+import type { OverviewData } from '@/lib/api';
+import {
+  formatToken,
+  labelTanggalSumbu,
+} from '@/lib/overview-format';
 
 const chartConfig = {
-  reasoning: { label: 'AI Reasoning', color: '#2563EB' },
-  local: { label: 'Local Tool', color: '#10B981' },
+  tokensIn: { label: 'Token Masuk', color: '#2563EB' },
+  tokensOut: { label: 'Token Keluar', color: '#10B981' },
 } satisfies ChartConfig;
 
-const tokenBreakdown = [
-  { label: 'POS & Audit', value: '128K tok' },
-  { label: 'Sales & WA', value: '94K tok' },
-  { label: 'Inventory', value: '62K tok' },
-  { label: 'Planner', value: '36K tok' },
-];
+export function DailyUsage({ data }: { data?: OverviewData | null }) {
+  const daily = data?.daily ?? [];
+  const breakdown = data?.breakdown ?? [];
+  const totalTokens = data?.summary.tokens_total ?? 0;
+  const kosong = daily.length === 0 || totalTokens === 0;
+  const rentang = data?.range === '30d' ? '30 hari terakhir' : '7 hari terakhir';
+  const chartData = daily.map((item) => ({
+    day: labelTanggalSumbu(item.date),
+    tokensIn: item.tokens_in,
+    tokensOut: item.tokens_out,
+  }));
 
-export function DailyUsage() {
   return (
     <section className="flex h-full flex-col justify-between gap-5 rounded-lg border bg-card p-5 shadow-sm lg:col-span-7 lg:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-title text-base font-semibold tracking-tight text-foreground">
-            Grafik Penggunaan Harian (Token &amp; Tool Calling)
+            Grafik Penggunaan Harian (Token AI)
           </h2>
           <span className="font-sans text-sm text-muted-foreground">
-            Perbandingan penalaran AI vs eksekusi alat lokal per hari (7 hari
-            terakhir)
+            Perbandingan token masuk vs token keluar per hari ({rentang}, WIB)
           </span>
         </div>
         <div className="flex items-center gap-4">
@@ -48,7 +46,7 @@ export function DailyUsage() {
               className="size-2.5 rounded-sm bg-blue-600"
             />
             <span className="font-label text-xs text-muted-foreground">
-              AI Reasoning
+              Token Masuk
             </span>
           </div>
           <div className="inline-flex items-center gap-1.5">
@@ -57,47 +55,69 @@ export function DailyUsage() {
               className="size-2.5 rounded-sm bg-emerald-500"
             />
             <span className="font-label text-xs text-muted-foreground">
-              Local Tool
+              Token Keluar
             </span>
           </div>
         </div>
       </div>
 
-      <ChartContainer
-        className="h-56 w-full font-label text-xs"
-        config={chartConfig}
-      >
-        <BarChart accessibilityLayer data={chartData}>
-          <CartesianGrid vertical={false} />
-          <XAxis
-            axisLine={false}
-            dataKey="day"
-            tickLine={false}
-            tickMargin={10}
-          />
-          <ChartTooltip
-            content={<ChartTooltipContent indicator="dashed" />}
-            cursor={false}
-          />
-          <Bar dataKey="reasoning" fill="var(--color-reasoning)" radius={3} />
-          <Bar dataKey="local" fill="var(--color-local)" radius={3} />
-        </BarChart>
-      </ChartContainer>
+      {kosong ? (
+        <div className="flex h-56 items-center justify-center rounded-sm border border-dashed bg-muted/20 px-4 text-center font-sans text-sm text-muted-foreground">
+          Belum ada pemakaian token pada rentang ini.
+        </div>
+      ) : (
+        <ChartContainer
+          className="h-56 w-full font-label text-xs"
+          config={chartConfig}
+        >
+          <BarChart accessibilityLayer data={chartData}>
+            <CartesianGrid vertical={false} />
+            <XAxis
+              axisLine={false}
+              dataKey="day"
+              tickLine={false}
+              tickMargin={10}
+            />
+            <ChartTooltip
+              content={<ChartTooltipContent indicator="dashed" />}
+              cursor={false}
+            />
+            <Bar dataKey="tokensIn" fill="var(--color-tokensIn)" radius={3} />
+            <Bar dataKey="tokensOut" fill="var(--color-tokensOut)" radius={3} />
+          </BarChart>
+        </ChartContainer>
+      )}
 
-      <div className="grid grid-cols-2 gap-3 border-t pt-4 sm:grid-cols-4">
-        {tokenBreakdown.map((item) => (
-          <div
-            className="flex flex-col gap-1 rounded-sm border bg-muted/40 p-2.5"
-            key={item.label}
-          >
-            <span className="font-label text-xs text-muted-foreground">
-              {item.label}
-            </span>
-            <span className="font-title text-sm font-extrabold tabular-nums text-foreground">
-              {item.value}
-            </span>
+      <div className="border-t pt-4">
+        {breakdown.length === 0 ? (
+          <span className="font-sans text-sm text-muted-foreground">
+            Belum ada rincian pemakaian per model.
+          </span>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {breakdown.map((item) => (
+              <div
+                className="flex flex-col gap-1 rounded-sm border bg-muted/40 p-2.5"
+                key={item.model}
+              >
+                <span className="truncate font-label text-xs text-muted-foreground">
+                  {item.model}
+                </span>
+                <span className="font-title text-sm font-extrabold tabular-nums text-foreground">
+                  {formatToken(item.tokens_total)}
+                </span>
+                <span className="font-label text-[11px] tabular-nums text-muted-foreground">
+                  {item.requests.toLocaleString('id-ID')} panggilan
+                </span>
+                {(item.unpriced_requests ?? 0) > 0 ? (
+                  <span className="font-label text-[11px] text-amber-700 dark:text-amber-300">
+                    Harga belum diatur
+                  </span>
+                ) : null}
+              </div>
+            ))}
           </div>
-        ))}
+        )}
       </div>
     </section>
   );

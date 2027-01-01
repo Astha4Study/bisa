@@ -98,6 +98,11 @@ Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md). Detail pengembangan tia
 ### Workspace Web & BISA Desktop
 
 - Halaman workspace: **Overview & Usage**, **Folder & Database**, **Approval Gate**, **Audit Log**, **Policy**, **Token AI**, dan **Pengaturan Akun**.
+- **Overview & Usage** web dan GUI memakai endpoint tenant yang sama, `GET /api/v1/overview?range=7d|30d`, sehingga metrik selalu sinkron.
+- Metrik nyata mencakup panggilan AI, token masuk/keluar, estimasi biaya dari tarif per 1M token, grafik harian WIB, rincian per model, status desktop, dan log sinkron terbaru.
+- Biaya berlabel **Estimasi**; panggilan dengan model yang belum memiliki harga ditandai terpisah dan tidak dianggap nol terkonfirmasi.
+- Overview hanya untuk owner/admin (permission `workspace.manage`); staf tidak melihat biaya/pemakaian seluruh workspace, dan superadmin tetap memakai dashboard telemetri terpisah.
+- Overview menyediakan filter 7/30 hari, state loading/kosong/galat dengan tombol coba lagi, indikator kesegaran data, serta refresh otomatis saat fokus/berkala.
 - Owner dapat mengelola identitas usaha, mengundang staf, mengatur izin, dan memutus desktop aktif.
 - Antarmuka web dan desktop memakai sistem desain yang sama: dark/light mode, font lokal, ilustrasi pixel art, dan skeleton loading.
 - Layout desktop responsif: sidebar menjadi drawer saat ukuran jendela mengecil.
@@ -272,6 +277,10 @@ curl -X POST http://localhost:8080/api/v1/auth/magic-link/verify \
 curl -X POST http://localhost:8080/api/v1/auth/verify-email/confirm \
   -H "Content-Type: application/json" \
   -d '{"token":"<TOKEN_VERIFIKASI>"}'
+
+# ringkasan Overview & Usage tenant (owner/admin; range 7d atau 30d)
+curl "http://localhost:8080/api/v1/overview?range=7d" \
+  -H "Authorization: Bearer <TOKEN>"
 ```
 
 Semua respons API memakai envelope `{ "success": ..., "data": ..., "error": ..., "request_id": ... }`.
@@ -279,7 +288,7 @@ Semua respons API memakai envelope `{ "success": ..., "data": ..., "error": ...,
 ### Alur aplikasi
 
 1. Buka `http://localhost:5173/login` lalu masuk dengan akun demo. Owner diarahkan ke Onboarding/Beranda Owner; staf diarahkan ke Tugas Saya.
-2. Owner dapat mengundang staf, mengatur policy, memantau Desktop Sync, Approval Gate, Audit Log, dan Token AI dari sidebar workspace.
+2. Owner dapat mengundang staf, mengatur policy, memantau Overview & Usage (pemakaian AI, estimasi biaya, status desktop, log sinkron nyata), Desktop Sync, Approval Gate, Audit Log, dan Token AI dari sidebar workspace.
 3. Jalankan desktop dengan `pnpm tauri dev`, lalu gunakan tombol **Masuk** untuk menautkan sesi web ke aplikasi desktop.
 4. Buka menu Desktop Sync untuk menarik sumber dan log dari server; sumber yang ditambahkan di web ikut tampil dan dapat diaktifkan atau dihapus dari desktop.
 5. Di Pengaturan Policy, owner dapat mengubah identitas usaha, mengedit atau menghapus staf, dan memutus desktop aktif.
@@ -292,7 +301,7 @@ Jalankan `go run ./cmd/seed` dari folder `web/` terlebih dahulu. Seeder membuat 
 
 | Role       | Email                     | Password   | Akses utama                                                                                          |
 | ---------- | ------------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
-| Owner      | `owner@example.com`       | `password` | Onboarding, Beranda Owner, undangan staf, policy, Desktop Sync, Approval Gate, Audit Log, Chat Agent |
+| Owner      | `owner@example.com`       | `password` | Onboarding, Overview & Usage, undangan staf, policy, Desktop Sync, Approval Gate, Audit Log, Chat Agent |
 | Staff      | `staff@example.com`       | `password` | Tugas Saya, Chat Agent, dan akses terbatas sesuai permission                                         |
 | Superadmin | `superadmin@example.com`  | `password` | Semua permission platform (role `superadmin`)                                                        |
 

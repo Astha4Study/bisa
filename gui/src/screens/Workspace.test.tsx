@@ -52,6 +52,20 @@ describe('Workspace (shell ala Docker)', () => {
     expect(thread?.className).toContain('overflow-x-hidden');
   });
 
+  it('staff tidak melihat menu Overview & Usage maupun Pengaturan Policy', () => {
+    render(<Workspace role="staff" namaUsaha="Warung Bakso Berkah" />);
+
+    expect(
+      screen.queryByRole('button', { name: /overview & usage/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /pengaturan policy/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /approval gate/i }),
+    ).toBeInTheDocument();
+  });
+
   it('memanggil onLogin saat tombol Masuk diklik', async () => {
     const user = userEvent.setup();
     const onLogin = vi.fn();

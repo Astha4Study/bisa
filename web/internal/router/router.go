@@ -176,6 +176,8 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies, authServ
 	}
 	gatewayService := service.NewGatewayService(gatewayRepo)
 	gatewayHandler := handler.NewGatewayHandler(gatewayService)
+	overviewHandler := handler.NewOverviewHandler(service.NewOverviewService(gatewayRepo, deps.DesktopSync))
+	api.Get("/overview", middleware.Auth(authService), overviewHandler.Get)
 	superadmin := api.Group("/superadmin", middleware.Auth(authService))
 	superadmin.Get("/providers", gatewayHandler.ListProviders)
 	superadmin.Post("/providers", gatewayHandler.SaveProvider)

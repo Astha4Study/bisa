@@ -49,11 +49,16 @@ interface AppShellProps {
 }
 
 // Policy hanya diakses lewat ikon gear di topbar; tamu hanya boleh membuka Chat Agent.
+// Staff tidak memiliki izin workspace.manage sehingga Overview & Usage disembunyikan.
 function grupSidebarUntuk(role: PeranAktif) {
   return navGroups
     .map((grup) => ({
       ...grup,
-      items: grup.items.filter((item) => (role === "guest" ? item.screen === "chat" : item.screen !== "policy")),
+      items: grup.items.filter((item) => {
+        if (role === "guest") return item.screen === "chat";
+        if (role === "staff") return item.screen !== "policy" && item.screen !== "overview";
+        return item.screen !== "policy";
+      }),
     }))
     .filter((grup) => grup.items.length > 0);
 }
@@ -74,6 +79,7 @@ export function AppShell({ role, namaUsaha, namaPengguna, emailPengguna, avatarP
 
   function pilihHalaman(screen: Screen) {
     if (role === "guest" && screen !== "chat") return;
+    if (role === "staff" && screen === "overview") return;
     onNavigate(screen);
     setDrawerOpen(false);
   }
@@ -124,12 +130,6 @@ export function AppShell({ role, namaUsaha, namaPengguna, emailPengguna, avatarP
                     <button aria-current={aktif ? "page" : undefined} className={cn(itemNav, aktif ? itemAktif : itemPasif)} key={item.screen} onClick={() => pilihHalaman(item.screen)} title={item.title} type="button">
                       <Icon className={cn("size-4 shrink-0", aktif && "text-blue-600")} />
                       <span className={teks}>{item.title}</span>
-                      {item.screen === "approval-gate" ? (
-                        <>
-                          <span className={cn("ml-auto rounded bg-amber-100 px-1.5 font-label text-[10px] text-amber-800 dark:bg-amber-900/60 dark:text-amber-200", ciut && "lg:hidden")}>2</span>
-                          {ciut ? <span className="absolute top-1.5 right-2 hidden size-1.5 rounded-full bg-amber-500 lg:block" /> : null}
-                        </>
-                      ) : null}
                     </button>
                   );
                 })}
@@ -179,13 +179,6 @@ export function AppShell({ role, namaUsaha, namaPengguna, emailPengguna, avatarP
           <div className="flex shrink-0 flex-col border-t p-2">
             <div className={lipat}>
               <div className="flex w-56 flex-col gap-2 px-2 pb-2">
-                <div className="flex justify-between font-label text-[11px]">
-                  <span className="text-muted-foreground">Kuota pemakaian</span>
-                  <span className="text-foreground tabular-nums">1,24 / 5 jt</span>
-                </div>
-                <div className="h-1 overflow-hidden rounded bg-muted">
-                  <div className="h-full w-1/4 bg-blue-600" />
-                </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate font-sans text-xs text-foreground">{namaUsaha}</span>
                   <Badge tone="blue">{roleLabel(role)}</Badge>

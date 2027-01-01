@@ -328,6 +328,82 @@ export async function deleteDesktopSourceRequest(id: string): Promise<void> {
   );
 }
 
+export type OverviewRange = '7d' | '30d';
+
+export interface OverviewTotals {
+  requests: number;
+  tokens_in: number;
+  tokens_out: number;
+  tokens_total: number;
+  cost_idr: number;
+}
+
+export interface OverviewSummary {
+  requests: number;
+  errors: number;
+  unpriced_requests?: number;
+  tokens_in: number;
+  tokens_out: number;
+  tokens_total: number;
+  cost_idr: number;
+  avg_requests_per_day: number;
+  avg_cost_per_day: number;
+  previous: OverviewTotals;
+}
+
+export interface OverviewDaily {
+  date: string;
+  requests: number;
+  errors: number;
+  tokens_in: number;
+  tokens_out: number;
+  tokens_total: number;
+  cost_idr: number;
+}
+
+export interface OverviewBreakdown {
+  model: string;
+  requests: number;
+  unpriced_requests?: number;
+  tokens_in: number;
+  tokens_out: number;
+  tokens_total: number;
+  cost_idr: number;
+}
+
+export interface OverviewDesktop {
+  sources_total: number;
+  sources_active: number;
+  rows_total: number;
+  last_sync_at: string | null;
+}
+
+export interface OverviewActivity {
+  id: string;
+  type: string;
+  title: string;
+  detail: string;
+  status: string;
+  created_at: string;
+}
+
+export interface OverviewData {
+  range: OverviewRange;
+  timezone: string;
+  generated_at: string;
+  summary: OverviewSummary;
+  daily: OverviewDaily[];
+  breakdown: OverviewBreakdown[];
+  desktop: OverviewDesktop;
+  recent_activity: OverviewActivity[];
+}
+
+export async function overviewRequest(
+  range: OverviewRange = '7d',
+): Promise<OverviewData> {
+  return authedRequest<OverviewData>(`/api/v1/overview?range=${range}`);
+}
+
 export interface ChatModelOption {
   models: string[];
   default: string;

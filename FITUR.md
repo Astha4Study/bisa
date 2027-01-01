@@ -71,10 +71,15 @@
 - Membuka workspace menampilkan skeleton penuh (sidebar, header, isi) tanpa teks "Memuat workspace…".
 - Tiap halaman workspace punya skeleton 1:1 dengan desain aslinya, disimpan di components/skeleton.
 - Daftar perangkat dan tabel hak akses memakai baris skeleton saat datanya dimuat.
-- Toggle 7 Hari / 30 Hari di hero workspace menghitung ulang tugas, token, biaya, dan rata-rata per hari.
-- Kartu Approval Gate di Overview menampilkan 2 tiket terbaru dengan desain kartu halaman Approval Gate.
-- Tombol Tahan/Setujui di kartu Overview diganti link ke halaman /workspace/approval-gate.
-- Tombol Cek Approval Gate di hero dan sel Validasi Owner menuju ke /workspace/approval-gate.
+- Overview & Usage web/GUI memakai GET /api/v1/overview?range=7d|30d untuk data tenant yang sama dan sinkron.
+- Metrik overview: panggilan AI, token masuk/keluar, estimasi biaya per 1M token, error, dan perbandingan periode sebelumnya.
+- Grafik harian WIB terisi nol per hari, rincian per model, ringkasan desktop, dan aktivitas sinkron terbaru berasal dari server.
+- Biaya berlabel Estimasi; model tanpa tarif ditandai agar tidak dianggap nol terkonfirmasi.
+- Filter 7/30 hari memuat ulang data; overview punya state loading, kosong, galat + Coba lagi, dan indikator kesegaran.
+- Overview menyegarkan otomatis tiap 60 detik dan saat tab/jendela kembali fokus tanpa fallback data palsu.
+- Permission workspace.manage membatasi Overview untuk owner/admin; staf tidak melihat biaya/pemakaian workspace.
+- Menu Overview & Usage disembunyikan di GUI untuk staf; superadmin tetap memakai dashboard telemetri terpisah.
+- Tombol Buka Approval Gate di hero menuju /workspace/approval-gate tanpa menampilkan jumlah tiket palsu.
 - Halaman Pengaturan Akun di /workspace/settings berisi ringkasan identitas akun dan tab Profil, Keamanan, Perangkat.
 - Ringkasan identitas dan tab mengambil nama, email, peran, usaha, dan jumlah perangkat dari akun yang login.
 - Tab Profil & Nama menyimpan nama akun dan identitas usaha ke server lalu memperbarui sesi; email terkunci.
@@ -114,7 +119,8 @@
 - Policy GUI: Hak Akses & Peran menyatukan anggota, undangan, dan permintaan bergabung; tombol Tambah Staff membuka baris email.
 - Log sinkronisasi tersimpan nyata di SQLite (tambah/hapus/aktif/sinkron), kartu sumber menampilkan schema dan jumlah baris asli.
 - Saat log kosong, tabel log diisi otomatis dari sumber yang terkoneksi; file Excel dibaca nyata untuk nama sheet dan jumlah baris.
-- Card Desktop Overview web/GUI menampilkan sumber/log asli Postgres/engine; toggle tersimpan via bridge.
+- Kartu status desktop Overview membaca sumber aktif, total baris, dan sinkron terakhir dari API overview.
+- GUI Overview tetap menampilkan DatabaseSources dengan toggle sumber tersimpan via bridge.
 - GUI Desktop Sync menarik sumber/log server, menggabungkan izin sumber, dan menampilkan sumber khusus server.
 - Policy GUI mengubah nama, jenis, dan alamat usaha via PUT /api/v1/store; sesi dan header ikut diperbarui.
 - Policy GUI mengedit nama/email/sandi staf dan menghapus staf dengan konfirmasi; akun owner tidak dapat dihapus.

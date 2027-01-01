@@ -105,10 +105,16 @@ export function Workspace({
 
   function bukaHalaman(next: Screen) {
     if (role === 'guest' && next !== 'chat') return;
+    if (role === 'staff' && next === 'overview') return;
     setHalaman(next);
   }
 
-  const halamanAktif: Screen = role === 'guest' ? 'chat' : halaman;
+  const halamanAktif: Screen =
+    role === 'guest'
+      ? 'chat'
+      : role === 'staff' && halaman === 'overview'
+        ? 'chat'
+        : halaman;
 
   return (
     <AppShell
