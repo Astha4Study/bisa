@@ -15,10 +15,15 @@ import { Route as WorkspaceRouteRouteImport } from './routes/_workspace/route'
 import { Route as AuthGoogleCallbackIndexRouteImport } from './routes/_auth/google-callback/index'
 import { Route as AuthJoinPendingIndexRouteImport } from './routes/_auth/join-pending/index'
 import { Route as AuthLoginIndexRouteImport } from './routes/_auth/login/index'
+import { Route as AuthMagicLinkIndexRouteImport } from './routes/_auth/magic-link/index'
 import { Route as AuthOnboardingIndexRouteImport } from './routes/_auth/onboarding/index'
 import { Route as AuthRegisterIndexRouteImport } from './routes/_auth/register/index'
+import { Route as AuthVerifyEmailIndexRouteImport } from './routes/_auth/verify-email/index'
 import { Route as PubliclandingIndexRouteImport } from './routes/_public/(landing)/index'
 import { Route as WorkspaceWorkspaceIndexRouteImport } from './routes/_workspace/workspace/index'
+import { Route as AuthMagicLinkRequestIndexRouteImport } from './routes/_auth/magic-link/request/index'
+import { Route as AuthMagicLinkVerifyIndexRouteImport } from './routes/_auth/magic-link/verify/index'
+import { Route as AuthVerifyEmailVerifyIndexRouteImport } from './routes/_auth/verify-email/verify/index'
 import { Route as PubliclandingDemoIndexRouteImport } from './routes/_public/(landing)/demo/index'
 import { Route as PubliclandingDownloadIndexRouteImport } from './routes/_public/(landing)/download/index'
 import { Route as PubliclandingFeaturesIndexRouteImport } from './routes/_public/(landing)/features/index'
@@ -59,6 +64,11 @@ const AuthLoginIndexRoute = AuthLoginIndexRouteImport.update({
   path: '/login/',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const AuthMagicLinkIndexRoute = AuthMagicLinkIndexRouteImport.update({
+  id: '/magic-link/',
+  path: '/magic-link/',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 const AuthOnboardingIndexRoute = AuthOnboardingIndexRouteImport.update({
   id: '/onboarding/',
   path: '/onboarding/',
@@ -67,6 +77,11 @@ const AuthOnboardingIndexRoute = AuthOnboardingIndexRouteImport.update({
 const AuthRegisterIndexRoute = AuthRegisterIndexRouteImport.update({
   id: '/register/',
   path: '/register/',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthVerifyEmailIndexRoute = AuthVerifyEmailIndexRouteImport.update({
+  id: '/verify-email/',
+  path: '/verify-email/',
   getParentRoute: () => AuthRouteRoute,
 } as any)
 const PubliclandingIndexRoute = PubliclandingIndexRouteImport.update({
@@ -79,6 +94,24 @@ const WorkspaceWorkspaceIndexRoute = WorkspaceWorkspaceIndexRouteImport.update({
   path: '/workspace/',
   getParentRoute: () => WorkspaceRouteRoute,
 } as any)
+const AuthMagicLinkRequestIndexRoute =
+  AuthMagicLinkRequestIndexRouteImport.update({
+    id: '/magic-link/request/',
+    path: '/magic-link/request/',
+    getParentRoute: () => AuthRouteRoute,
+  } as any)
+const AuthMagicLinkVerifyIndexRoute =
+  AuthMagicLinkVerifyIndexRouteImport.update({
+    id: '/magic-link/verify/',
+    path: '/magic-link/verify/',
+    getParentRoute: () => AuthRouteRoute,
+  } as any)
+const AuthVerifyEmailVerifyIndexRoute =
+  AuthVerifyEmailVerifyIndexRouteImport.update({
+    id: '/verify-email/verify/',
+    path: '/verify-email/verify/',
+    getParentRoute: () => AuthRouteRoute,
+  } as any)
 const PubliclandingDemoIndexRoute = PubliclandingDemoIndexRouteImport.update({
   id: '/(landing)/demo/',
   path: '/demo/',
@@ -156,9 +189,14 @@ export interface FileRoutesByFullPath {
   '/google-callback/': typeof AuthGoogleCallbackIndexRoute
   '/join-pending/': typeof AuthJoinPendingIndexRoute
   '/login/': typeof AuthLoginIndexRoute
+  '/magic-link/': typeof AuthMagicLinkIndexRoute
   '/onboarding/': typeof AuthOnboardingIndexRoute
   '/register/': typeof AuthRegisterIndexRoute
+  '/verify-email/': typeof AuthVerifyEmailIndexRoute
   '/workspace/': typeof WorkspaceWorkspaceIndexRoute
+  '/magic-link/request/': typeof AuthMagicLinkRequestIndexRoute
+  '/magic-link/verify/': typeof AuthMagicLinkVerifyIndexRoute
+  '/verify-email/verify/': typeof AuthVerifyEmailVerifyIndexRoute
   '/demo/': typeof PubliclandingDemoIndexRoute
   '/download/': typeof PubliclandingDownloadIndexRoute
   '/features/': typeof PubliclandingFeaturesIndexRoute
@@ -177,9 +215,14 @@ export interface FileRoutesByTo {
   '/google-callback': typeof AuthGoogleCallbackIndexRoute
   '/join-pending': typeof AuthJoinPendingIndexRoute
   '/login': typeof AuthLoginIndexRoute
+  '/magic-link': typeof AuthMagicLinkIndexRoute
   '/onboarding': typeof AuthOnboardingIndexRoute
   '/register': typeof AuthRegisterIndexRoute
+  '/verify-email': typeof AuthVerifyEmailIndexRoute
   '/workspace': typeof WorkspaceWorkspaceIndexRoute
+  '/magic-link/request': typeof AuthMagicLinkRequestIndexRoute
+  '/magic-link/verify': typeof AuthMagicLinkVerifyIndexRoute
+  '/verify-email/verify': typeof AuthVerifyEmailVerifyIndexRoute
   '/demo': typeof PubliclandingDemoIndexRoute
   '/download': typeof PubliclandingDownloadIndexRoute
   '/features': typeof PubliclandingFeaturesIndexRoute
@@ -201,10 +244,15 @@ export interface FileRoutesById {
   '/_auth/google-callback/': typeof AuthGoogleCallbackIndexRoute
   '/_auth/join-pending/': typeof AuthJoinPendingIndexRoute
   '/_auth/login/': typeof AuthLoginIndexRoute
+  '/_auth/magic-link/': typeof AuthMagicLinkIndexRoute
   '/_auth/onboarding/': typeof AuthOnboardingIndexRoute
   '/_auth/register/': typeof AuthRegisterIndexRoute
+  '/_auth/verify-email/': typeof AuthVerifyEmailIndexRoute
   '/_public/(landing)/': typeof PubliclandingIndexRoute
   '/_workspace/workspace/': typeof WorkspaceWorkspaceIndexRoute
+  '/_auth/magic-link/request/': typeof AuthMagicLinkRequestIndexRoute
+  '/_auth/magic-link/verify/': typeof AuthMagicLinkVerifyIndexRoute
+  '/_auth/verify-email/verify/': typeof AuthVerifyEmailVerifyIndexRoute
   '/_public/(landing)/demo/': typeof PubliclandingDemoIndexRoute
   '/_public/(landing)/download/': typeof PubliclandingDownloadIndexRoute
   '/_public/(landing)/features/': typeof PubliclandingFeaturesIndexRoute
@@ -225,9 +273,14 @@ export interface FileRouteTypes {
     | '/google-callback/'
     | '/join-pending/'
     | '/login/'
+    | '/magic-link/'
     | '/onboarding/'
     | '/register/'
+    | '/verify-email/'
     | '/workspace/'
+    | '/magic-link/request/'
+    | '/magic-link/verify/'
+    | '/verify-email/verify/'
     | '/demo/'
     | '/download/'
     | '/features/'
@@ -246,9 +299,14 @@ export interface FileRouteTypes {
     | '/google-callback'
     | '/join-pending'
     | '/login'
+    | '/magic-link'
     | '/onboarding'
     | '/register'
+    | '/verify-email'
     | '/workspace'
+    | '/magic-link/request'
+    | '/magic-link/verify'
+    | '/verify-email/verify'
     | '/demo'
     | '/download'
     | '/features'
@@ -269,10 +327,15 @@ export interface FileRouteTypes {
     | '/_auth/google-callback/'
     | '/_auth/join-pending/'
     | '/_auth/login/'
+    | '/_auth/magic-link/'
     | '/_auth/onboarding/'
     | '/_auth/register/'
+    | '/_auth/verify-email/'
     | '/_public/(landing)/'
     | '/_workspace/workspace/'
+    | '/_auth/magic-link/request/'
+    | '/_auth/magic-link/verify/'
+    | '/_auth/verify-email/verify/'
     | '/_public/(landing)/demo/'
     | '/_public/(landing)/download/'
     | '/_public/(landing)/features/'
@@ -337,6 +400,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthLoginIndexRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/_auth/magic-link/': {
+      id: '/_auth/magic-link/'
+      path: '/magic-link'
+      fullPath: '/magic-link/'
+      preLoaderRoute: typeof AuthMagicLinkIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
     '/_auth/onboarding/': {
       id: '/_auth/onboarding/'
       path: '/onboarding'
@@ -349,6 +419,13 @@ declare module '@tanstack/react-router' {
       path: '/register'
       fullPath: '/register/'
       preLoaderRoute: typeof AuthRegisterIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/_auth/verify-email/': {
+      id: '/_auth/verify-email/'
+      path: '/verify-email'
+      fullPath: '/verify-email/'
+      preLoaderRoute: typeof AuthVerifyEmailIndexRouteImport
       parentRoute: typeof AuthRouteRoute
     }
     '/_public/(landing)/': {
@@ -364,6 +441,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/workspace/'
       preLoaderRoute: typeof WorkspaceWorkspaceIndexRouteImport
       parentRoute: typeof WorkspaceRouteRoute
+    }
+    '/_auth/magic-link/request/': {
+      id: '/_auth/magic-link/request/'
+      path: '/magic-link/request'
+      fullPath: '/magic-link/request/'
+      preLoaderRoute: typeof AuthMagicLinkRequestIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/_auth/magic-link/verify/': {
+      id: '/_auth/magic-link/verify/'
+      path: '/magic-link/verify'
+      fullPath: '/magic-link/verify/'
+      preLoaderRoute: typeof AuthMagicLinkVerifyIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/_auth/verify-email/verify/': {
+      id: '/_auth/verify-email/verify/'
+      path: '/verify-email/verify'
+      fullPath: '/verify-email/verify/'
+      preLoaderRoute: typeof AuthVerifyEmailVerifyIndexRouteImport
+      parentRoute: typeof AuthRouteRoute
     }
     '/_public/(landing)/demo/': {
       id: '/_public/(landing)/demo/'
@@ -456,16 +554,26 @@ interface AuthRouteRouteChildren {
   AuthGoogleCallbackIndexRoute: typeof AuthGoogleCallbackIndexRoute
   AuthJoinPendingIndexRoute: typeof AuthJoinPendingIndexRoute
   AuthLoginIndexRoute: typeof AuthLoginIndexRoute
+  AuthMagicLinkIndexRoute: typeof AuthMagicLinkIndexRoute
   AuthOnboardingIndexRoute: typeof AuthOnboardingIndexRoute
   AuthRegisterIndexRoute: typeof AuthRegisterIndexRoute
+  AuthVerifyEmailIndexRoute: typeof AuthVerifyEmailIndexRoute
+  AuthMagicLinkRequestIndexRoute: typeof AuthMagicLinkRequestIndexRoute
+  AuthMagicLinkVerifyIndexRoute: typeof AuthMagicLinkVerifyIndexRoute
+  AuthVerifyEmailVerifyIndexRoute: typeof AuthVerifyEmailVerifyIndexRoute
 }
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthGoogleCallbackIndexRoute: AuthGoogleCallbackIndexRoute,
   AuthJoinPendingIndexRoute: AuthJoinPendingIndexRoute,
   AuthLoginIndexRoute: AuthLoginIndexRoute,
+  AuthMagicLinkIndexRoute: AuthMagicLinkIndexRoute,
   AuthOnboardingIndexRoute: AuthOnboardingIndexRoute,
   AuthRegisterIndexRoute: AuthRegisterIndexRoute,
+  AuthVerifyEmailIndexRoute: AuthVerifyEmailIndexRoute,
+  AuthMagicLinkRequestIndexRoute: AuthMagicLinkRequestIndexRoute,
+  AuthMagicLinkVerifyIndexRoute: AuthMagicLinkVerifyIndexRoute,
+  AuthVerifyEmailVerifyIndexRoute: AuthVerifyEmailVerifyIndexRoute,
 }
 
 const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(

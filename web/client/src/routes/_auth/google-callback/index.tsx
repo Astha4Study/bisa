@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/icon";
 import { Link } from "@/components/link";
 import { ButtonSecondary } from "@/components/pixel-button";
@@ -13,8 +13,12 @@ function RouteComponent() {
   const navigate = useNavigate();
   const [galat, setGalat] = useState<string | null>(null);
   const [sesiTerkirim, setSesiTerkirim] = useState(false);
+  // Cegah pemrosesan token dobel saat efek dijalankan dua kali.
+  const sudahProses = useRef(false);
 
   useEffect(() => {
+    if (sudahProses.current) return;
+    sudahProses.current = true;
     const params = new URLSearchParams(window.location.search);
     const token = params.get("token");
     const desktop = params.get("desktop") === "1";

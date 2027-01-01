@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { ArrowRightIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
+import { ArrowRightIcon, EyeIcon, EyeOffIcon, MailIcon } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import RegisterIllustration from '@/assets/illustration/register-illustration.png';
 import RegisterIllustrationMobile from '@/assets/illustration/register-illustration-mobile.png';
@@ -66,14 +66,18 @@ function RouteComponent() {
 
     setMemproses(true);
     try {
-      const session = await register({
+      const result = await register({
         name: nama.trim(),
         email: email.trim(),
         password: sandi,
         role: isInvite ? 'staff' : 'owner',
         invite_code: isInvite ? inviteToken : undefined,
       });
-      await navigate({ to: landingPathFor(session) });
+      if (result.status === 'verification') {
+        window.location.href = `/verify-email?${new URLSearchParams({ email: result.email }).toString()}`;
+        return;
+      }
+      await navigate({ to: landingPathFor(result.session) });
     } catch (error) {
       setMemproses(false);
       if (error instanceof ApiError) {
@@ -98,6 +102,10 @@ function RouteComponent() {
       }
       setGalat('Tidak dapat menghubungi server. Pastikan API berjalan.');
     }
+  };
+
+  const keMagicLink = () => {
+    window.location.href = '/magic-link/request';
   };
 
   return (
@@ -175,6 +183,15 @@ function RouteComponent() {
                   src={GoogleLogo}
                 />
                 <span>Lanjutkan dengan Google</span>
+              </ButtonSecondary>
+
+              <ButtonSecondary
+                className="w-full gap-2.5 py-2.5"
+                onClick={keMagicLink}
+                type="button"
+              >
+                <MailIcon className="size-4 shrink-0" />
+                <span>Masuk dengan Magic Link</span>
               </ButtonSecondary>
 
               <div className="flex items-center gap-2">

@@ -17,6 +17,8 @@ import {
 gsap.registerPlugin(useGSAP);
 
 const LAST_SYNC_KEY = "bisa.desktop.lastSync";
+// Perangkat dianggap terhubung jika ada aktivitas sinkron dalam 5 menit terakhir.
+const BATAS_TERHUBUNG_MS = 5 * 60 * 1000;
 
 function bacaWaktuSinkron(): number | null {
   try {
@@ -50,42 +52,44 @@ export default function DesktopAgentBridge() {
   const [terunduh, setTerunduh] = useState(hasDownloadedDesktop);
   const [namaPerangkat, setNamaPerangkat] = useState<string | null>(null);
   const [lastSync, setLastSync] = useState<number | null>(bacaWaktuSinkron);
+  const [latensi, setLatensi] = useState<number | null>(null);
 
-  useEffect(() => {
-    let aktif = true;
-    Promise.all([
+  async function muatStatus() {
+    const mulai = performance.now();
+    const [devices, sources, logs] = await Promise.all([
       listDevices().catch(() => []),
       listDesktopSources().catch(() => []),
       listDesktopLogs().catch(() => []),
-    ]).then(([devices, sources, logs]) => {
-      if (!aktif) return;
-      const desktop = devices
-        .filter((device) => device.device_type === "desktop")
-        .sort((a, b) => Date.parse(b.last_seen_at) - Date.parse(a.last_seen_at))[0];
-      if (desktop?.device_name) setNamaPerangkat(desktop.device_name);
+    ]);
+    setLatensi(Math.max(1, Math.round(performance.now() - mulai)));
 
-      // Status terhubung diambil dari data akun, bukan hanya catatan lokal,
-      // supaya tetap benar setelah reload/berganti perangkat.
-      const adaData = Boolean(desktop) || sources.length > 0 || logs.length > 0;
-      if (adaData) {
-        setTersinkron(true);
-        markDeviceConnected();
-      }
-      const terbaru = logs
-        .map((log) => Date.parse(log.created_at))
-        .filter((waktu) => Number.isFinite(waktu))
-        .sort((a, b) => b - a)[0];
-      if (terbaru) {
-        setLastSync((lama) => (lama && lama >= terbaru ? lama : terbaru));
-        try {
-          const tersimpan = Number(localStorage.getItem(LAST_SYNC_KEY));
-          if (!Number.isFinite(tersimpan) || tersimpan < terbaru) {
-            localStorage.setItem(LAST_SYNC_KEY, String(terbaru));
-          }
-        } catch {
-          // abaikan storage yang diblokir
-        }
-      }
+    const desktop = devices
+      .filter((device) => device.device_type === "desktop")
+      .sort((a, b) => Date.parse(b.last_seen_at) - Date.parse(a.last_seen_at))[0];
+    if (desktop?.device_name) setNamaPerangkat(desktop.device_name);
+
+    // Waktu aktivitas terbaru dari server: log, perangkat, atau sumber.
+    const waktu = [
+      ...logs.map((log) => Date.parse(log.created_at)),
+      ...sources.map((source) => Date.parse(source.updated_at)),
+      ...(desktop ? [Date.parse(desktop.last_seen_at)] : []),
+    ]
+      .filter((nilai) => Number.isFinite(nilai))
+      .sort((a, b) => b - a)[0];
+
+    const baru = typeof waktu === "number" && Date.now() - waktu <= BATAS_TERHUBUNG_MS;
+    setTersinkron(baru);
+    if (baru) markDeviceConnected();
+    if (typeof waktu === "number") {
+      setLastSync((lama) => (lama && lama >= waktu ? lama : waktu));
+      setTersinkron(baru);
+    }
+  }
+
+  useEffect(() => {
+    let aktif = true;
+    void muatStatus().catch(() => {
+      if (aktif) setTersinkron(false);
     });
     return () => {
       aktif = false;
@@ -94,17 +98,12 @@ export default function DesktopAgentBridge() {
 
   const namaTampil = namaPerangkat ?? (tersinkron ? "BISA Desktop" : "Belum ada perangkat");
 
-  // shortcut: status sinkron desktop dicatat lokal per perangkat; ganti ke status API saat endpoint sinkron tersedia.
-  function sinkronkan() {
-    markDeviceConnected();
-    const waktu = Date.now();
+  async function sinkronkan() {
     try {
-      localStorage.setItem(LAST_SYNC_KEY, String(waktu));
+      await muatStatus();
     } catch {
-      // abaikan storage yang diblokir
+      setTersinkron(false);
     }
-    setLastSync(waktu);
-    setTersinkron(true);
   }
 
   useGSAP(
@@ -167,7 +166,7 @@ export default function DesktopAgentBridge() {
         <div className="flex items-center gap-3">
           {tersinkron ? (
             <>
-              <span className="font-label text-xs tabular-nums text-muted-foreground">Latensi Lokal: 14 ms</span>
+              <span className="font-label text-xs tabular-nums text-muted-foreground">Latensi Server: {latensi !== null ? `${latensi} ms` : "—"}</span>
               <span className="font-label text-xs tabular-nums text-emerald-700 dark:text-emerald-300">Terakhir sinkron: {formatWaktuSinkron(lastSync)}</span>
             </>
           ) : (

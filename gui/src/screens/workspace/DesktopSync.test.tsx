@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DesktopSync } from './DesktopSync';
@@ -96,7 +96,7 @@ describe('DesktopSync', () => {
     ).toBeInTheDocument();
   });
 
-  it('log kosong diisi dari sumber yang terkoneksi', async () => {
+  it('sumber terkoneksi tanpa log tidak membuat baris log palsu', async () => {
     localStorage.removeItem('bisa.desktop.syncLogs');
     localStorage.setItem(
       'bisa.local.sources',
@@ -113,9 +113,10 @@ describe('DesktopSync', () => {
       ]),
     );
     render(<DesktopSync role="owner" />);
-    expect(await screen.findByText('Sumber terhubung')).toBeInTheDocument();
-    expect(screen.getByText(/Sheet: Harian, Stok.*24 baris/i)).toBeInTheDocument();
-    expect(screen.queryByText('Belum ada log sinkronisasi.')).toBeNull();
+    expect(
+      await screen.findByText('Belum ada log sinkronisasi.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Sumber terhubung')).toBeNull();
     localStorage.removeItem('bisa.local.sources');
   });
 
@@ -309,5 +310,24 @@ describe('DesktopSync', () => {
         }),
       ]),
     );
+  });
+
+  it('sinkron otomatis tiap 30 detik saat berjalan di Tauri', async () => {
+    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
+    vi.useFakeTimers();
+    try {
+      render(<DesktopSync role="owner" />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(29_000);
+      });
+      expect(mocks.invoke).not.toHaveBeenCalledWith('sinkronkan_sumber');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      expect(mocks.invoke).toHaveBeenCalledWith('sinkronkan_sumber');
+    } finally {
+      vi.useRealTimers();
+      delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
+    }
   });
 });

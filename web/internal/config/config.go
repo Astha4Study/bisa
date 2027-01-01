@@ -36,8 +36,11 @@ type Config struct {
 	KenariAPIKey       string
 	KenariBaseURL      string
 	KenariModel        string
-	ResendAPIKey       string
-	ResendFrom         string
+	SMTPHost           string
+	SMTPPort           string
+	SMTPUser           string
+	SMTPPass           string
+	SMTPFrom           string
 }
 
 // Load reads .env (optional) and the process environment into a Config.
@@ -69,8 +72,11 @@ func Load() (*Config, error) {
 		KenariAPIKey:       getEnv("KENARI_API_KEY", ""),
 		KenariBaseURL:      strings.TrimRight(getEnv("KENARI_BASE_URL", "https://kenari.id/v1"), "/"),
 		KenariModel:        getEnv("KENARI_MODEL", "kenari-free"),
-		ResendAPIKey:       getEnv("RESEND_API_KEY", ""),
-		ResendFrom:         getEnv("RESEND_FROM", "BISA <onboarding@resend.dev>"),
+		SMTPHost:           getEnv("SMTP_HOST", ""),
+		SMTPPort:           getEnv("SMTP_PORT", "587"),
+		SMTPUser:           getEnv("SMTP_USER", ""),
+		SMTPPass:           getEnv("SMTP_PASS", ""),
+		SMTPFrom:           getEnv("SMTP_FROM", "BISA <hello@noreply.1only.my.id>"),
 	}
 
 	if _, err := strconv.Atoi(cfg.Port); err != nil {

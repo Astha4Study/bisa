@@ -53,8 +53,10 @@ Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md). Detail pengembangan tia
 
 ### Autentikasi & Manajemen Tim
 
-- Login email & kata sandi, Google OAuth, sesi bearer token 30 hari, dan logout.
-- Registrasi mandiri untuk **owner**; usaha & workspace baru dibuat otomatis.
+- Login email & kata sandi, Google OAuth, magic link email (tautan sekali pakai berlaku 15 menit), sesi bearer token 30 hari, dan logout.
+- Login magic link memakai halaman **Cek Email Anda** dengan tombol kirim ulang berjeda 45 detik.
+- Registrasi mandiri untuk **owner**; usaha & workspace baru dibuat otomatis dan akun aktif setelah **verifikasi email** (tautan berlaku 24 jam, sekali pakai).
+- Halaman **/verify-email** untuk cek email dan kirim ulang tautan verifikasi (jeda 45 detik), serta **/verify-email/verify** untuk aktivasi.
 - Staf bergabung lewat undangan email (link berlaku 24 jam, sekali pakai) dan disetujui owner terlebih dahulu.
 - RBAC **owner/staff** dengan permission tersimpan di database dan ditegakkan di backend.
 - Staf yang dinonaktifkan langsung kehilangan akses, termasuk sesi yang masih aktif.
@@ -73,6 +75,7 @@ Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md). Detail pengembangan tia
 
 - Aplikasi desktop Tauri terhubung ke backend dan menautkan sesi lewat deep link `bisa://auth?token=...`.
 - Desktop mendorong sumber, log sinkronisasi, dan telemetri ke backend; web tetap menampilkan data meski desktop ditutup.
+- Sinkronisasi di engine lokal membaca ulang sumber dan membandingkannya dengan snapshot baris di SQLite; log mencatat jumlah data baru dan data yang dihapus. GUI menjalankan sinkron otomatis tiap 30 detik dan tidak menulis log duplikat saat data tidak berubah.
 - Sinkronisasi izin sumber dua arah: perubahan izin di web tercermin di GUI, sumber khusus server tampil di desktop.
 - Log sinkronisasi tersimpan nyata di SQLite, termasuk pembacaan file Excel untuk nama sheet dan jumlah baris.
 
@@ -96,7 +99,7 @@ Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md). Detail pengembangan tia
 
 | Bagian                           | Teknologi                                                                                                                          |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| **Backend (`web/`)**             | Go 1.27.5, Fiber v2, PostgreSQL via pgx v5, go-playground/validator, godotenv, bcrypt, Google OAuth, Kenari API (chat/SSE), Resend |
+| **Backend (`web/`)**             | Go 1.27.5, Fiber v2, PostgreSQL via pgx v5, go-playground/validator, godotenv, bcrypt, Google OAuth, Kenari API (chat/SSE), SMTP (Mailtrap) |
 | **Frontend web (`web/client/`)** | React 19, TanStack Router, Rsbuild 2 (Rspack), Tailwind CSS v4, Base UI/shadcn, Recharts, GSAP, next-themes, lucide-react, Biome   |
 | **Desktop (`gui/`)**             | Tauri v2, Rust (edition 2024), React 19, Vite 7, Tailwind CSS v4, Base UI, Recharts, GSAP, rusqlite, calamine, Vitest              |
 | **Database**                     | PostgreSQL (lokal atau Neon-compatible) untuk backend; SQLite lokal di aplikasi desktop                                            |
@@ -107,7 +110,7 @@ Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md). Detail pengembangan tia
 - **Node.js (LTS)** dan **pnpm** untuk frontend web dan GUI.
 - **PostgreSQL** yang dapat diakses (lokal atau Neon) beserta connection string untuk `DATABASE_URL`.
 - **Rust toolchain** (rustup, mendukung edition 2024) dan dependensi sistem **Tauri v2** untuk menjalankan GUI desktop. Di Windows: Microsoft C++ Build Tools dan WebView2; di Linux/macOS ikuti prasyarat resmi Tauri.
-- **Opsional:** kredensial Google OAuth, API key Kenari, dan API key Resend untuk fitur integrasi terkait.
+- **Opsional:** kredensial Google OAuth, API key Kenari, dan kredensial SMTP (misalnya Mailtrap) untuk email undangan dan magic link.
 
 ## Environment Variables
 
@@ -143,8 +146,11 @@ Berkas `.env` diabaikan Git; jangan pernah meng-commit kredensial. Contoh tersed
 | `KENARI_MODEL`          | Tidak | `kenari-free`                                       | Model default Chat Agent.                                                                                 |
 | `KENARI_CONTEXT_WINDOW` | Tidak | `128000`                                            | Ukuran context window model (token).                                                                      |
 | `KENARI_OUTPUT_TOKENS`  | Tidak | `8000`                                              | Reservasi token output untuk anggaran konteks.                                                            |
-| `RESEND_API_KEY`        | Tidak | —                                                   | API key Resend untuk email undangan staf.                                                                 |
-| `RESEND_FROM`           | Tidak | `BISA <onboarding@resend.dev>`                      | Alamat pengirim email undangan.                                                                           |
+| `SMTP_HOST`             | Tidak | —                                                   | Host SMTP untuk email undangan staf dan tautan magic link (contoh: `bulk.smtp.mailtrap.io`).             |
+| `SMTP_PORT`             | Tidak | `587`                                               | Port SMTP STARTTLS. Mailtrap juga menerima port `2525` bila `587` terblokir.                              |
+| `SMTP_USER`             | Tidak | —                                                   | Nama pengguna SMTP (Mailtrap: `api`).                                                                     |
+| `SMTP_PASS`             | Tidak | —                                                   | Kata sandi/token SMTP.                                                                                    |
+| `SMTP_FROM`             | Tidak | `BISA <hello@noreply.1only.my.id>`                  | Alamat pengirim email undangan dan magic link.                                                            |
 | `SEED_PASSWORD`         | Tidak | `password`                                          | Password akun demo saat menjalankan seeder.                                                               |
 | `SEED_STORE_NAME`       | Tidak | `BISA Local Development`                            | Nama usaha yang dibuat seeder.                                                                            |
 | `SEED_STORE_SLUG`       | Tidak | `bisa-local-development`                            | Slug usaha yang dibuat seeder.                                                                            |
@@ -247,6 +253,21 @@ curl -X POST http://localhost:8080/api/v1/auth/login \
 # gunakan token dari respons login untuk endpoint terproteksi
 curl http://localhost:8080/api/v1/auth/me \
   -H "Authorization: Bearer <TOKEN>"
+
+# minta tautan masuk magic link (dikirim lewat SMTP)
+curl -X POST http://localhost:8080/api/v1/auth/magic-link \
+  -H "Content-Type: application/json" \
+  -d '{"email":"owner@example.com"}'
+
+# tukar token dari tautan email menjadi sesi
+curl -X POST http://localhost:8080/api/v1/auth/magic-link/verify \
+  -H "Content-Type: application/json" \
+  -d '{"token":"<TOKEN_DARI_EMAIL>"}'
+
+# aktifkan akun owner dari tautan verifikasi email
+curl -X POST http://localhost:8080/api/v1/auth/verify-email/confirm \
+  -H "Content-Type: application/json" \
+  -d '{"token":"<TOKEN_VERIFIKASI>"}'
 ```
 
 Semua respons API memakai envelope `{ "success": ..., "data": ..., "error": ..., "request_id": ... }`.
@@ -276,4 +297,4 @@ Nilai password dan akun dapat diubah lewat `SEED_PASSWORD`, `SEED_EMAIL`, `SEED_
 
 **License:** Proyek ini dirilis di bawah lisensi **MIT** — bebas digunakan, dimodifikasi, dan didistribusikan dengan tetap menyertakan pemberitahuan hak cipta. Lihat berkas [`LICENSE`](LICENSE) untuk detail lengkapnya.
 
-**Acknowledgments:** Terima kasih kepada proyek dan layanan open source yang dipakai, antara lain Go, Fiber, pgx, go-playground/validator, React, TanStack Router, Rsbuild/Rspack, Tailwind CSS, Base UI, shadcn/ui, Recharts, GSAP, lucide-react, next-themes, Tauri, Rust, rusqlite, calamine, Vite, Vitest, Biome, Fontsource (Plus Jakarta Sans, Rubik, Geist Mono), serta layanan Google OAuth, Kenari AI, Resend, dan PostgreSQL/Neon.
+**Acknowledgments:** Terima kasih kepada proyek dan layanan open source yang dipakai, antara lain Go, Fiber, pgx, go-playground/validator, React, TanStack Router, Rsbuild/Rspack, Tailwind CSS, Base UI, shadcn/ui, Recharts, GSAP, lucide-react, next-themes, Tauri, Rust, rusqlite, calamine, Vite, Vitest, Biome, Fontsource (Plus Jakarta Sans, Rubik, Geist Mono), serta layanan Google OAuth, Kenari AI, Mailtrap/SMTP, dan PostgreSQL/Neon.

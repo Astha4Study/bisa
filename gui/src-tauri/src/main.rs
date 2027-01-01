@@ -170,6 +170,11 @@ fn init_db(conn: &Connection) -> Result<(), String> {
             durasi_ms INTEGER NOT NULL DEFAULT 0,
             ukuran_bytes INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+        );
+        CREATE TABLE IF NOT EXISTS source_snapshots (
+            source_id INTEGER NOT NULL,
+            row_hash TEXT NOT NULL,
+            PRIMARY KEY (source_id, row_hash)
         );",
     )
     .map_err(|e| e.to_string())?;
@@ -375,36 +380,271 @@ fn list_sync_logs(db: State<Db>) -> Result<Vec<SyncLogOut>, String> {
     query_sync_logs(&conn)
 }
 
-#[tauri::command]
-fn sinkronkan_sumber(db: State<Db>) -> Result<Vec<SyncLogOut>, String> {
-    let conn = db.0.lock().map_err(|e| e.to_string())?;
-    let sumber = query_sources(&conn)?;
+fn hash_baris(baris: &str) -> String {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    baris.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
+}
+
+fn nilai_kolom_ke_teks(nilai: rusqlite::types::ValueRef<'_>) -> String {
+    use rusqlite::types::ValueRef;
+    match nilai {
+        ValueRef::Null => String::new(),
+        ValueRef::Integer(n) => n.to_string(),
+        ValueRef::Real(f) => f.to_string(),
+        ValueRef::Text(t) => String::from_utf8_lossy(t).to_string(),
+        ValueRef::Blob(b) => b.iter().map(|v| format!("{v:02x}")).collect(),
+    }
+}
+
+fn baca_baris_sqlite(path: &Path) -> Vec<String> {
+    let Ok(conn) = Connection::open_with_flags(
+        path,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    ) else {
+        return Vec::new();
+    };
+    let Ok(mut stmt) = conn.prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+    ) else {
+        return Vec::new();
+    };
+    let Ok(names) = stmt.query_map([], |row| row.get::<_, String>(0)) else {
+        return Vec::new();
+    };
+    let mut hasil = Vec::new();
+    for name in names.flatten() {
+        let escaped = name.replace('"', "\"\"");
+        let sql = format!("SELECT * FROM \"{escaped}\" ORDER BY 1");
+        let Ok(mut q) = conn.prepare(&sql) else {
+            continue;
+        };
+        let Ok(rows) = q.query_map([], |row| {
+            let jumlah = row.as_ref().column_count();
+            let mut kolom = Vec::with_capacity(jumlah);
+            for i in 0..jumlah {
+                let nilai = row.get_ref(i)?;
+                kolom.push(nilai_kolom_ke_teks(nilai));
+            }
+            Ok(kolom.join("|"))
+        }) else {
+            continue;
+        };
+        for row in rows.flatten() {
+            hasil.push(format!("{name}:{row}"));
+        }
+    }
+    hasil
+}
+
+fn baca_baris_csv(path: &Path, pemisah: char) -> Vec<String> {
+    let Ok(isi) = fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    isi.lines()
+        .map(|line| line.trim())
+        .filter(|line| !line.is_empty())
+        .skip(1) // header
+        .map(|line| line.replace(pemisah, "|"))
+        .collect()
+}
+
+fn baca_baris_json(path: &Path) -> Vec<String> {
+    let Ok(isi) = fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    let Ok(nilai) = serde_json::from_str::<serde_json::Value>(&isi) else {
+        return Vec::new();
+    };
+    match nilai {
+        serde_json::Value::Array(items) => items
+            .iter()
+            .map(|item| serde_json::to_string(item).unwrap_or_default())
+            .collect(),
+        serde_json::Value::Object(_) => vec![serde_json::to_string(&nilai).unwrap_or_default()],
+        _ => Vec::new(),
+    }
+}
+
+fn baca_baris_excel(path: &Path) -> Vec<String> {
+    let Ok(mut workbook) = open_workbook_auto(path) else {
+        return Vec::new();
+    };
+    let names = workbook.sheet_names();
+    let mut hasil = Vec::new();
+    for name in &names {
+        let Ok(range) = workbook.worksheet_range(name) else {
+            continue;
+        };
+        let mut pertama = true;
+        for row in range.rows() {
+            if !row.iter().any(|c| !matches!(c, Data::Empty)) {
+                continue;
+            }
+            if pertama {
+                pertama = false; // header
+                continue;
+            }
+            let sel: Vec<String> = row
+                .iter()
+                .map(|c| match c {
+                    Data::Empty => String::new(),
+                    Data::String(s) => s.clone(),
+                    Data::Float(f) => f.to_string(),
+                    Data::Int(i) => i.to_string(),
+                    Data::Bool(b) => b.to_string(),
+                    _ => format!("{c:?}"),
+                })
+                .collect();
+            hasil.push(format!("{name}:{}", sel.join("|")));
+        }
+    }
+    hasil
+}
+
+/// Membaca isi baris data mentah dari sebuah sumber untuk dibandingkan
+/// dengan snapshot sebelumnya yang tersimpan di SQLite lokal.
+fn baca_baris_file(path: &Path) -> Vec<String> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    match ext.as_str() {
+        "db" | "sqlite" | "sqlite3" => baca_baris_sqlite(path),
+        "csv" => baca_baris_csv(path, ','),
+        "tsv" => baca_baris_csv(path, '\t'),
+        "json" => baca_baris_json(path),
+        "xlsx" | "xls" | "xlsm" | "ods" => baca_baris_excel(path),
+        _ => Vec::new(),
+    }
+}
+
+fn snapshot_lama(conn: &Connection, source_id: i64) -> Result<Vec<String>, String> {
+    let mut stmt = conn
+        .prepare("SELECT row_hash FROM source_snapshots WHERE source_id = ?1")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map(params![source_id], |row| row.get::<_, String>(0))
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(|e| e.to_string())?);
+    }
+    Ok(out)
+}
+
+fn simpan_snapshot(conn: &Connection, source_id: i64, hashes: &[String]) -> Result<(), String> {
+    conn.execute(
+        "DELETE FROM source_snapshots WHERE source_id = ?1",
+        params![source_id],
+    )
+    .map_err(|e| e.to_string())?;
+    for hash in hashes {
+        conn.execute(
+            "INSERT OR IGNORE INTO source_snapshots (source_id, row_hash) VALUES (?1, ?2)",
+            params![source_id, hash],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn ringkas_perubahan(baru: usize, dihapus: usize) -> String {
+    match (baru, dihapus) {
+        (0, 0) => "Tidak ada perubahan".to_string(),
+        (b, 0) => format!("+{b} data baru"),
+        (0, d) => format!("-{d} data dihapus"),
+        (b, d) => format!("+{b} data baru, -{d} data dihapus"),
+    }
+}
+
+/// Cek apakah log terakhir untuk sumber ini sama persis, supaya sinkron
+/// berulang (mis. tiap 30 detik) tidak menulis log yang sama berulang kali.
+fn log_terakhir_sama(
+    conn: &Connection,
+    source: &str,
+    folder: &str,
+    perubahan: &str,
+    detail: &str,
+    status: &str,
+) -> Result<bool, String> {
+    let terakhir: Option<(String, String, String, String, String)> = conn
+        .query_row(
+            "SELECT source, folder, perubahan, detail, status FROM sync_logs ORDER BY id DESC LIMIT 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        )
+        .ok();
+    Ok(matches!(
+        terakhir,
+        Some((s, f, p, d, st))
+            if s == source && f == folder && p == perubahan && d == detail && st == status
+    ))
+}
+
+fn sinkronkan_semua(conn: &Connection) -> Result<Vec<SyncLogOut>, String> {
+    let sumber = query_sources(conn)?;
     for item in sumber.iter().filter(|s| s.enabled) {
         let mulai = std::time::Instant::now();
         let path = Path::new(&item.file_path);
-        let (detail, status, ukuran) = match fs::metadata(path) {
-            Ok(meta) => {
-                let (schema, rows) = info_file(path);
-                (
-                    format!("{schema} • {rows} baris terbaca"),
-                    "Berhasil",
-                    meta.len() as i64,
-                )
+        let meta = fs::metadata(path);
+        if meta.is_err() {
+            let perubahan = "File tidak ditemukan";
+            let detail = "Sumber tidak dapat dibaca";
+            if !log_terakhir_sama(conn, &item.file_name, &item.folder, perubahan, detail, "Gagal")? {
+                catat_log(
+                    conn,
+                    &item.file_name,
+                    &item.folder,
+                    perubahan,
+                    detail,
+                    "Gagal",
+                    mulai.elapsed().as_millis() as i64,
+                    0,
+                )?;
             }
-            Err(_) => ("File tidak ditemukan".to_string(), "Gagal", 0),
-        };
+            continue;
+        }
+        let ukuran = meta.map(|m| m.len() as i64).unwrap_or(0);
+        let (schema, rows) = info_file(path);
+
+        // Bandingkan isi baris saat ini dengan snapshot di SQLite lokal.
+        let baris_sekarang = baca_baris_file(path);
+        let hash_sekarang: Vec<String> = baris_sekarang.iter().map(|b| hash_baris(b)).collect();
+        let lama = snapshot_lama(conn, item.id)?;
+        let baru = hash_sekarang.iter().filter(|h| !lama.contains(h)).count();
+        let dihapus = lama.iter().filter(|h| !hash_sekarang.contains(h)).count();
+        simpan_snapshot(conn, item.id, &hash_sekarang)?;
+
+        // Tanpa perubahan: jangan menulis log baru (hindari spam).
+        if baru == 0 && dihapus == 0 {
+            continue;
+        }
+
+        let perubahan = ringkas_perubahan(baru, dihapus);
+        let detail = format!(
+            "{schema} • {rows} baris • {baru} baru, {dihapus} dihapus"
+        );
         catat_log(
-            &conn,
+            conn,
             &item.file_name,
             &item.folder,
-            "Sinkronisasi manual",
+            &perubahan,
             &detail,
-            status,
+            "Berhasil",
             mulai.elapsed().as_millis() as i64,
             ukuran,
         )?;
     }
-    query_sync_logs(&conn)
+    query_sync_logs(conn)
+}
+
+#[tauri::command]
+fn sinkronkan_sumber(db: State<Db>) -> Result<Vec<SyncLogOut>, String> {
+    let conn = db.0.lock().map_err(|e| e.to_string())?;
+    sinkronkan_semua(&conn)
 }
 
 #[tauri::command]
@@ -541,6 +781,8 @@ fn delete_source_row(conn: &Connection, id: i64) -> Result<(), String> {
         .query_row("SELECT folder FROM sources WHERE id = ?1", params![id], |r| r.get(0))
         .ok();
     conn.execute("DELETE FROM sources WHERE id = ?1", params![id])
+        .map_err(|e| e.to_string())?;
+    conn.execute("DELETE FROM source_snapshots WHERE source_id = ?1", params![id])
         .map_err(|e| e.to_string())?;
     if let Some(f) = folder {
         let remaining: i64 = conn
@@ -823,6 +1065,152 @@ mod tests {
         assert_eq!(logs[0].perubahan, "Sumber ditambahkan");
         catat_log(&conn, "kasir.db", "C:/BISA/pos/", "Sinkronisasi manual", "ok", "Berhasil", 5, 100).unwrap();
         assert_eq!(query_sync_logs(&conn).unwrap().len(), 2);
+        let _ = fs::remove_file(&csv);
+    }
+
+    fn temp_file(nama: &str) -> std::path::PathBuf {
+        let (dasar, ext) = nama.rsplit_once('.').unwrap_or((nama, ""));
+        let unik = format!(
+            "bisa_test_{}_{}_{}.{}",
+            dasar,
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos(),
+            ext
+        );
+        std::env::temp_dir().join(unik)
+    }
+
+    fn jumlah_snapshot(conn: &Connection, source_id: i64) -> i64 {
+        conn.query_row(
+            "SELECT COUNT(*) FROM source_snapshots WHERE source_id = ?1",
+            params![source_id],
+            |r| r.get(0),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn sinkron_pertama_membaca_data_baru_dan_menyimpan_snapshot() {
+        let conn = mem_db();
+        let csv = temp_file("snap1.csv");
+        fs::write(&csv, "nama,harga\nbakso,15000\nmie,12000\n").unwrap();
+        let rows = insert_saved_folder(&conn, "C:/BISA/pos/", &[csv.to_string_lossy().to_string()]).unwrap();
+        sinkronkan_semua(&conn).unwrap();
+        let logs = query_sync_logs(&conn).unwrap();
+        assert_eq!(logs[0].perubahan, "+2 data baru");
+        assert_eq!(jumlah_snapshot(&conn, rows[0].id), 2);
+        let _ = fs::remove_file(&csv);
+    }
+
+    #[test]
+    fn sinkron_kedua_tanpa_perubahan_tidak_menambah_log() {
+        let conn = mem_db();
+        let csv = temp_file("snap2.csv");
+        fs::write(&csv, "nama,harga\nbakso,15000\nmie,12000\n").unwrap();
+        insert_saved_folder(&conn, "C:/BISA/pos/", &[csv.to_string_lossy().to_string()]).unwrap();
+        sinkronkan_semua(&conn).unwrap();
+        let jumlah_awal = query_sync_logs(&conn).unwrap().len();
+        sinkronkan_semua(&conn).unwrap();
+        sinkronkan_semua(&conn).unwrap();
+        sinkronkan_semua(&conn).unwrap();
+        assert_eq!(query_sync_logs(&conn).unwrap().len(), jumlah_awal);
+        assert_eq!(query_sync_logs(&conn).unwrap()[0].perubahan, "+2 data baru");
+        let _ = fs::remove_file(&csv);
+    }
+
+    #[test]
+    fn file_hilang_tidak_spam_log_gagal() {
+        let conn = mem_db();
+        let csv = temp_file("snap7.csv");
+        fs::write(&csv, "nama,harga\nbakso,15000\n").unwrap();
+        insert_saved_folder(&conn, "C:/BISA/pos/", &[csv.to_string_lossy().to_string()]).unwrap();
+        sinkronkan_semua(&conn).unwrap();
+        let _ = fs::remove_file(&csv);
+        sinkronkan_semua(&conn).unwrap();
+        let setelah_gagal = query_sync_logs(&conn).unwrap();
+        assert_eq!(setelah_gagal[0].status, "Gagal");
+        sinkronkan_semua(&conn).unwrap();
+        sinkronkan_semua(&conn).unwrap();
+        assert_eq!(query_sync_logs(&conn).unwrap().len(), setelah_gagal.len());
+    }
+
+    #[test]
+    fn sinkron_mendeteksi_data_baru_dan_dihapus() {
+        let conn = mem_db();
+        let csv = temp_file("snap3.csv");
+        fs::write(&csv, "nama,harga\nbakso,15000\nmie,12000\n").unwrap();
+        insert_saved_folder(&conn, "C:/BISA/pos/", &[csv.to_string_lossy().to_string()]).unwrap();
+        sinkronkan_semua(&conn).unwrap();
+        // mie dihapus, ditambah es teh
+        fs::write(&csv, "nama,harga\nbakso,15000\nes_teh,5000\n").unwrap();
+        sinkronkan_semua(&conn).unwrap();
+        let logs = query_sync_logs(&conn).unwrap();
+        assert_eq!(logs[0].perubahan, "+1 data baru, -1 data dihapus");
+        let _ = fs::remove_file(&csv);
+    }
+
+    #[test]
+    fn sinkron_mendeteksi_data_dihapus_saja() {
+        let conn = mem_db();
+        let csv = temp_file("snap4.csv");
+        fs::write(&csv, "nama,harga\nbakso,15000\nmie,12000\n").unwrap();
+        insert_saved_folder(&conn, "C:/BISA/pos/", &[csv.to_string_lossy().to_string()]).unwrap();
+        sinkronkan_semua(&conn).unwrap();
+        fs::write(&csv, "nama,harga\nbakso,15000\n").unwrap();
+        sinkronkan_semua(&conn).unwrap();
+        let logs = query_sync_logs(&conn).unwrap();
+        assert_eq!(logs[0].perubahan, "-1 data dihapus");
+        let _ = fs::remove_file(&csv);
+    }
+
+    #[test]
+    fn sinkron_sqlite_mendeteksi_baris_baru() {
+        let conn = mem_db();
+        let db_path = temp_file("sumber.db");
+        {
+            let sumber = Connection::open(&db_path).unwrap();
+            sumber.execute("CREATE TABLE kasir (id INTEGER PRIMARY KEY, nama TEXT)", []).unwrap();
+            sumber.execute("INSERT INTO kasir (nama) VALUES ('bakso')", []).unwrap();
+        }
+        insert_saved_folder(&conn, "C:/BISA/pos/", &[db_path.to_string_lossy().to_string()]).unwrap();
+        sinkronkan_semua(&conn).unwrap();
+        assert_eq!(query_sync_logs(&conn).unwrap()[0].perubahan, "+1 data baru");
+        {
+            let sumber = Connection::open(&db_path).unwrap();
+            sumber.execute("INSERT INTO kasir (nama) VALUES ('mie')", []).unwrap();
+        }
+        sinkronkan_semua(&conn).unwrap();
+        assert_eq!(query_sync_logs(&conn).unwrap()[0].perubahan, "+1 data baru");
+        let _ = fs::remove_file(&db_path);
+    }
+
+    #[test]
+    fn hapus_sumber_menghapus_snapshot() {
+        let conn = mem_db();
+        let csv = temp_file("snap5.csv");
+        fs::write(&csv, "nama,harga\nbakso,15000\n").unwrap();
+        let rows = insert_saved_folder(&conn, "C:/BISA/pos/", &[csv.to_string_lossy().to_string()]).unwrap();
+        sinkronkan_semua(&conn).unwrap();
+        assert_eq!(jumlah_snapshot(&conn, rows[0].id), 1);
+        delete_source_row(&conn, rows[0].id).unwrap();
+        assert_eq!(jumlah_snapshot(&conn, rows[0].id), 0);
+        let _ = fs::remove_file(&csv);
+    }
+
+    #[test]
+    fn sumber_nonaktif_tidak_disinkronkan() {
+        let conn = mem_db();
+        let csv = temp_file("snap6.csv");
+        fs::write(&csv, "nama,harga\nbakso,15000\n").unwrap();
+        let rows = insert_saved_folder(&conn, "C:/BISA/pos/", &[csv.to_string_lossy().to_string()]).unwrap();
+        update_source_enabled(&conn, rows[0].id, false).unwrap();
+        sinkronkan_semua(&conn).unwrap();
+        let logs = query_sync_logs(&conn).unwrap();
+        assert_eq!(logs.len(), 2); // ditambahkan + dinonaktifkan
+        assert_eq!(jumlah_snapshot(&conn, rows[0].id), 0);
         let _ = fs::remove_file(&csv);
     }
 }

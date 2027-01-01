@@ -19,12 +19,14 @@ type ButtonProps = {
   className?: string;
   children?: ReactNode;
   to?: LinkProps['to'];
+  search?: LinkProps['search'];
   hash?: string;
 } & Omit<ComponentPropsWithRef<'button'>, 'className' | 'children'>;
 
 function ActionButton({
   variant,
   to,
+  search,
   hash,
   className,
   ...props
@@ -36,8 +38,12 @@ function ActionButton({
       <Link
         className={classes}
         hash={hash}
+        search={search}
         to={to}
-        {...(props as unknown as Omit<LinkProps, 'to' | 'hash' | 'className'>)}
+        {...(props as unknown as Omit<
+          LinkProps,
+          'to' | 'search' | 'hash' | 'className'
+        >)}
       />
     );
   }

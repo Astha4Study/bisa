@@ -9,12 +9,7 @@ import {
   type SyncStatus,
 } from '@/components/table/sync-log-table';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  type DesktopSource,
-  type DesktopSyncLog,
-  listDesktopLogs,
-  listDesktopSources,
-} from '@/lib/auth';
+import { type DesktopSyncLog, listDesktopLogs } from '@/lib/auth';
 
 function formatUkuran(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -49,21 +44,6 @@ function mapLog(log: DesktopSyncLog): SyncLogEntry {
   };
 }
 
-function logDariSumber(sumber: DesktopSource[]): SyncLogEntry[] {
-  return sumber.map((s) => ({
-    id: `sumber-${s.id}`,
-    time: 'Terkoneksi',
-    date: 'Aktif',
-    source: s.file_name,
-    folder: s.folder,
-    change: 'Sumber terhubung',
-    detail: `${s.schema || s.kind || 'Sumber lokal'} • ${s.rows} baris terbaca`,
-    status: 'success',
-    duration: '-',
-    size: '-',
-  }));
-}
-
 export default function RecentSync() {
   const [filter, setFilter] = useState('all');
   const [logs, setLogs] = useState<SyncLogEntry[]>([]);
@@ -76,17 +56,9 @@ export default function RecentSync() {
       setMemuat(true);
       setGalat('');
       try {
-        const [rowsLog, sumber] = await Promise.all([
-          listDesktopLogs(),
-          listDesktopSources().catch(() => [] as DesktopSource[]),
-        ]);
+        const rowsLog = await listDesktopLogs();
         if (!aktif) return;
-        const mapped = rowsLog.map(mapLog);
-        const terpakai = new Set(mapped.map((l) => l.source));
-        setLogs([
-          ...mapped,
-          ...logDariSumber(sumber.filter((s) => !terpakai.has(s.file_name))),
-        ]);
+        setLogs(rowsLog.map(mapLog));
       } catch (error) {
         if (!aktif) return;
         setLogs([]);

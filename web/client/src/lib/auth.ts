@@ -132,6 +132,10 @@ export async function apiRequest<T>(
   return readEnvelope<T>(response.status, payload);
 }
 
+export type RegisterResult =
+  | { status: 'session'; session: Session }
+  | { status: 'verification'; email: string };
+
 export async function register(input: {
   name: string;
   email: string;
@@ -140,14 +144,45 @@ export async function register(input: {
   business_name?: string;
   approval_pin?: string;
   invite_code?: string;
-}): Promise<Session> {
-  const session = await apiRequest<Session>('/api/v1/auth/register', {
+}): Promise<RegisterResult> {
+  const payload = await apiRequest<
+    Partial<Session> & { sent?: boolean; email?: string }
+  >('/api/v1/auth/register', {
     method: 'POST',
     body: JSON.stringify(input),
   });
+  clearRegisterDraft();
+  // Pendaftaran owner: akun menunggu verifikasi email, belum ada sesi.
+  if (!payload?.token) {
+    return { status: 'verification', email: payload?.email ?? input.email };
+  }
+  const session = payload as Session;
   resetDeviceConnection();
   saveSession(session);
-  clearRegisterDraft();
+  return { status: 'session', session };
+}
+
+/** Kirim ulang tautan verifikasi email untuk akun yang belum aktif. */
+export async function requestEmailVerification(email: string): Promise<void> {
+  await apiRequest<{ sent: boolean }>('/api/v1/auth/verify-email', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+/** Aktifkan akun dari tautan verifikasi lalu simpan sesi login. */
+export async function confirmEmailVerification(
+  token: string,
+): Promise<Session> {
+  const session = await apiRequest<Session>(
+    '/api/v1/auth/verify-email/confirm',
+    {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    },
+  );
+  resetDeviceConnection();
+  saveSession(session);
   return session;
 }
 
@@ -164,6 +199,25 @@ export async function login(
   });
   resetDeviceConnection();
   saveSession(session, remember);
+  return session;
+}
+
+/** Minta tautan masuk sekali pakai dikirim ke email. */
+export async function requestMagicLink(email: string): Promise<void> {
+  await apiRequest<{ sent: boolean }>('/api/v1/auth/magic-link', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+/** Tukar token dari email menjadi sesi login. */
+export async function verifyMagicLink(token: string): Promise<Session> {
+  const session = await apiRequest<Session>('/api/v1/auth/magic-link/verify', {
+    method: 'POST',
+    body: JSON.stringify({ token }),
+  });
+  resetDeviceConnection();
+  saveSession(session);
   return session;
 }
 

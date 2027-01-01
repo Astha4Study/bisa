@@ -3,6 +3,7 @@ import {
   ArrowRightIcon,
   EyeIcon,
   EyeOffIcon,
+  MailIcon,
   UserPlusIcon,
 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -111,6 +112,13 @@ function RouteComponent() {
     }
   };
 
+  const keMagicLink = () => {
+    const params = new URLSearchParams();
+    if (desktop) params.set('desktop', '1');
+    const query = params.toString();
+    window.location.href = `/magic-link/request${query ? `?${query}` : ''}`;
+  };
+
   if (sesiTerkirim) {
     return (
       <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden px-4">
@@ -122,8 +130,9 @@ function RouteComponent() {
             Sesi sudah dikirim ke BISA Desktop. Anda boleh menutup tab ini.
           </p>
           <p className="font-sans text-xs text-muted-foreground">
-            Jika browser menampilkan dialog &quot;Open BISA Desktop?&quot;, centang
-            &quot;Always allow...&quot; lalu klik &quot;Open BISA Desktop&quot;.
+            Jika browser menampilkan dialog &quot;Open BISA Desktop?&quot;,
+            centang &quot;Always allow...&quot; lalu klik &quot;Open BISA
+            Desktop&quot;.
           </p>
           <ButtonSecondary
             className="mt-1"
@@ -283,6 +292,15 @@ function RouteComponent() {
               src={GoogleLogo}
             />
             <span>Masuk dengan Google</span>
+          </ButtonSecondary>
+
+          <ButtonSecondary
+            className="w-full gap-2.5 py-2.5"
+            onClick={keMagicLink}
+            type="button"
+          >
+            <MailIcon className="size-4 shrink-0" />
+            <span>Masuk dengan Magic Link</span>
           </ButtonSecondary>
 
           <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/40 p-3.5">

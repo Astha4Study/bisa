@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BISA — Tautan Masuk Sekali Klik (Magic Link)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background-color: #F1F5F9;
+      color: #0F172A;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+      padding: 24px 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .email-wrapper {
+      max-width: 600px;
+      margin: 0 auto;
+      background-color: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+    .email-header {
+      padding: 24px 32px;
+      border-bottom: 1px solid #E2E8F0;
+      background-color: #FFFFFF;
+    }
+    .brand-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .brand-logo {
+      display: inline-block;
+      width: 34px;
+      height: 34px;
+      background-color: #2563EB;
+      border: 2px solid #0F172A;
+      border-radius: 4px;
+      text-align: center;
+      vertical-align: middle;
+      padding-top: 5px;
+    }
+    .brand-name {
+      font-size: 18px;
+      font-weight: 800;
+      color: #0F172A;
+      letter-spacing: -0.02em;
+      vertical-align: middle;
+      padding-left: 10px;
+    }
+    .brand-badge {
+      display: inline-block;
+      background-color: #D1FAE5;
+      color: #065F46;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .email-body {
+      padding: 32px;
+    }
+    .pill-tag {
+      display: inline-block;
+      background-color: #DBEAFE;
+      color: #1E40AF;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .headline {
+      font-size: 22px;
+      font-weight: 800;
+      color: #0F172A;
+      line-height: 1.25;
+      margin-bottom: 12px;
+      letter-spacing: -0.02em;
+    }
+    .lead {
+      font-size: 14px;
+      color: #475569;
+      margin-bottom: 24px;
+    }
+    .lead strong {
+      color: #0F172A;
+    }
+    .cta-wrap {
+      margin-bottom: 24px;
+    }
+    .cta-button {
+      display: inline-block;
+      background-color: #2563EB;
+      color: #FFFFFF !important;
+      text-decoration: none;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 14px 28px;
+      border-radius: 6px;
+      border: 2px solid #0F172A;
+      box-shadow: 3px 3px 0px #0F172A;
+    }
+    .info-box {
+      background-color: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .info-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0F172A;
+      margin-bottom: 4px;
+    }
+    .info-text {
+      font-size: 13px;
+      color: #475569;
+    }
+    .fallback-label {
+      font-size: 12px;
+      color: #64748B;
+      margin-bottom: 6px;
+    }
+    .fallback-url {
+      background-color: #F8FAFC;
+      border: 1px dashed #CBD5E1;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: #2563EB;
+      word-break: break-all;
+    }
+    .email-footer {
+      padding: 20px 32px;
+      background-color: #F8FAFC;
+      border-top: 1px solid #E2E8F0;
+      font-size: 12px;
+      color: #64748B;
+      text-align: center;
+    }
+    .footer-note {
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="email-wrapper">
+    <div class="email-header">
+      <table class="brand-table" role="presentation">
+        <tr>
+          <td>
+            <span class="brand-logo" aria-hidden="true">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:4px auto 0;">
+                <tr>
+                  <td style="width:4px;height:4px;background-color:#FFFFFF;font-size:0;line-height:0;"></td>
+                  <td style="width:4px;height:4px;background-color:#10B981;font-size:0;line-height:0;"></td>
+                  <td style="width:4px;height:4px;background-color:#2563EB;font-size:0;line-height:0;"></td>
+                </tr>
+                <tr>
+                  <td style="width:4px;height:4px;background-color:#FFFFFF;font-size:0;line-height:0;"></td>
+                  <td style="width:4px;height:4px;background-color:#FFFFFF;font-size:0;line-height:0;"></td>
+                  <td style="width:4px;height:4px;background-color:#F59E0B;font-size:0;line-height:0;"></td>
+                </tr>
+                <tr>
+                  <td style="width:4px;height:4px;background-color:#FFFFFF;font-size:0;line-height:0;"></td>
+                  <td style="width:4px;height:4px;background-color:#FFFFFF;font-size:0;line-height:0;"></td>
+                  <td style="width:4px;height:4px;background-color:#FFFFFF;font-size:0;line-height:0;"></td>
+                </tr>
+              </table>
+            </span>
+            <span class="brand-name">BISA</span>
+          </td>
+          <td style="text-align: right;">
+            <span class="brand-badge">UMKM Workspace</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="email-body">
+      <span class="pill-tag">Tanpa Kata Sandi</span>
+      <h1 class="headline">Masuk ke Workspace BISA Anda</h1>
+      <p class="lead">
+        Halo <strong>{{EMAIL}}</strong>, kami menerima permintaan untuk masuk ke workspace Anda tanpa kata sandi. Klik tombol di bawah ini untuk langsung masuk:
+      </p>
+
+      <div class="cta-wrap">
+        <a href="{{MAGIC_LINK}}" class="cta-button">
+          Masuk ke Workspace BISA &rarr;
+        </a>
+      </div>
+
+      <div class="info-box">
+        <div class="info-title">Keamanan Tautan Sekali Klik</div>
+        <div class="info-text">
+          Tautan ini berlaku selama <strong>15 menit</strong> dan otomatis hangus setelah digunakan satu kali. Jika Anda tidak merasa meminta tautan ini, abaikan email ini.
+        </div>
+      </div>
+
+      <div class="fallback-label">Atau salin dan tempel tautan ini ke peramban Anda:</div>
+      <div class="fallback-url">
+        {{MAGIC_LINK}}
+      </div>
+    </div>
+
+    <div class="email-footer">
+      <div class="footer-note">Dikirim secara otomatis oleh sistem keamanan RBAC BISA.</div>
+      <div>&copy; 2026 BISA &mdash; Business Intelligence &amp; Smart Automation</div>
+    </div>
+  </div>
+</body>
+</html>

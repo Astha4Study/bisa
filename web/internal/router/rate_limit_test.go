@@ -30,16 +30,24 @@ func newRateLimitedAppWithRoles(t *testing.T, max int) (*fiber.App, *repository.
 
 	users := repository.NewInMemoryUserRepository()
 	roles := repository.NewInMemoryRoleRepository()
-	app := router.New(cfg, router.Dependencies{
+	testVerifications = repository.NewInMemoryEmailVerificationRepository()
+	deps := router.Dependencies{
 		Users:          users,
 		Stores:         repository.NewInMemoryStoreRepository(),
 		Roles:          roles,
 		Invites:        repository.NewInMemoryInviteRepositoryWithUsers(users, roles),
 		Sessions:       repository.NewInMemorySessionRepository(),
+		MagicLinks:     repository.NewInMemoryMagicLinkRepository(),
+		Verifications:  testVerifications,
 		DesktopSync:    repository.NewInMemoryDesktopSyncRepository(),
 		SessionTTL:     time.Hour,
 		DefaultStoreID: "00000000-0000-4000-8000-000000000001",
-	})
+	}
+	app := router.New(cfg, deps)
+	// Aplikasi sebarpa tanpa rate limit sempit untuk langkah setup (register + verifikasi).
+	setupCfg := testConfig()
+	setupCfg.RateLimitMax = 100000
+	testSetupApp = router.New(setupCfg, deps)
 	return app, roles
 }
 

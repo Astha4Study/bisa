@@ -1,41 +1,118 @@
 import { ClockIcon, DatabaseIcon, ShieldCheckIcon, WifiIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  type DesktopSource,
+  listDesktopLogs,
+  listDesktopSources,
+} from '@/lib/auth';
 
-const metrics = [
-  {
-    label: 'Status Koneksi',
-    value: 'Terhubung',
-    note: 'Uptime 99.8% hari ini',
-    icon: WifiIcon,
-    iconClass: 'text-emerald-600 dark:text-emerald-400',
-    noteClass: 'text-emerald-700 dark:text-emerald-300',
-  },
-  {
-    label: 'Total Baris Lokal',
-    value: '1,821 baris',
-    note: '3 sumber file aktif',
-    icon: DatabaseIcon,
-    iconClass: 'text-foreground',
-    noteClass: 'text-muted-foreground',
-  },
-  {
-    label: 'Interval Polling',
-    value: '60 detik',
-    note: 'Hemat CPU & RAM (<80 MB)',
-    icon: ClockIcon,
-    iconClass: 'text-muted-foreground',
-    noteClass: 'text-muted-foreground',
-  },
-  {
-    label: 'Proteksi Data',
-    value: 'Read-Only',
-    note: 'Enkripsi AES-256 lokal',
-    icon: ShieldCheckIcon,
-    iconClass: 'text-foreground',
-    noteClass: 'text-muted-foreground',
-  },
-];
+const POLL_INTERVAL_SECONDS = 15;
+
+type DataRingkas = {
+  termuat: boolean;
+  terhubung: boolean;
+  totalBaris: number;
+  totalSumber: number;
+  sumberAktif: number;
+  totalLog: number;
+};
+
+function buatMetrics(data: DataRingkas) {
+  const format = (nilai: number) => new Intl.NumberFormat('id-ID').format(nilai);
+  return [
+    {
+      label: 'Status Koneksi',
+      value: !data.termuat ? 'Memuat…' : data.terhubung ? 'Terhubung' : 'Belum terhubung',
+      note: data.termuat
+        ? `${data.totalSumber} sumber • ${data.totalLog} log sinkron`
+        : 'Memuat data akun',
+      icon: WifiIcon,
+      iconClass: 'text-emerald-600 dark:text-emerald-400',
+      noteClass: data.terhubung
+        ? 'text-emerald-700 dark:text-emerald-300'
+        : 'text-muted-foreground',
+    },
+    {
+      label: 'Total Baris Lokal',
+      value: `${format(data.totalBaris)} baris`,
+      note: `${data.sumberAktif} sumber file aktif`,
+      icon: DatabaseIcon,
+      iconClass: 'text-foreground',
+      noteClass: 'text-muted-foreground',
+    },
+    {
+      label: 'Interval Polling',
+      value: `${POLL_INTERVAL_SECONDS} detik`,
+      note: 'Data server disegarkan otomatis',
+      icon: ClockIcon,
+      iconClass: 'text-muted-foreground',
+      noteClass: 'text-muted-foreground',
+    },
+    {
+      label: 'Proteksi Data',
+      value: 'Read-Only',
+      note: 'Izin baca diatur per sumber',
+      icon: ShieldCheckIcon,
+      iconClass: 'text-foreground',
+      noteClass: 'text-muted-foreground',
+    },
+  ];
+}
 
 export default function TelemetryStrip() {
+  const [data, setData] = useState<DataRingkas>({
+    termuat: false,
+    terhubung: false,
+    totalBaris: 0,
+    totalSumber: 0,
+    sumberAktif: 0,
+    totalLog: 0,
+  });
+
+  useEffect(() => {
+    let aktif = true;
+    async function muat() {
+      try {
+        const [sources, logs] = await Promise.all([
+          listDesktopSources(),
+          listDesktopLogs(),
+        ]);
+        if (!aktif) return;
+        const berisi = sources.length > 0 || logs.length > 0;
+        const totalBaris = sources.reduce(
+          (total, item: DesktopSource) => total + (Number(item.rows) || 0),
+          0,
+        );
+        setData({
+          termuat: true,
+          terhubung: berisi,
+          totalBaris,
+          totalSumber: sources.length,
+          sumberAktif: sources.filter((item) => item.enabled).length,
+          totalLog: logs.length,
+        });
+      } catch {
+        if (!aktif) return;
+        setData((lama) => ({ ...lama, termuat: true, terhubung: false }));
+      }
+    }
+    void muat();
+    const timer = window.setInterval(() => void muat(), POLL_INTERVAL_SECONDS * 1000);
+    const segarkan = () => {
+      if (document.visibilityState === 'visible') void muat();
+    };
+    window.addEventListener('focus', segarkan);
+    document.addEventListener('visibilitychange', segarkan);
+    return () => {
+      aktif = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', segarkan);
+      document.removeEventListener('visibilitychange', segarkan);
+    };
+  }, []);
+
+  const metrics = buatMetrics(data);
+
   return (
     <section className="overflow-hidden rounded-lg border bg-card shadow-sm">
       <div className="grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">

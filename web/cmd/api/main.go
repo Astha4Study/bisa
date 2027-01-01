@@ -79,6 +79,8 @@ func main() {
 		Roles:          repository.NewPostgresRoleRepository(db),
 		Invites:        repository.NewPostgresInviteRepository(db),
 		Sessions:       repository.NewPostgresSessionRepository(db),
+		MagicLinks:     repository.NewPostgresMagicLinkRepository(db),
+		Verifications:  repository.NewPostgresEmailVerificationRepository(db),
 		DesktopSync:    repository.NewPostgresDesktopSyncRepository(db),
 		SessionTTL:     cfg.SessionTTL,
 		DefaultStoreID: storeID,

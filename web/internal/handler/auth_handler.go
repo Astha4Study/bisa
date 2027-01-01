@@ -30,13 +30,14 @@ type AuthHandler struct {
 	service   service.AuthService
 	validator *validator.Validator
 	google    GoogleOAuthOptions
+	mailer    mailer
 }
 
-func NewAuthHandler(svc service.AuthService, v *validator.Validator, google GoogleOAuthOptions) *AuthHandler {
+func NewAuthHandler(svc service.AuthService, v *validator.Validator, google GoogleOAuthOptions, smtpCfg MailerConfig) *AuthHandler {
 	if google.FrontendURL == "" {
 		google.FrontendURL = "http://localhost:3000"
 	}
-	return &AuthHandler{service: svc, validator: v, google: google}
+	return &AuthHandler{service: svc, validator: v, google: google, mailer: newMailer(smtpCfg)}
 }
 
 // GoogleLogin redirects the browser to Google's OAuth consent screen.
@@ -189,6 +190,16 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 	if err != nil {
 		return handleAuthError(c, err)
 	}
+	if result.VerifyToken != "" {
+		link := strings.TrimRight(h.google.FrontendURL, "/") + "/verify-email/verify?token=" + url.QueryEscape(result.VerifyToken)
+		payload := fiber.Map{"sent": true, "email": result.User.Email}
+		if err := h.mailer.send(result.User.Email, "Verifikasi email BISA", renderVerificationEmail(result.User.Email, link)); err != nil {
+			// Akun sudah dibuat; kegagalan email dilaporkan tanpa membatalkan pendaftaran.
+			payload["sent"] = false
+			payload["email_error"] = err.Error()
+		}
+		return response.Created(c, payload)
+	}
 	return response.Created(c, result)
 }
 
@@ -275,6 +286,8 @@ func handleAuthError(c *fiber.Ctx, err error) error {
 		return response.Fail(c, fiber.StatusUnprocessableEntity, "INVITE_EMAIL_MISMATCH", "Email tidak cocok dengan email yang diundang.")
 	case errors.Is(err, service.ErrInvalidCredentials):
 		return response.Fail(c, fiber.StatusUnauthorized, "INVALID_CREDENTIALS", "Email atau kata sandi salah.")
+	case errors.Is(err, service.ErrEmailNotVerified):
+		return response.Fail(c, fiber.StatusForbidden, "EMAIL_NOT_VERIFIED", "Email belum diverifikasi. Cek tautan verifikasi di kotak masuk Anda.")
 	case errors.Is(err, service.ErrStoreRequired):
 		return response.Fail(c, fiber.StatusConflict, "STORE_REQUIRED", "Email ini terdaftar di lebih dari satu usaha; tentukan usaha yang ingin dibuka.")
 	case errors.Is(err, service.ErrInvalidPassword):

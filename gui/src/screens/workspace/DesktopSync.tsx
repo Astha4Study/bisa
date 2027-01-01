@@ -117,21 +117,6 @@ function mapLogRow(r: SyncLogRowData): LogSync {
   };
 }
 
-function logDariSumber(sumber: SumberLokal[]): LogSync[] {
-  return sumber.map((s, i) => ({
-    id: `#SUMBER-${s.dbId ?? i + 1}`,
-    waktu: 'Terkoneksi',
-    tanggal: 'Aktif',
-    source: s.name,
-    folder: s.folder,
-    perubahan: 'Sumber terhubung',
-    detail: `${s.schema} • ${s.rows ?? 0} baris terbaca`,
-    status: 'Berhasil',
-    durasi: '-',
-    ukuran: '-',
-  }));
-}
-
 function bacaLogLokal(): SyncLogRowData[] {
   try {
     const raw = localStorage.getItem(LOG_KEY);
@@ -237,12 +222,7 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
   const totalBaris = sumber
     .filter((s) => aktif[s.name] ?? true)
     .reduce((total, s) => total + (s.rows ?? 0), 0);
-  const logsTampil = [
-    ...logs,
-    ...logDariSumber(
-      sumber.filter((s) => !logs.some((l) => l.source === s.name)),
-    ),
-  ];
+  const logsTampil = logs;
 
   function tampilkanSumberGabungan() {
     const digabung = gabungSumber(
@@ -349,6 +329,30 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
     const timer = setInterval(() => setSekarang(Date.now()), 30000);
     return () => clearInterval(timer);
   }, []);
+
+  // Sinkron otomatis tiap 30 detik selama engine berjalan dan watcher aktif.
+  useEffect(() => {
+    if (!isTauriRuntime() || watcherPaused) return;
+    let aktif = true;
+    const jalan = async () => {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke<SyncLogRowData[]>('sinkronkan_sumber');
+        if (!aktif) return;
+        const rows = await invoke<SavedSourceRow[]>('list_saved_sources');
+        if (!aktif) return;
+        terapkanSumberLokal(Array.isArray(rows) ? rows : []);
+        await segarkanLogs();
+      } catch {
+        // coba lagi di interval berikutnya
+      }
+    };
+    const timer = setInterval(() => void jalan(), 30000);
+    return () => {
+      aktif = false;
+      clearInterval(timer);
+    };
+  }, [watcherPaused]);
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
@@ -720,7 +724,9 @@ export function DesktopSync({ role }: { role: PeranAktif }) {
 
         <EngineTelemetryStrip
           sumberAktif={sumberAktif}
+          terhubung={infoLokal !== null}
           totalBaris={totalBaris}
+          watcherJeda={watcherPaused}
         />
 
         <div id="sumber-folder">

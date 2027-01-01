@@ -24,6 +24,11 @@ var (
 	ErrInviteCodeInvalid   = errors.New("invite code is invalid, expired, or already used")
 	ErrInviteEmailMismatch = errors.New("email does not match the invitation")
 	ErrInvalidToken        = errors.New("invalid or expired token")
+	ErrMagicLinkExpired    = errors.New("magic link has expired")
+	ErrMagicLinkUsed       = errors.New("magic link has already been used")
+	ErrEmailNotVerified    = errors.New("email is not verified yet")
+	ErrVerificationExpired = errors.New("email verification link has expired")
+	ErrVerificationUsed    = errors.New("email verification link has already been used")
 	ErrInvalidCredentials  = errors.New("email or password is incorrect")
 	ErrStoreRequired       = errors.New("email is used in more than one workspace; specify store_slug")
 )
@@ -72,6 +77,9 @@ func (p Principal) HasPermission(permission string) bool {
 // account context the client needs to render the workspace.
 type SessionResult struct {
 	Token       string        `json:"token"`
+	// VerifyToken is the raw email verification token. It is only set for a
+	// new owner registration and is never serialized to the client.
+	VerifyToken string        `json:"-"`
 	ApprovalPIN string        `json:"approval_pin,omitempty"`
 	ExpiresAt   time.Time     `json:"expires_at"`
 	User        model.User    `json:"user"`
@@ -114,6 +122,10 @@ type AuthService interface {
 	Register(ctx context.Context, input RegisterInput) (SessionResult, error)
 	Login(ctx context.Context, input LoginInput) (SessionResult, error)
 	GoogleLogin(ctx context.Context, code, inviteCode string) (SessionResult, error)
+	RequestMagicLink(ctx context.Context, email string) (token string, found bool, err error)
+	LoginWithMagicLink(ctx context.Context, token, userAgent, ipAddress string) (SessionResult, error)
+	RequestEmailVerification(ctx context.Context, email string) (token string, found bool, err error)
+	VerifyEmail(ctx context.Context, token, userAgent, ipAddress string) (SessionResult, error)
 	JoinRequestStatus(ctx context.Context, storeID, userID string) (string, error)
 	ListJoinRequests(ctx context.Context, storeID string) ([]model.StoreJoinRequest, error)
 	ReviewJoinRequest(ctx context.Context, storeID, requestID, reviewerID string, approve bool, note string) (model.StoreJoinRequest, bool, error)
@@ -136,7 +148,9 @@ type authService struct {
 	stores     repository.StoreRepository
 	roles      repository.RoleRepository
 	invites    repository.InviteRepository
-	sessions   repository.SessionRepository
+	sessions      repository.SessionRepository
+	magicLinks    repository.MagicLinkRepository
+	verifications repository.EmailVerificationRepository
 	sessionTTL time.Duration
 	google     GoogleOAuthConfig
 	clock      func() time.Time
@@ -148,6 +162,8 @@ func NewAuthService(
 	roles repository.RoleRepository,
 	invites repository.InviteRepository,
 	sessions repository.SessionRepository,
+	magicLinks repository.MagicLinkRepository,
+	verifications repository.EmailVerificationRepository,
 	sessionTTL time.Duration,
 	google GoogleOAuthConfig,
 ) AuthService {
@@ -159,7 +175,9 @@ func NewAuthService(
 		stores:     stores,
 		roles:      roles,
 		invites:    invites,
-		sessions:   sessions,
+		sessions:      sessions,
+		magicLinks:    magicLinks,
+		verifications: verifications,
 		sessionTTL: sessionTTL,
 		google:     google,
 		clock:      time.Now,
@@ -257,7 +275,7 @@ func (s *authService) Register(ctx context.Context, input RegisterInput) (Sessio
 		Avatar:          pilihAvatarAcak(),
 		Role:            role,
 		ApprovalPinHash: pinHash,
-		IsActive:        true,
+		IsActive:        false, // Aktif setelah email diverifikasi.
 		CreatedAt:       now,
 		UpdatedAt:       now,
 	})
@@ -279,12 +297,12 @@ func (s *authService) Register(ctx context.Context, input RegisterInput) (Sessio
 		return SessionResult{}, err
 	}
 
-	session, err := s.startSession(ctx, created, input.UserAgent, input.IPAddress)
+	verifyToken, err := s.createVerificationToken(ctx, email)
 	if err != nil {
 		return SessionResult{}, err
 	}
-	result := sessionResult(session.token, session.session, created, store, roleModel)
-	result.ApprovalPIN = pin
+	result := sessionResult("", model.Session{}, created, store, roleModel)
+	result.VerifyToken = verifyToken
 	return result, nil
 }
 
@@ -387,10 +405,17 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (SessionResul
 	if err != nil {
 		return SessionResult{}, err
 	}
-	if !user.IsActive {
+	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(input.Password)); err != nil {
 		return SessionResult{}, ErrInvalidCredentials
 	}
-	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(input.Password)); err != nil {
+	if !user.IsActive {
+		pending, pendingErr := s.verifications.HasPending(ctx, user.Email, s.clock())
+		if pendingErr != nil {
+			return SessionResult{}, pendingErr
+		}
+		if pending {
+			return SessionResult{}, ErrEmailNotVerified
+		}
 		return SessionResult{}, ErrInvalidCredentials
 	}
 	user, err = s.pastikanAvatar(ctx, user)

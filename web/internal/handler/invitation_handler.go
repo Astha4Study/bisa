@@ -1,17 +1,11 @@
 package handler
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	_ "embed"
 	"encoding/base64"
-	"encoding/json"
-	"errors"
-	"fmt"
 	"html"
-	"io"
-	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -39,24 +33,20 @@ func renderInvitationEmail(storeName, link string) string {
 
 // InvitationHandler creates and lists staff invitations for the owner.
 type InvitationHandler struct {
-	invites      repository.InviteRepository
-	users        repository.UserRepository
-	validator    *validator.Validator
-	frontendURL  string
-	resendAPIKey string
-	resendFrom   string
-	httpClient   *http.Client
+	invites     repository.InviteRepository
+	users       repository.UserRepository
+	validator   *validator.Validator
+	frontendURL string
+	mailer      mailer
 }
 
-func NewInvitationHandler(invites repository.InviteRepository, users repository.UserRepository, v *validator.Validator, frontendURL, resendAPIKey, resendFrom string) *InvitationHandler {
+func NewInvitationHandler(invites repository.InviteRepository, users repository.UserRepository, v *validator.Validator, frontendURL string, smtpCfg MailerConfig) *InvitationHandler {
 	return &InvitationHandler{
-		invites:      invites,
-		users:        users,
-		validator:    v,
-		frontendURL:  strings.TrimRight(frontendURL, "/"),
-		resendAPIKey: strings.TrimSpace(resendAPIKey),
-		resendFrom:   strings.TrimSpace(resendFrom),
-		httpClient:   &http.Client{Timeout: 10 * time.Second},
+		invites:     invites,
+		users:       users,
+		validator:   v,
+		frontendURL: strings.TrimRight(frontendURL, "/"),
+		mailer:      newMailer(smtpCfg),
 	}
 }
 
@@ -152,54 +142,11 @@ func (h *InvitationHandler) Create(c *fiber.Ctx) error {
 }
 
 func (h *InvitationHandler) sendInvitationEmail(ctx context.Context, to, link, storeName string) error {
-	if h.resendAPIKey == "" {
-		return errors.New("RESEND_API_KEY belum diatur di server")
-	}
 	storeName = strings.TrimSpace(storeName)
 	if storeName == "" {
 		storeName = "Usaha Anda"
 	}
-	from := h.resendFrom
-	if from == "" {
-		from = "BISA <onboarding@resend.dev>"
-	}
-
-	payload := map[string]any{
-		"from":    from,
-		"to":      []string{to},
-		"subject": "Undangan bergabung dengan " + storeName,
-		"html":    renderInvitationEmail(storeName, link),
-	}
-	body, err := json.Marshal(payload)
-	if err != nil {
-		return err
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.resend.com/emails", bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+h.resendAPIKey)
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := h.httpClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("gagal menghubungi Resend: %w", err)
-	}
-	defer resp.Body.Close()
-
-	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		var parsed struct {
-			Message string `json:"message"`
-		}
-		_ = json.Unmarshal(respBody, &parsed)
-		if parsed.Message != "" {
-			return fmt.Errorf("Resend: %s", parsed.Message)
-		}
-		return fmt.Errorf("Resend mengembalikan status %d", resp.StatusCode)
-	}
-	return nil
+	return h.mailer.send(to, "Undangan bergabung dengan "+storeName, renderInvitationEmail(storeName, link))
 }
 
 // Preview renders the email template with sample data for the current store.

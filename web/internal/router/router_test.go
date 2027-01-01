@@ -50,16 +50,22 @@ type sessionPayload struct {
 	} `json:"workspace"`
 }
 
+var testVerifications *repository.InMemoryEmailVerificationRepository
+
 func newTestApp(t *testing.T) *fiber.App {
 	t.Helper()
 	users := repository.NewInMemoryUserRepository()
 	roles := repository.NewInMemoryRoleRepository()
+	testVerifications = repository.NewInMemoryEmailVerificationRepository()
+	testSetupApp = nil
 	return router.New(testConfig(), router.Dependencies{
 		Users:          users,
 		Stores:         repository.NewInMemoryStoreRepository(),
 		Roles:          roles,
 		Invites:        repository.NewInMemoryInviteRepositoryWithUsers(users, roles),
 		Sessions:       repository.NewInMemorySessionRepository(),
+		MagicLinks:     repository.NewInMemoryMagicLinkRepository(),
+		Verifications:  testVerifications,
 		DesktopSync:    repository.NewInMemoryDesktopSyncRepository(),
 		SessionTTL:     time.Hour,
 		DefaultStoreID: "00000000-0000-4000-8000-000000000001",
@@ -115,11 +121,20 @@ func doAuthRequest(t *testing.T, app *fiber.App, method, path, body, token strin
 	return resp, parsed
 }
 
-// registerOwner creates an owner workspace and returns the bearer token.
+// testSetupApp is an unlimited-limit sibling app sharing the same in-memory
+// repos, used for setup steps in rate-limit tests. nil means use the app itself.
+var testSetupApp *fiber.App
+
+// registerOwner creates an owner workspace, verifies the email with the token
+// from the in-memory verification repo, and returns the bearer session.
 func registerOwner(t *testing.T, app *fiber.App, email string) sessionPayload {
 	t.Helper()
+	target := app
+	if testSetupApp != nil {
+		target = testSetupApp
+	}
 
-	resp, body := doRequest(t, app, http.MethodPost, "/api/v1/auth/register",
+	resp, body := doRequest(t, target, http.MethodPost, "/api/v1/auth/register",
 		`{"name":"Budi Santoso","email":"`+email+`","password":"bisa-test-password","role":"owner","business_name":"Warung Bakso Berkah","approval_pin":"1234"}`)
 	if resp.StatusCode != fiber.StatusCreated {
 		t.Fatalf("register: want 201, got %d (%+v)", resp.StatusCode, body.Error)
@@ -128,6 +143,22 @@ func registerOwner(t *testing.T, app *fiber.App, email string) sessionPayload {
 	var session sessionPayload
 	if err := json.Unmarshal(body.Data, &session); err != nil {
 		t.Fatalf("decode register: %v", err)
+	}
+
+	if session.Token == "" {
+		// Pendaftaran owner harus verifikasi email dulu.
+		token := testVerifications.LastTokenFor(strings.ToLower(email))
+		if token == "" {
+			t.Fatal("register: want verification token")
+		}
+		resp, body = doRequest(t, target, http.MethodPost, "/api/v1/auth/verify-email/confirm",
+			`{"token":"`+token+`"}`)
+		if resp.StatusCode != fiber.StatusOK {
+			t.Fatalf("verify email: want 200, got %d (%+v)", resp.StatusCode, body.Error)
+		}
+		if err := json.Unmarshal(body.Data, &session); err != nil {
+			t.Fatalf("decode verify email: %v", err)
+		}
 	}
 	if session.Token == "" {
 		t.Fatal("register: want bearer token")

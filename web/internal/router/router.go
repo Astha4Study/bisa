@@ -37,6 +37,8 @@ type Dependencies struct {
 	Roles          repository.RoleRepository
 	Invites        repository.InviteRepository
 	Sessions       repository.SessionRepository
+	MagicLinks     repository.MagicLinkRepository
+	Verifications  repository.EmailVerificationRepository
 	DesktopSync    repository.DesktopSyncRepository
 	SessionTTL     time.Duration
 	DefaultStoreID string
@@ -65,7 +67,7 @@ func New(cfg *config.Config, deps Dependencies) *fiber.App {
 
 func newAuthService(cfg *config.Config, deps Dependencies) service.AuthService {
 	return service.NewAuthService(
-		deps.Users, deps.Stores, deps.Roles, deps.Invites, deps.Sessions, deps.SessionTTL,
+		deps.Users, deps.Stores, deps.Roles, deps.Invites, deps.Sessions, deps.MagicLinks, deps.Verifications, deps.SessionTTL,
 		service.GoogleOAuthConfig{
 			ClientID:     cfg.GoogleClientID,
 			ClientSecret: cfg.GoogleClientSecret,
@@ -115,8 +117,10 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies, authServ
 		ClientID:    cfg.GoogleClientID,
 		RedirectURL: cfg.GoogleRedirectURL,
 		FrontendURL: cfg.FrontendURL,
-	})
+	}, smtpConfig(cfg))
 	joinRequestHandler := handler.NewJoinRequestHandler(authService)
+	magicLinkHandler := handler.NewMagicLinkHandler(authService, v, cfg.FrontendURL, smtpConfig(cfg))
+	verifyEmailHandler := handler.NewEmailVerificationHandler(authService, v, cfg.FrontendURL, smtpConfig(cfg))
 	accessSummaryHandler := handler.NewAccessSummaryHandler(userService, deps.Invites, authService)
 
 	storeService := service.NewStoreService(deps.Stores)
@@ -127,6 +131,10 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies, authServ
 	auth := api.Group("/auth")
 	auth.Post("/register", authHandler.Register)
 	auth.Post("/login", authHandler.Login)
+	auth.Post("/magic-link", magicLinkHandler.Request)
+	auth.Post("/magic-link/verify", magicLinkHandler.Verify)
+	auth.Post("/verify-email", verifyEmailHandler.Request)
+	auth.Post("/verify-email/confirm", verifyEmailHandler.Confirm)
 	auth.Get("/google", authHandler.GoogleLogin)
 	auth.Get("/google/callback", authHandler.GoogleCallback)
 
@@ -139,7 +147,7 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies, authServ
 	store.Put("", storeHandler.Update)
 
 	invitations := api.Group("/invitations", middleware.Auth(authService), middleware.RequirePermission("invite.manage"))
-	invitationHandler := handler.NewInvitationHandler(deps.Invites, deps.Users, v, cfg.FrontendURL, cfg.ResendAPIKey, cfg.ResendFrom)
+	invitationHandler := handler.NewInvitationHandler(deps.Invites, deps.Users, v, cfg.FrontendURL, smtpConfig(cfg))
 	invitations.Post("", invitationHandler.Create)
 	invitations.Get("", invitationHandler.List)
 	invitations.Get("/email-template", invitationHandler.Preview)
@@ -188,6 +196,16 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies, authServ
 
 // registerClient serves the built frontend (client/dist) when it exists and
 // falls back to index.html for client-side routes.
+func smtpConfig(cfg *config.Config) handler.MailerConfig {
+	return handler.MailerConfig{
+		Host: cfg.SMTPHost,
+		Port: cfg.SMTPPort,
+		User: cfg.SMTPUser,
+		Pass: cfg.SMTPPass,
+		From: cfg.SMTPFrom,
+	}
+}
+
 func registerClient(app *fiber.App, cfg *config.Config) {
 	if !cfg.ServeClient {
 		return

@@ -2,6 +2,12 @@
 
 - Login email & password dengan sesi bearer token dan logout.
 - Login dan registrasi via Google OAuth.
+- Login magic link: tautan sekali pakai 15 menit dikirim lewat SMTP (Mailtrap), tombol Masuk dengan Magic Link di halaman login dan register.
+- Halaman /magic-link/request (seperti k2.html): form Email Usaha, info tautan 15 menit, tombol Kirim Magic Link.
+- Halaman Cek Email Anda (seperti k3.html): header, latar pixel art, maskot gerobak, email tujuan, kirim ulang 45 detik.
+- Halaman verifikasi magic link (seperti k4.html): status memvalidasi token, dan 3 status galat (kedaluwarsa, terpakai, tidak valid).
+- Verifikasi magic link mengembalikan kode TOKEN_EXPIRED, TOKEN_ALREADY_USED, atau TOKEN_INVALID.
+- Token magic link disimpan sebagai hash, sekali pakai, dan ditukar jadi sesi lewat POST /api/v1/auth/magic-link/verify.
 - Login Google dari Tauri lewat browser lalu sesi dikirim ke desktop via deep link bisa://.
 - Login GUI ala Docker Desktop: progres 4 langkah (buka browser, menunggu, verifikasi, terhubung).
 - Dark mode landing, halaman auth, dan workspace memakai token warna yang sama (card, border, muted, foreground).
@@ -9,6 +15,11 @@
 - Web tetap menampilkan data meski GUI tutup; sumber disegarkan otomatis, Tambah Database localhost ada.
 - Status desktop terhubung diambil dari data akun; tombol Sinkronkan Sekarang tidak muncul lagi saat reload.
 - Registrasi mandiri hanya untuk pemilik usaha; usaha & workspace baru dibuat otomatis.
+- Register owner wajib verifikasi email: akun nonaktif sampai tautan di email dibuka (berlaku 24 jam, sekali pakai).
+- Halaman /verify-email menampilkan email tujuan dan kirim ulang tautan berjeda 45 detik, gaya sama dengan magic link.
+- Halaman /verify-email/verify mengaktifkan akun lalu langsung masuk; galat kedaluwarsa/terpakai/tidak valid.
+- Login akun yang belum verifikasi ditolak dengan kode EMAIL_NOT_VERIFIED.
+- Logo di email magic link dan verifikasi digambar dengan tabel sel piksel, bukan SVG, agar tampil di klien email.
 - Staf mendaftar lewat undangan email yang cocok dan menunggu persetujuan owner sebelum akses workspace.
 - Email yang sudah terdaftar tidak dapat diundang atau dipakai mendaftar sebagai staf.
 - Halaman register undangan menampilkan form staf dengan email terkunci.
@@ -125,3 +136,5 @@
 - Rate limiter backend memakai counter mutex sendiri; burst paralel tidak lolos batas dan header X-RateLimit-* ikut dikirim.
 - GET /api/v1/access-summary menggabungkan anggota, undangan, dan antrean gabung staf dalam satu request untuk Hak Akses & Peran.
 - Hak Akses & Peran web/GUI hanya refresh saat tab aktif; interval web 30 detik dan GUI 15 detik.
+- Sinkronisasi lokal membaca ulang sumber lalu membandingkan isi baris dengan snapshot di SQLite: log mencatat data baru dan dihapus.
+- GUI sinkron otomatis tiap 30 detik saat watcher aktif; log tanpa perubahan dan log gagal berulang tidak ditulis ulang.
