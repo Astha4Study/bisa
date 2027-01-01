@@ -82,6 +82,7 @@ func main() {
 		MagicLinks:     repository.NewPostgresMagicLinkRepository(db),
 		Verifications:  repository.NewPostgresEmailVerificationRepository(db),
 		DesktopSync:    repository.NewPostgresDesktopSyncRepository(db),
+		Gateway:        repository.NewPostgresGatewayRepository(db),
 		SessionTTL:     cfg.SessionTTL,
 		DefaultStoreID: storeID,
 	})

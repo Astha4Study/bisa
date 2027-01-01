@@ -26,6 +26,15 @@ type SystemRole struct {
 // SystemRoles are the built-in roles, mirroring the migration backfill.
 var SystemRoles = []SystemRole{
 	{
+		Name:        "superadmin",
+		Description: "Superadmin platform dengan semua hak akses",
+		Permissions: []string{
+			"workspace.manage", "user.manage", "role.manage", "invite.manage",
+			"transaction.read", "transaction.write", "task.manage",
+			"approval.decide", "audit.read", "desktop.sync",
+		},
+	},
+	{
 		Name:        "owner",
 		Description: "Pemilik usaha dengan tim",
 		Permissions: []string{

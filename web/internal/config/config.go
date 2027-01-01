@@ -33,9 +33,6 @@ type Config struct {
 	GoogleClientSecret string
 	GoogleRedirectURL  string
 	FrontendURL        string
-	KenariAPIKey       string
-	KenariBaseURL      string
-	KenariModel        string
 	SMTPHost           string
 	SMTPPort           string
 	SMTPUser           string
@@ -55,7 +52,7 @@ func Load() (*Config, error) {
 		Port:               getEnv("PORT", "8080"),
 		DatabaseURL:        getEnv("DATABASE_URL", ""),
 		ReadTimeout:        getDuration("READ_TIMEOUT", 10*time.Second),
-		WriteTimeout:       getDuration("WRITE_TIMEOUT", 15*time.Second),
+		WriteTimeout:       getDuration("WRITE_TIMEOUT", 150*time.Second),
 		IdleTimeout:        getDuration("IDLE_TIMEOUT", 60*time.Second),
 		ShutdownTimeout:    getDuration("SHUTDOWN_TIMEOUT", 10*time.Second),
 		BodyLimit:          getInt("BODY_LIMIT_MB", 4) * 1024 * 1024,
@@ -69,9 +66,6 @@ func Load() (*Config, error) {
 		GoogleClientSecret: getEnv("GOOGLE_CLIENT_SECRET", ""),
 		GoogleRedirectURL:  getEnv("GOOGLE_REDIRECT_URL", "http://localhost:8080/api/v1/auth/google/callback"),
 		FrontendURL:        strings.TrimRight(getEnv("FRONTEND_URL", "http://localhost:3000"), "/"),
-		KenariAPIKey:       getEnv("KENARI_API_KEY", ""),
-		KenariBaseURL:      strings.TrimRight(getEnv("KENARI_BASE_URL", "https://kenari.id/v1"), "/"),
-		KenariModel:        getEnv("KENARI_MODEL", "kenari-free"),
 		SMTPHost:           getEnv("SMTP_HOST", ""),
 		SMTPPort:           getEnv("SMTP_PORT", "587"),
 		SMTPUser:           getEnv("SMTP_USER", ""),

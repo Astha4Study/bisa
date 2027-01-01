@@ -218,7 +218,9 @@ func (s *authService) Register(ctx context.Context, input RegisterInput) (Sessio
 	if role == "" {
 		role = "owner"
 	}
-	if !model.IsSystemRoleName(role) {
+	// Pendaftaran mandiri hanya boleh owner atau staff; superadmin tidak
+	// boleh dibuat lewat register publik.
+	if role != "owner" && role != "staff" {
 		return SessionResult{}, ErrInvalidRole
 	}
 

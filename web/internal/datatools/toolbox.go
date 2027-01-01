@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
-	"sync"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -81,8 +81,27 @@ func (t *Toolbox) readCSV(storeID, file string) (*Table, error) {
 	if err != nil {
 		return nil, err
 	}
-	if strings.HasSuffix(strings.ToLower(file), ".xlsx") {
-		return nil, fmt.Errorf("format XLSX belum didukung pada tool ini, gunakan CSV")
+	lowerFile := strings.ToLower(file)
+	if strings.HasSuffix(lowerFile, ".xlsx") || strings.HasSuffix(lowerFile, ".xlsm") || strings.HasSuffix(lowerFile, ".ods") {
+		header, err := t.DetectHeader(storeID, file, "")
+		if err != nil {
+			return nil, err
+		}
+		sheets, _, err := t.readWorkbook(storeID, file)
+		if err != nil {
+			return nil, err
+		}
+		target, err := pilihSheet(sheets, "")
+		if err != nil {
+			return nil, err
+		}
+		hr := int(header["header_row"].(int)) - 1
+		headers := header["headers"].([]string)
+		var rows [][]string
+		if hr+1 <= len(target.Rows) {
+			rows = target.Rows[hr+1:]
+		}
+		return &Table{Headers: headers, Rows: rows}, nil
 	}
 	info, err := os.Stat(p)
 	if err != nil {
@@ -229,12 +248,12 @@ func (t *Toolbox) PreviewRows(storeID, file string, limit int) (map[string]any, 
 }
 
 type ColumnProfile struct {
-	Name   string   `json:"name"`
-	Type   string   `json:"type"`
-	Empty  int      `json:"empty"`
-	Unique int      `json:"unique"`
-	Min    any      `json:"min,omitempty"`
-	Max    any      `json:"max,omitempty"`
+	Name   string `json:"name"`
+	Type   string `json:"type"`
+	Empty  int    `json:"empty"`
+	Unique int    `json:"unique"`
+	Min    any    `json:"min,omitempty"`
+	Max    any    `json:"max,omitempty"`
 }
 
 func (t *Toolbox) ProfileData(storeID, file string) (map[string]any, error) {
@@ -563,9 +582,9 @@ func (t *Toolbox) ListReceivables(storeID, file, dueCol, amountCol, paidCol stri
 			days = 0
 		}
 		out = append(out, map[string]any{
-			"row":       row,
-			"amount":    amount,
-			"due_date":  due.Format("2006-01-02"),
+			"row":          row,
+			"amount":       amount,
+			"due_date":     due.Format("2006-01-02"),
 			"overdue_days": days,
 		})
 	}

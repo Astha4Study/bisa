@@ -97,8 +97,8 @@
 - Form Tambah Folder default ke root C:\; dialog dibuka dari path aktif; tombol Simpan saja, Batal menempel di tombol Tambah Folder.
 - Pilih File membuka dialog multi-pilih khusus file data, path folder terkunci otomatis, file bisa dicentang, kartu sumber gaya web.
 - Tambah Folder (owner & admin) memilih folder lalu tiap file di dalamnya jadi kartu sumber; staff tidak bisa.
-- Halaman Chat Agent memanggil API Golang /api/v1/chat ke Kenari dengan pilihan model lewat select.
-- Chat Agent memakai streaming SSE dari API Golang ke model Kenari.
+- Halaman Chat Agent memanggil API Golang /api/v1/chat ke provider AI dari dashboard superadmin dengan pilihan model lewat select.
+- Chat Agent memakai streaming SSE dari API Golang ke provider AI aktif di database.
 - Orkestrasi Agen Utama memakai LLM tool calling (kumpulkan_data, susun_aksi) maksimal 4 putaran.
 - Tool data CSV: read_header, preview_rows, profile_data, filter_rows, aggregate_data, join_tables, check_low_stock, list_receivables.
 - Tool data lanjutan (list_files..execute_action) dan manajer sub-agent (max 2 aktif, timeout 60 dtk, stop/retry).
@@ -138,3 +138,17 @@
 - Hak Akses & Peran web/GUI hanya refresh saat tab aktif; interval web 30 detik dan GUI 15 detik.
 - Sinkronisasi lokal membaca ulang sumber lalu membandingkan isi baris dengan snapshot di SQLite: log mencatat data baru dan dihapus.
 - GUI sinkron otomatis tiap 30 detik saat watcher aktif; log tanpa perubahan dan log gagal berulang tidak ditulis ulang.
+- Role superadmin platform ditambahkan dengan semua permission; seeder membuat superadmin@example.com, register publik tetap owner/staff.
+- Role superadmin tetap memakai route /workspace; tampilannya menyesuaikan k6.html: sidebar 4 menu, telemetri, CRUD provider, tarif, log.
+- Dashboard superadmin memuat CRUD provider AI nyata (Base URL, API key tersamar, model, status) lewat /api/v1/superadmin/providers; hapus provider memakai dialog konfirmasi.
+- Uji koneksi provider memanggil GET {base_url}/models dengan Bearer key dan menyimpan ping ms; gagal ditandai PROVIDER_UNREACHABLE.
+- Tarif per 1M token otomatis memuat semua model provider; input, output, margin disimpan ke database untuk hitung pendapatan.
+- Telemetri 24 jam menghitung total token, latensi rata-rata/P95/P99, error rate, 429/502, dan pendapatan dari log gateway nyata.
+- Log latensi & error gateway menampilkan permintaan Chat Agent nyata (tenant, model, token, latensi, status) dengan filter status.
+- Chat Agent memakai provider AI aktif/fallback dari database; panggilan upstream dicatat ke ai_gateway_logs.
+- Env KENARI_API_KEY, KENARI_BASE_URL, KENARI_MODEL dihapus; konfigurasi model sepenuhnya dari dashboard superadmin.
+- Provider AI dan tarif tidak di-seed; superadmin menambah provider dan tarif sendiri lewat dashboard /workspace.
+- GUI Chat Agent memuat daftar model dari GET /api/v1/chat/models; tidak ada lagi model kenari-free bawaan.
+- Stream SSE Chat Agent memakai WRITE_TIMEOUT default 150s; watchdog GUI 120s dan timeout agen 110s agar jawaban panjang tidak terputus.
+- Deskripsi tool data dan system prompt Agen Utama diperjelas: langsung aggregate_data untuk ranking, jawab setelah data cukup, ramah sebagai ambassador BISA.
+- Tool agregasi/profile/filter kini membaca file XLSX/ODS juga, bukan hanya CSV, sehingga tidak memicu putaran tool berulang.

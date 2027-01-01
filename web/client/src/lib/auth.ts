@@ -581,3 +581,110 @@ export async function saveDesktopSources(
 export async function listDesktopLogs(): Promise<DesktopSyncLog[]> {
   return apiRequest<DesktopSyncLog[]>('/api/v1/desktop/logs');
 }
+
+export type GatewayProvider = {
+  id: string;
+  name: string;
+  base_url: string;
+  api_key: string;
+  models: string[];
+  status: 'Aktif' | 'Fallback' | 'Nonaktif';
+  ping_ms: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type GatewayPricing = {
+  model: string;
+  provider: string;
+  price_in: number;
+  price_out: number;
+  margin: number;
+  updated_at: string;
+};
+
+export type GatewayLog = {
+  id: string;
+  store_id?: string;
+  store_name: string;
+  model: string;
+  endpoint: string;
+  usage_in: number;
+  usage_out: number;
+  latency_ms: number;
+  status_code: number;
+  detail: string;
+  created_at: string;
+};
+
+export type GatewayTelemetry = {
+  total_tokens_in: number;
+  total_tokens_out: number;
+  avg_latency_ms: number;
+  p95_latency_ms: number;
+  p99_latency_ms: number;
+  error_rate: number;
+  count_429: number;
+  count_502: number;
+  revenue: number;
+  margin_percent: number;
+  total_requests: number;
+  active_providers: number;
+  total_models: number;
+};
+
+export async function listGatewayProviders(): Promise<GatewayProvider[]> {
+  return apiRequest<GatewayProvider[]>('/api/v1/superadmin/providers');
+}
+
+export async function saveGatewayProvider(input: {
+  id?: string;
+  name: string;
+  base_url: string;
+  api_key: string;
+  models: string[];
+  status: string;
+}): Promise<GatewayProvider> {
+  return apiRequest<GatewayProvider>('/api/v1/superadmin/providers', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteGatewayProvider(id: string): Promise<void> {
+  await apiRequest<void>(`/api/v1/superadmin/providers/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function testGatewayProvider(id: string): Promise<GatewayProvider> {
+  return apiRequest<GatewayProvider>(
+    `/api/v1/superadmin/providers/${id}/test`,
+    { method: 'POST' },
+  );
+}
+
+export async function listGatewayPricing(): Promise<GatewayPricing[]> {
+  return apiRequest<GatewayPricing[]>('/api/v1/superadmin/pricing');
+}
+
+export async function saveGatewayPricing(
+  rows: Omit<GatewayPricing, 'updated_at'>[],
+): Promise<GatewayPricing[]> {
+  return apiRequest<GatewayPricing[]>('/api/v1/superadmin/pricing', {
+    method: 'PUT',
+    body: JSON.stringify({ rows }),
+  });
+}
+
+export async function listGatewayLogs(
+  status = 'all',
+): Promise<GatewayLog[]> {
+  return apiRequest<GatewayLog[]>(
+    `/api/v1/superadmin/logs?status=${encodeURIComponent(status)}`,
+  );
+}
+
+export async function getGatewayTelemetry(): Promise<GatewayTelemetry> {
+  return apiRequest<GatewayTelemetry>('/api/v1/superadmin/telemetry');
+}

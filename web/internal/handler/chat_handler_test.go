@@ -13,7 +13,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-func kenariToolMock(t *testing.T) *httptest.Server {
+func providerToolMock(t *testing.T) *httptest.Server {
 	t.Helper()
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/chat/completions" {
@@ -148,7 +148,7 @@ func jalankanChat(t *testing.T, app *fiber.App, teks string) chatResp {
 }
 
 func TestToolCallingHalo5x(t *testing.T) {
-	upstream := kenariToolMock(t)
+	upstream := providerToolMock(t)
 	defer upstream.Close()
 	h := NewChatHandler("test-key", upstream.URL, "kenari-free", []string{"kenari-free"})
 	for i := 1; i <= 5; i++ {
@@ -164,7 +164,7 @@ func TestToolCallingHalo5x(t *testing.T) {
 }
 
 func TestToolCallingStok5x(t *testing.T) {
-	upstream := kenariToolMock(t)
+	upstream := providerToolMock(t)
 	defer upstream.Close()
 	h := NewChatHandler("test-key", upstream.URL, "kenari-free", []string{"kenari-free"})
 	for i := 1; i <= 5; i++ {
@@ -177,7 +177,7 @@ func TestToolCallingStok5x(t *testing.T) {
 }
 
 func TestToolCallingPengingat5x(t *testing.T) {
-	upstream := kenariToolMock(t)
+	upstream := providerToolMock(t)
 	defer upstream.Close()
 	h := NewChatHandler("test-key", upstream.URL, "kenari-free", []string{"kenari-free"})
 	for i := 1; i <= 5; i++ {
@@ -198,7 +198,7 @@ func TestToolCallingPengingat5x(t *testing.T) {
 }
 
 func TestChatHandlerChatStream(t *testing.T) {
-	upstream := kenariToolMock(t)
+	upstream := providerToolMock(t)
 	defer upstream.Close()
 	h := NewChatHandler("test-key", upstream.URL, "kenari-free", []string{"kenari-free"})
 	raw, _ := json.Marshal(map[string]any{
@@ -392,7 +392,7 @@ func TestLocalToolWithoutFolders(t *testing.T) {
 }
 
 func TestRunAgentContextCanceled(t *testing.T) {
-	upstream := kenariToolMock(t)
+	upstream := providerToolMock(t)
 	defer upstream.Close()
 	h := NewChatHandler("test-key", upstream.URL, "kenari-free", []string{"kenari-free"})
 	ctx, cancel := context.WithCancel(context.Background())

@@ -15,21 +15,42 @@ import (
 	"github.com/gofiber/fiber/v2"
 
 	"bisa/internal/datatools"
+	"bisa/internal/model"
 	"bisa/pkg/response"
 )
 
-const agenUtamaPrompt = "Kamu Agen Utama BISA, asisten usaha UMKM. Jawab langsung jika bisa, misalnya sapaan atau pertanyaan umum. Panggil kumpulkan_data hanya jika jawaban butuh data usaha. Panggil susun_aksi hanya jika user meminta draf atau tindakan. Jika susun_aksi butuh data, panggil kumpulkan_data dulu dan tunggu hasilnya. Jika permintaan tidak jelas, tanyakan satu hal. Jangan mengarang data. Jawab dalam bahasa user. Selalu gunakan bahasa Indonesia dalam jawaban akhir."
+const agenUtamaPrompt = "Kamu Agen Utama BISA, ambassador platform BISA, asisten usaha untuk UMKM (analisis penjualan, stok, piutang, dan tindakan usaha). Bersikap ramah, profesional, dan ringkas. Jawab dalam bahasa pengguna, selalu bahasa Indonesia untuk jawaban akhir. Jawab langsung untuk sapaan, pertanyaan umum, atau pertanyaan tentang platform BISA; jelaskan BISA sebagai platform asisten usaha UMKM bila ditanya. Jika pertanyaan butuh data usaha: bila folder sumber berisi file, JANGAN panggil kumpulkan_data; panggil list_files sekali jika nama file belum tahu, lalu langsung panggil tool data yang tepat (untuk terbesar/terbanyak/tertinggi pakai aggregate_data dengan op=sum, order=desc, limit=5). Jangan panggil inspect_file atau preview_rows berulang jika nama file dan kolom sudah jelas. Setelah hasil tool cukup, langsung tulis jawaban akhir dan JANGAN panggil tool lagi. Panggil susun_aksi hanya jika pengguna meminta draf atau tindakan; jika butuh data, kumpulkan dulu lalu tunggu hasilnya. Jika permintaan tidak jelas, tanyakan satu hal. Jangan mengarang data atau angka; jika data tidak tersedia, katakan dengan jelas."
 
-// ChatHandler mem-proxy percakapan Chat Agent ke API Kenari (OpenAI-compatible).
+// AIGateway resolves active provider credentials and records call telemetry.
+type AIGateway interface {
+	ActiveProvider(ctx context.Context, modelName string) (model.AIProvider, error)
+	RecordCall(ctx context.Context, entry model.AIGatewayLog)
+	AvailableModels(ctx context.Context) ([]string, string)
+}
+
+// ChatHandler mem-proxy percakapan Chat Agent ke provider AI (OpenAI-compatible).
 type ChatHandler struct {
 	apiKey       string
 	baseURL      string
 	defaultModel string
 	models       []string
+	gateway      AIGateway
 	client       *http.Client
 	limit        ModelLimit
 	toolResults  *ToolResultStore
 	usage        *UsageTracker
+}
+
+// SetGateway makes chat resolve providers and report telemetry to the gateway.
+func (h *ChatHandler) SetGateway(gateway AIGateway) {
+	h.gateway = gateway
+}
+
+func (h *ChatHandler) configured() bool {
+	if h.gateway != nil {
+		return true
+	}
+	return strings.TrimSpace(h.apiKey) != "" && strings.TrimSpace(h.baseURL) != ""
 }
 
 func NewChatHandler(apiKey, baseURL, defaultModel string, models []string) *ChatHandler {
@@ -41,7 +62,7 @@ func NewChatHandler(apiKey, baseURL, defaultModel string, models []string) *Chat
 		baseURL:      strings.TrimRight(baseURL, "/"),
 		defaultModel: defaultModel,
 		models:       models,
-		client:       &http.Client{Timeout: 60 * time.Second},
+		client:       &http.Client{Timeout: 125 * time.Second},
 		limit:        limitFromEnv(),
 		toolResults:  NewToolResultStore(),
 		usage:        NewUsageTracker(),
@@ -67,11 +88,12 @@ type toolFunction struct {
 }
 
 type chatRequest struct {
-	Model    string        `json:"model"`
-	Messages []chatMessage `json:"messages"`
-	Mode     string        `json:"mode"`
-	StoreID  string        `json:"store_id,omitempty"`
-	Folders  []string      `json:"folders,omitempty"`
+	Model     string        `json:"model"`
+	Messages  []chatMessage `json:"messages"`
+	Mode      string        `json:"mode"`
+	StoreID   string        `json:"store_id,omitempty"`
+	StoreName string        `json:"store_name,omitempty"`
+	Folders   []string      `json:"folders,omitempty"`
 }
 
 type subAgentResult struct {
@@ -96,6 +118,10 @@ type llmResponse struct {
 
 // Models mengembalikan daftar model yang bisa dipilih di UI.
 func (h *ChatHandler) Models(c *fiber.Ctx) error {
+	if h.gateway != nil {
+		models, def := h.gateway.AvailableModels(c.UserContext())
+		return response.OK(c, fiber.Map{"models": models, "default": def})
+	}
 	return response.OK(c, fiber.Map{"models": h.models, "default": h.defaultModel})
 }
 
@@ -109,7 +135,7 @@ func toolDefinitions() []map[string]any {
 				"parameters": map[string]any{
 					"type": "object",
 					"properties": map[string]any{
-						"tujuan":         map[string]any{"type": "string", "description": "Tujuan pengumpulan data."},
+						"tujuan":          map[string]any{"type": "string", "description": "Tujuan pengumpulan data."},
 						"data_dibutuhkan": map[string]any{"type": "string", "description": "Jenis data usaha yang dibutuhkan."},
 					},
 					"required": []string{"tujuan", "data_dibutuhkan"},
@@ -124,8 +150,8 @@ func toolDefinitions() []map[string]any {
 				"parameters": map[string]any{
 					"type": "object",
 					"properties": map[string]any{
-						"tujuan":          map[string]any{"type": "string", "description": "Tujuan aksi/draf."},
-						"data_pendukung":  map[string]any{"type": "string", "description": "Data pendukung dari hasil kumpulkan_data atau konteks."},
+						"tujuan":         map[string]any{"type": "string", "description": "Tujuan aksi/draf."},
+						"data_pendukung": map[string]any{"type": "string", "description": "Data pendukung dari hasil kumpulkan_data atau konteks."},
 					},
 					"required": []string{"tujuan", "data_pendukung"},
 				},
@@ -137,15 +163,15 @@ func toolDefinitions() []map[string]any {
 
 // Chat menjalankan orkestrasi tool-calling non-streaming.
 func (h *ChatHandler) Chat(c *fiber.Ctx) error {
-	if strings.TrimSpace(h.apiKey) == "" || strings.TrimSpace(h.baseURL) == "" {
-		return response.Fail(c, fiber.StatusServiceUnavailable, "CHAT_NOT_CONFIGURED", "Kenari API belum dikonfigurasi.")
+	if !h.configured() {
+		return response.Fail(c, fiber.StatusServiceUnavailable, "CHAT_NOT_CONFIGURED", "Provider AI belum dikonfigurasi.")
 	}
 	var req chatRequest
 	if err := c.BodyParser(&req); err != nil {
 		return response.Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "Format permintaan tidak valid.")
 	}
 	model := strings.TrimSpace(req.Model)
-	if model == "" {
+	if model == "" && h.gateway == nil {
 		model = h.defaultModel
 	}
 	if len(req.Messages) == 0 || strings.TrimSpace(req.Messages[len(req.Messages)-1].Content) == "" {
@@ -168,15 +194,15 @@ func (h *ChatHandler) Chat(c *fiber.Ctx) error {
 
 // ChatStream mengirim event orkestrasi dan jawaban akhir via SSE.
 func (h *ChatHandler) ChatStream(c *fiber.Ctx) error {
-	if strings.TrimSpace(h.apiKey) == "" || strings.TrimSpace(h.baseURL) == "" {
-		return response.Fail(c, fiber.StatusServiceUnavailable, "CHAT_NOT_CONFIGURED", "Kenari API belum dikonfigurasi.")
+	if !h.configured() {
+		return response.Fail(c, fiber.StatusServiceUnavailable, "CHAT_NOT_CONFIGURED", "Provider AI belum dikonfigurasi.")
 	}
 	var req chatRequest
 	if err := c.BodyParser(&req); err != nil {
 		return response.Fail(c, fiber.StatusBadRequest, "INVALID_BODY", "Format permintaan tidak valid.")
 	}
 	model := strings.TrimSpace(req.Model)
-	if model == "" {
+	if model == "" && h.gateway == nil {
 		model = h.defaultModel
 	}
 	if len(req.Messages) == 0 || strings.TrimSpace(req.Messages[len(req.Messages)-1].Content) == "" {
@@ -233,7 +259,7 @@ func (h *ChatHandler) runAgent(
 	storeID := strings.TrimSpace(req.StoreID)
 	res := agentResult{}
 
-	ctx, cancel := context.WithTimeout(ctx, 55*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 110*time.Second)
 	defer cancel()
 
 	systemContent := agenUtamaPrompt + " Kamu dapat membaca daftar dan isi file di folder sumber terpilih milik pengguna melalui tool data lokal (list_files, inspect_file, preview_rows, dll). Jika ditanya file apa yang bisa dibaca, panggil list_files lalu sebutkan nama file yang dikembalikan. store_id (dari sesi, jangan diubah): " + storeID
@@ -259,7 +285,7 @@ func (h *ChatHandler) runAgent(
 		"join_tables": true, "check_low_stock": true, "list_receivables": true, "search_data": true,
 		"read_header": true,
 	}
-	maxRounds := 4
+	maxRounds := 8
 
 	for round := 0; round < maxRounds; round++ {
 		if err := ctx.Err(); err != nil {
@@ -272,7 +298,7 @@ func (h *ChatHandler) runAgent(
 		emit(map[string]any{"type": "status", "stage": "agen_utama", "status": "berjalan", "putaran": round + 1})
 		var out llmResponse
 		for percobaan := 0; percobaan < 2; percobaan++ {
-			out = h.callKenariWithTools(ctx, model, messages, tools)
+			out = h.callProviderWithTools(ctx, storeID, req.StoreName, model, messages, tools)
 			if out.Err != nil && percobaan == 0 && strings.Contains(strings.ToLower(out.Err.Error()), "context") {
 				// context overflow: padatkan riwayat lalu coba ulang sekali
 				sisa := messages[1:]
@@ -344,7 +370,7 @@ func (h *ChatHandler) runAgent(
 					"tujuan": tujuan,
 					"status": "berjalan",
 				})
-				toolCtx, toolCancel := context.WithTimeout(ctx, 20*time.Second)
+				toolCtx, toolCancel := context.WithTimeout(ctx, 30*time.Second)
 				defer toolCancel()
 				var hasil string
 				var err error
@@ -365,8 +391,18 @@ func (h *ChatHandler) runAgent(
 							hasil = string(b)
 						}
 					}
+				} else if name == "kumpulkan_data" && len(req.Folders) > 0 {
+					// Folder sumber tersedia: arahkan Agen Utama memakai tool data lokal,
+					// jangan buang satu putaran untuk sub-agent tanpa akses file.
+					daftar := "belum ada file"
+					if isi, e := toolbox.Execute(storeID, "list_files", map[string]any{}); e == nil {
+						if b, e2 := json.Marshal(isi); e2 == nil {
+							daftar = string(b)
+						}
+					}
+					hasil = "Folder sumber berisi file: " + daftar + ". Gunakan tool data lokal (inspect_file, preview_rows, profile_data, aggregate_data, dll) untuk membaca data. Jangan panggil kumpulkan_data."
 				} else {
-					hasil, err = h.jalankanTool(toolCtx, model, name, args, userMsg, storeID)
+					hasil, err = h.jalankanTool(toolCtx, storeID, req.StoreName, model, name, args, userMsg)
 				}
 				if err != nil {
 					hasil = "TOOL_ERROR: " + err.Error()
@@ -434,9 +470,9 @@ func parseArgs(raw string) map[string]string {
 
 func (h *ChatHandler) jalankanTool(
 	ctx context.Context,
-	model, name string,
+	storeID, storeName, model, name string,
 	args map[string]string,
-	userMsg, storeID string,
+	userMsg string,
 ) (string, error) {
 	tujuan := args["tujuan"]
 	detail := args["data_dibutuhkan"]
@@ -447,7 +483,7 @@ func (h *ChatHandler) jalankanTool(
 	var reply string
 	var err error
 	for percobaan := 0; percobaan < 2; percobaan++ {
-		reply, err = h.callKenari(ctx, model, []chatMessage{
+		reply, err = h.callProvider(ctx, storeID, storeName, model, []chatMessage{
 			{Role: "system", Content: system},
 			{Role: "user", Content: userMsg},
 		})
@@ -461,36 +497,94 @@ func (h *ChatHandler) jalankanTool(
 	return strings.TrimSpace(reply), nil
 }
 
-func (h *ChatHandler) callKenariWithTools(
+type providerResolve struct {
+	BaseURL string
+	APIKey  string
+	Model   string
+}
+
+func (h *ChatHandler) resolve(ctx context.Context, modelName string) (providerResolve, error) {
+	if h.gateway != nil {
+		p, err := h.gateway.ActiveProvider(ctx, modelName)
+		if err != nil {
+			return providerResolve{}, err
+		}
+		chosen := modelName
+		if chosen == "" || !modelIn(p.Models, chosen) {
+			if len(p.Models) > 0 {
+				chosen = p.Models[0]
+			}
+		}
+		return providerResolve{BaseURL: strings.TrimRight(p.BaseURL, "/"), APIKey: p.APIKey, Model: chosen}, nil
+	}
+	if strings.TrimSpace(h.apiKey) == "" || strings.TrimSpace(h.baseURL) == "" {
+		return providerResolve{}, fmt.Errorf("provider AI belum dikonfigurasi")
+	}
+	if modelName == "" {
+		modelName = h.defaultModel
+	}
+	return providerResolve{BaseURL: strings.TrimRight(h.baseURL, "/"), APIKey: h.apiKey, Model: modelName}, nil
+}
+
+func modelIn(models []string, target string) bool {
+	for _, m := range models {
+		if m == target {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *ChatHandler) record(ctx context.Context, storeID, storeName, modelName, endpoint string, status int, in, out, latencyMS int64, detail string) {
+	if h.gateway == nil {
+		return
+	}
+	h.gateway.RecordCall(ctx, model.AIGatewayLog{
+		StoreID: storeID, StoreName: storeName, Model: modelName, Endpoint: endpoint,
+		UsageIn: in, UsageOut: out, LatencyMS: latencyMS, StatusCode: status, Detail: detail,
+	})
+}
+
+func (h *ChatHandler) callProviderWithTools(
 	ctx context.Context,
-	model string,
+	storeID, storeName, model string,
 	messages []chatMessage,
 	tools []map[string]any,
 ) llmResponse {
-	body, err := json.Marshal(map[string]any{
-		"model":       model,
-		"messages":    messages,
-		"tools":       tools,
-		"tool_choice": "auto",
-	})
+	cfg, err := h.resolve(ctx, model)
+	if err != nil {
+		return llmResponse{Err: fmt.Errorf("provider AI belum tersedia: %w", err)}
+	}
+	payload := map[string]any{
+		"model":    cfg.Model,
+		"messages": messages,
+	}
+	if len(tools) > 0 {
+		payload["tools"] = tools
+		payload["tool_choice"] = "auto"
+	}
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return llmResponse{Err: fmt.Errorf("gagal menyiapkan permintaan")}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.baseURL+"/chat/completions", bytes.NewReader(body))
+	mulai := time.Now()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.BaseURL+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
-		return llmResponse{Err: fmt.Errorf("gagal membuat permintaan ke Kenari")}
+		return llmResponse{Err: fmt.Errorf("gagal membuat permintaan ke provider AI")}
 	}
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
-	req.Header.Set("Authorization", "Bearer "+h.apiKey)
+	req.Header.Set("Authorization", "Bearer "+cfg.APIKey)
 
 	resp, err := h.client.Do(req)
 	if err != nil {
-		return llmResponse{Err: fmt.Errorf("tidak dapat menghubungi layanan Kenari")}
+		h.record(ctx, storeID, storeName, cfg.Model, cfg.BaseURL, 502, 0, 0, time.Since(mulai).Milliseconds(), "tidak dapat menghubungi provider")
+		return llmResponse{Err: fmt.Errorf("tidak dapat menghubungi layanan provider AI")}
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if err != nil {
-		return llmResponse{Err: fmt.Errorf("gagal membaca balasan Kenari")}
+		h.record(ctx, storeID, storeName, cfg.Model, cfg.BaseURL, resp.StatusCode, 0, 0, time.Since(mulai).Milliseconds(), "gagal membaca balasan")
+		return llmResponse{Err: fmt.Errorf("gagal membaca balasan provider AI")}
 	}
 	var upstream struct {
 		Choices []struct {
@@ -499,49 +593,63 @@ func (h *ChatHandler) callKenariWithTools(
 				ToolCalls []toolCall `json:"tool_calls"`
 			} `json:"message"`
 		} `json:"choices"`
+		Usage struct {
+			PromptTokens     int64 `json:"prompt_tokens"`
+			CompletionTokens int64 `json:"completion_tokens"`
+		} `json:"usage"`
 		Error *struct {
 			Message string `json:"message"`
 		} `json:"error"`
 	}
-	if err := json.Unmarshal(raw, &upstream); err != nil {
-		return llmResponse{Err: fmt.Errorf("balasan Kenari tidak dikenali")}
-	}
+	_ = json.Unmarshal(raw, &upstream)
+	status := resp.StatusCode
 	if resp.StatusCode >= 400 || upstream.Error != nil || len(upstream.Choices) == 0 {
-		msg := "Layanan Kenari menolak permintaan."
+		msg := "Provider AI menolak permintaan."
 		if upstream.Error != nil && upstream.Error.Message != "" {
 			msg = upstream.Error.Message
 		}
+		if status < 400 {
+			status = 502
+		}
+		h.record(ctx, storeID, storeName, cfg.Model, cfg.BaseURL, status, upstream.Usage.PromptTokens, upstream.Usage.CompletionTokens, time.Since(mulai).Milliseconds(), msg)
 		return llmResponse{Err: fmt.Errorf("%s", msg)}
 	}
+	h.record(ctx, storeID, storeName, cfg.Model, cfg.BaseURL, status, upstream.Usage.PromptTokens, upstream.Usage.CompletionTokens, time.Since(mulai).Milliseconds(), "OK")
 	return llmResponse{
 		Content:   upstream.Choices[0].Message.Content,
 		ToolCalls: upstream.Choices[0].Message.ToolCalls,
 	}
 }
 
-func (h *ChatHandler) callKenari(ctx context.Context, model string, messages []chatMessage) (string, error) {
+func (h *ChatHandler) callProvider(ctx context.Context, storeID, storeName, model string, messages []chatMessage) (string, error) {
+	cfg, err := h.resolve(ctx, model)
+	if err != nil {
+		return "", fmt.Errorf("provider AI belum tersedia: %w", err)
+	}
 	body, err := json.Marshal(map[string]any{
-		"model":    model,
+		"model":    cfg.Model,
 		"messages": messages,
 	})
 	if err != nil {
 		return "", fmt.Errorf("gagal menyiapkan permintaan")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.baseURL+"/chat/completions", bytes.NewReader(body))
+	mulai := time.Now()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.BaseURL+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
-		return "", fmt.Errorf("gagal membuat permintaan ke Kenari")
+		return "", fmt.Errorf("gagal membuat permintaan ke provider AI")
 	}
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
-	req.Header.Set("Authorization", "Bearer "+h.apiKey)
+	req.Header.Set("Authorization", "Bearer "+cfg.APIKey)
 
 	resp, err := h.client.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("tidak dapat menghubungi layanan Kenari")
+		h.record(ctx, storeID, storeName, cfg.Model, cfg.BaseURL, 502, 0, 0, time.Since(mulai).Milliseconds(), "tidak dapat menghubungi provider")
+		return "", fmt.Errorf("tidak dapat menghubungi layanan provider AI")
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if err != nil {
-		return "", fmt.Errorf("gagal membaca balasan Kenari")
+		return "", fmt.Errorf("gagal membaca balasan provider AI")
 	}
 	var upstream struct {
 		Choices []struct {
@@ -549,20 +657,28 @@ func (h *ChatHandler) callKenari(ctx context.Context, model string, messages []c
 				Content string `json:"content"`
 			} `json:"message"`
 		} `json:"choices"`
+		Usage struct {
+			PromptTokens     int64 `json:"prompt_tokens"`
+			CompletionTokens int64 `json:"completion_tokens"`
+		} `json:"usage"`
 		Error *struct {
 			Message string `json:"message"`
 		} `json:"error"`
 	}
-	if err := json.Unmarshal(raw, &upstream); err != nil {
-		return "", fmt.Errorf("balasan Kenari tidak dikenali")
-	}
+	_ = json.Unmarshal(raw, &upstream)
+	status := resp.StatusCode
 	if resp.StatusCode >= 400 || upstream.Error != nil || len(upstream.Choices) == 0 {
-		msg := "Layanan Kenari menolak permintaan."
+		msg := "Provider AI menolak permintaan."
 		if upstream.Error != nil && upstream.Error.Message != "" {
 			msg = upstream.Error.Message
 		}
+		if status < 400 {
+			status = 502
+		}
+		h.record(ctx, storeID, storeName, cfg.Model, cfg.BaseURL, status, upstream.Usage.PromptTokens, upstream.Usage.CompletionTokens, time.Since(mulai).Milliseconds(), msg)
 		return "", fmt.Errorf("%s", msg)
 	}
+	h.record(ctx, storeID, storeName, cfg.Model, cfg.BaseURL, status, upstream.Usage.PromptTokens, upstream.Usage.CompletionTokens, time.Since(mulai).Milliseconds(), "OK")
 	return upstream.Choices[0].Message.Content, nil
 }
 

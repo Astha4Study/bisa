@@ -31,6 +31,7 @@ func main() {
 	accounts := []seeders.Account{
 		{Email: "owner@example.com", Name: "Owner", Role: "owner"},
 		{Email: "staff@example.com", Name: "Staff", Role: "staff"},
+		{Email: "superadmin@example.com", Name: "Superadmin", Role: "superadmin"},
 	}
 	if customEmail := strings.ToLower(strings.TrimSpace(os.Getenv("SEED_EMAIL"))); customEmail != "" {
 		accounts = []seeders.Account{{

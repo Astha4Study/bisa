@@ -7,6 +7,7 @@ import {
 import { useEffect, useState } from 'react';
 import { AppHeader } from '@/components/app-header';
 import { AppSidebar } from '@/components/app-sidebar';
+import SuperadminDashboard from '@/pages/superadmin/SuperadminDashboard';
 import { WorkspaceShellSkeleton } from '@/components/skeleton';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -87,7 +88,9 @@ function WorkspaceLayout() {
 
   useEffect(() => {
     if (!siap) return;
-    if (peran === 'staff' && pathname !== '/workspace/tasks') {
+    if (peran === 'superadmin' && pathname !== '/workspace') {
+      void navigate({ to: '/workspace' });
+    } else if (peran === 'staff' && pathname !== '/workspace/tasks') {
       void navigate({ to: '/workspace/tasks' });
     } else if (peran !== 'staff' && pathname === '/workspace/tasks') {
       void navigate({ to: '/workspace' });
@@ -101,6 +104,11 @@ function WorkspaceLayout() {
 
   if (!siap || salahPeran) {
     return <WorkspaceShellSkeleton pathname={pathname} />;
+  }
+
+  // Superadmin memakai route /workspace yang sama, tampilan menyesuaikan role.
+  if (peran === 'superadmin') {
+    return <SuperadminDashboard />;
   }
 
   return (

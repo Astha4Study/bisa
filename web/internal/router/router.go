@@ -40,6 +40,7 @@ type Dependencies struct {
 	MagicLinks     repository.MagicLinkRepository
 	Verifications  repository.EmailVerificationRepository
 	DesktopSync    repository.DesktopSyncRepository
+	Gateway        repository.GatewayRepository
 	SessionTTL     time.Duration
 	DefaultStoreID string
 }
@@ -169,11 +170,24 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies, authServ
 	users.Put("/:id", userHandler.Update)
 	users.Delete("/:id", userHandler.Delete)
 
-	chatModels := []string{"kenari-free"}
-	if cfg.KenariModel != "" && cfg.KenariModel != "kenari-free" {
-		chatModels = append([]string{cfg.KenariModel}, chatModels...)
+	gatewayRepo := deps.Gateway
+	if gatewayRepo == nil {
+		gatewayRepo = repository.NewInMemoryGatewayRepository()
 	}
-	chatHandler := handler.NewChatHandler(cfg.KenariAPIKey, cfg.KenariBaseURL, cfg.KenariModel, chatModels)
+	gatewayService := service.NewGatewayService(gatewayRepo)
+	gatewayHandler := handler.NewGatewayHandler(gatewayService)
+	superadmin := api.Group("/superadmin", middleware.Auth(authService))
+	superadmin.Get("/providers", gatewayHandler.ListProviders)
+	superadmin.Post("/providers", gatewayHandler.SaveProvider)
+	superadmin.Delete("/providers/:id", gatewayHandler.DeleteProvider)
+	superadmin.Post("/providers/:id/test", gatewayHandler.TestProvider)
+	superadmin.Get("/pricing", gatewayHandler.ListPricing)
+	superadmin.Put("/pricing", gatewayHandler.SavePricing)
+	superadmin.Get("/logs", gatewayHandler.ListLogs)
+	superadmin.Get("/telemetry", gatewayHandler.Telemetry)
+
+	chatHandler := handler.NewChatHandler("", "", "", nil)
+	chatHandler.SetGateway(gatewayService)
 	chat := api.Group("/chat")
 	chat.Get("/models", chatHandler.Models)
 	chat.Post("", chatHandler.Chat)

@@ -67,6 +67,7 @@ func newTestApp(t *testing.T) *fiber.App {
 		MagicLinks:     repository.NewInMemoryMagicLinkRepository(),
 		Verifications:  testVerifications,
 		DesktopSync:    repository.NewInMemoryDesktopSyncRepository(),
+		Gateway:        repository.NewInMemoryGatewayRepository(),
 		SessionTTL:     time.Hour,
 		DefaultStoreID: "00000000-0000-4000-8000-000000000001",
 	})

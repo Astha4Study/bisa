@@ -349,9 +349,16 @@ export async function chatRequest(
   model?: string,
   mode: 'chat' | 'agen' = 'agen',
 ): Promise<ChatResponse> {
+  const session = getStoredSession();
   return authedRequest<ChatResponse>('/api/v1/chat', {
     method: 'POST',
-    body: JSON.stringify({ messages, model, mode }),
+    body: JSON.stringify({
+      messages,
+      model,
+      mode,
+      store_id: session?.store?.id ?? '',
+      store_name: session?.store?.name ?? '',
+    }),
   });
 }
 
@@ -414,6 +421,7 @@ export async function chatStreamRequest(
       model: options.model,
       mode: options.mode ?? 'agen',
       store_id: getStoredSession()?.store?.id ?? '',
+      store_name: getStoredSession()?.store?.name ?? '',
       folders: options.folders ?? [],
     }),
   });

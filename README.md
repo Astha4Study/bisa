@@ -58,13 +58,14 @@ Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md). Detail pengembangan tia
 - Registrasi mandiri untuk **owner**; usaha & workspace baru dibuat otomatis dan akun aktif setelah **verifikasi email** (tautan berlaku 24 jam, sekali pakai).
 - Halaman **/verify-email** untuk cek email dan kirim ulang tautan verifikasi (jeda 45 detik), serta **/verify-email/verify** untuk aktivasi.
 - Staf bergabung lewat undangan email (link berlaku 24 jam, sekali pakai) dan disetujui owner terlebih dahulu.
-- RBAC **owner/staff** dengan permission tersimpan di database dan ditegakkan di backend.
+- RBAC **owner/staff/superadmin** dengan permission tersimpan di database dan ditegakkan di backend; superadmin punya semua permission dan tidak bisa dibuat lewat register publik.
+- Saat login, role **superadmin** diarahkan ke **/workspace** dengan dashboard gateway nyata: telemetri 24 jam, CRUD provider AI (hapus dengan dialog konfirmasi) + uji koneksi, tarif per 1M token, dan log latensi/error dari database. Tidak ada seed provider atau tarif; superadmin mengisi sendiri.
 - Staf yang dinonaktifkan langsung kehilangan akses, termasuk sesi yang masih aktif.
 - Email anggota hanya terlihat oleh owner; staf melihat ringkasan nama dan peran melalui `GET /api/v1/members`.
 
 ### Chat Agent & Kecerdasan Buatan
 
-- Chat Agent dengan streaming SSE melalui backend Go ke model **Kenari**, lengkap dengan riwayat di SQLite.
+- Chat Agent (web & GUI) memakai streaming SSE melalui backend Go ke provider AI aktif di database (dikelola superadmin); daftar model diambil dari gateway, lengkap dengan riwayat di SQLite.
 - Orkestrasi agen utama memakai LLM tool calling (maksimal 4 putaran) dan manajer **sub-agent** (maksimal 2 aktif, timeout 60 detik).
 - Tool data lokal: baca header, preview, profil data, filter, agregasi, join, cek stok menipis, dan daftar piutang.
 - Mendukung sumber data **CSV, TSV, TXT, XLSX, XLSM, ODS, SQLite**, serta dialog tambah database **MySQL/PostgreSQL/SQLite**.
@@ -99,7 +100,7 @@ Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md). Detail pengembangan tia
 
 | Bagian                           | Teknologi                                                                                                                          |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| **Backend (`web/`)**             | Go 1.27.5, Fiber v2, PostgreSQL via pgx v5, go-playground/validator, godotenv, bcrypt, Google OAuth, Kenari API (chat/SSE), SMTP (Mailtrap) |
+| **Backend (`web/`)**             | Go 1.27.5, Fiber v2, PostgreSQL via pgx v5, go-playground/validator, godotenv, bcrypt, Google OAuth, provider AI OpenAI-compatible (chat/SSE via gateway database), SMTP (Mailtrap) |
 | **Frontend web (`web/client/`)** | React 19, TanStack Router, Rsbuild 2 (Rspack), Tailwind CSS v4, Base UI/shadcn, Recharts, GSAP, next-themes, lucide-react, Biome   |
 | **Desktop (`gui/`)**             | Tauri v2, Rust (edition 2024), React 19, Vite 7, Tailwind CSS v4, Base UI, Recharts, GSAP, rusqlite, calamine, Vitest              |
 | **Database**                     | PostgreSQL (lokal atau Neon-compatible) untuk backend; SQLite lokal di aplikasi desktop                                            |
@@ -110,7 +111,7 @@ Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md). Detail pengembangan tia
 - **Node.js (LTS)** dan **pnpm** untuk frontend web dan GUI.
 - **PostgreSQL** yang dapat diakses (lokal atau Neon) beserta connection string untuk `DATABASE_URL`.
 - **Rust toolchain** (rustup, mendukung edition 2024) dan dependensi sistem **Tauri v2** untuk menjalankan GUI desktop. Di Windows: Microsoft C++ Build Tools dan WebView2; di Linux/macOS ikuti prasyarat resmi Tauri.
-- **Opsional:** kredensial Google OAuth, API key Kenari, dan kredensial SMTP (misalnya Mailtrap) untuk email undangan dan magic link.
+- **Opsional:** kredensial Google OAuth dan kredensial SMTP (misalnya Mailtrap) untuk email undangan dan magic link. API key provider AI diatur superadmin dari dashboard.
 
 ## Environment Variables
 
@@ -130,7 +131,7 @@ Berkas `.env` diabaikan Git; jangan pernah meng-commit kredensial. Contoh tersed
 | `FRONTEND_URL`          | Tidak | `http://localhost:3000`                             | Base URL frontend untuk redirect OAuth dan link undangan.                                                 |
 | `CORS_ALLOW_ORIGINS`    | Tidak | origin localhost:3000/5173/5174                     | Daftar origin yang diizinkan, dipisahkan koma.                                                            |
 | `READ_TIMEOUT`          | Tidak | `10s`                                               | Timeout baca HTTP.                                                                                        |
-| `WRITE_TIMEOUT`         | Tidak | `15s`                                               | Timeout tulis HTTP.                                                                                       |
+| `WRITE_TIMEOUT`         | Tidak | `150s`                                              | Timeout tulis HTTP; harus cukup panjang untuk streaming SSE Chat Agent.                                   |
 | `IDLE_TIMEOUT`          | Tidak | `60s`                                               | Timeout koneksi idle.                                                                                     |
 | `SHUTDOWN_TIMEOUT`      | Tidak | `10s`                                               | Batas waktu graceful shutdown.                                                                            |
 | `BODY_LIMIT_MB`         | Tidak | `4`                                                 | Batas ukuran body request (MB).                                                                           |
@@ -141,11 +142,8 @@ Berkas `.env` diabaikan Git; jangan pernah meng-commit kredensial. Contoh tersed
 | `GOOGLE_CLIENT_ID`      | Tidak | —                                                   | Client ID Google OAuth.                                                                                   |
 | `GOOGLE_CLIENT_SECRET`  | Tidak | —                                                   | Client secret Google OAuth.                                                                               |
 | `GOOGLE_REDIRECT_URL`   | Tidak | `http://localhost:8080/api/v1/auth/google/callback` | Callback OAuth Google.                                                                                    |
-| `KENARI_API_KEY`        | Tidak | —                                                   | API key untuk Chat Agent (Kenari).                                                                        |
-| `KENARI_BASE_URL`       | Tidak | `https://kenari.id/v1`                              | Base URL API Kenari.                                                                                      |
-| `KENARI_MODEL`          | Tidak | `kenari-free`                                       | Model default Chat Agent.                                                                                 |
-| `KENARI_CONTEXT_WINDOW` | Tidak | `128000`                                            | Ukuran context window model (token).                                                                      |
-| `KENARI_OUTPUT_TOKENS`  | Tidak | `8000`                                              | Reservasi token output untuk anggaran konteks.                                                            |
+| `AI_CONTEXT_WINDOW`     | Tidak | `128000`                                            | Ukuran context window model (token).                                                                      |
+| `AI_OUTPUT_TOKENS`      | Tidak | `8000`                                              | Reservasi token output untuk anggaran konteks.                                                            |
 | `SMTP_HOST`             | Tidak | —                                                   | Host SMTP untuk email undangan staf dan tautan magic link (contoh: `bulk.smtp.mailtrap.io`).             |
 | `SMTP_PORT`             | Tidak | `587`                                               | Port SMTP STARTTLS. Mailtrap juga menerima port `2525` bila `587` terblokir.                              |
 | `SMTP_USER`             | Tidak | —                                                   | Nama pengguna SMTP (Mailtrap: `api`).                                                                     |
@@ -156,7 +154,7 @@ Berkas `.env` diabaikan Git; jangan pernah meng-commit kredensial. Contoh tersed
 | `SEED_STORE_SLUG`       | Tidak | `bisa-local-development`                            | Slug usaha yang dibuat seeder.                                                                            |
 | `SEED_EMAIL`            | Tidak | —                                                   | Bila diisi, seeder hanya membuat satu akun kustom dengan email ini.                                       |
 | `SEED_NAME`             | Tidak | `Local User`                                        | Nama akun kustom seeder.                                                                                  |
-| `SEED_ROLE`             | Tidak | `owner`                                             | Role akun kustom seeder (`owner`/`staff`).                                                                |
+| `SEED_ROLE`             | Tidak | `owner`                                             | Role akun kustom seeder (`owner`/`staff`/`superadmin`).                                                                |
 
 ### Frontend web (`web/client`)
 
@@ -279,17 +277,18 @@ Semua respons API memakai envelope `{ "success": ..., "data": ..., "error": ...,
 3. Jalankan desktop dengan `pnpm tauri dev`, lalu gunakan tombol **Masuk** untuk menautkan sesi web ke aplikasi desktop.
 4. Buka menu Desktop Sync untuk menarik sumber dan log dari server; sumber yang ditambahkan di web ikut tampil dan dapat diaktifkan atau dihapus dari desktop.
 5. Di Pengaturan Policy, owner dapat mengubah identitas usaha, mengedit atau menghapus staf, dan memutus desktop aktif.
-6. Untuk mencoba Chat Agent, pilih folder/berkas sumber di menu Folder & Database, lalu kirim prompt dari halaman Chat Agent (memerlukan `KENARI_API_KEY` untuk respons model).
-7. Endpoint chat tersedia di `GET /api/v1/chat/models`, `POST /api/v1/chat`, dan `POST /api/v1/chat/stream`.
+6. Untuk mencoba Chat Agent, login sebagai superadmin lalu tambah provider AI dan API key di menu Provider & Model; setelah itu pilih folder/berkas sumber dan kirim prompt dari Chat Agent.
+7. Endpoint chat tersedia di `GET /api/v1/chat/models`, `POST /api/v1/chat`, dan `POST /api/v1/chat/stream`. Endpoint superadmin: `/api/v1/superadmin/providers`, `/api/v1/superadmin/pricing`, `/api/v1/superadmin/logs`, `/api/v1/superadmin/telemetry` (wajib role `superadmin`).
 
 ## Demo Credentials
 
 Jalankan `go run ./cmd/seed` dari folder `web/` terlebih dahulu. Seeder membuat usaha **BISA Local Development** dengan akun berikut:
 
-| Role  | Email               | Password   | Akses utama                                                                                          |
-| ----- | ------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
-| Owner | `owner@example.com` | `password` | Onboarding, Beranda Owner, undangan staf, policy, Desktop Sync, Approval Gate, Audit Log, Chat Agent |
-| Staff | `staff@example.com` | `password` | Tugas Saya, Chat Agent, dan akses terbatas sesuai permission                                         |
+| Role       | Email                     | Password   | Akses utama                                                                                          |
+| ---------- | ------------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
+| Owner      | `owner@example.com`       | `password` | Onboarding, Beranda Owner, undangan staf, policy, Desktop Sync, Approval Gate, Audit Log, Chat Agent |
+| Staff      | `staff@example.com`       | `password` | Tugas Saya, Chat Agent, dan akses terbatas sesuai permission                                         |
+| Superadmin | `superadmin@example.com`  | `password` | Semua permission platform (role `superadmin`)                                                        |
 
 Nilai password dan akun dapat diubah lewat `SEED_PASSWORD`, `SEED_EMAIL`, `SEED_NAME`, dan `SEED_ROLE`. Kredensial ini hanya untuk pengembangan/demo; ganti sebelum dipakai di produksi.
 
@@ -297,4 +296,4 @@ Nilai password dan akun dapat diubah lewat `SEED_PASSWORD`, `SEED_EMAIL`, `SEED_
 
 **License:** Proyek ini dirilis di bawah lisensi **MIT** — bebas digunakan, dimodifikasi, dan didistribusikan dengan tetap menyertakan pemberitahuan hak cipta. Lihat berkas [`LICENSE`](LICENSE) untuk detail lengkapnya.
 
-**Acknowledgments:** Terima kasih kepada proyek dan layanan open source yang dipakai, antara lain Go, Fiber, pgx, go-playground/validator, React, TanStack Router, Rsbuild/Rspack, Tailwind CSS, Base UI, shadcn/ui, Recharts, GSAP, lucide-react, next-themes, Tauri, Rust, rusqlite, calamine, Vite, Vitest, Biome, Fontsource (Plus Jakarta Sans, Rubik, Geist Mono), serta layanan Google OAuth, Kenari AI, Mailtrap/SMTP, dan PostgreSQL/Neon.
+**Acknowledgments:** Terima kasih kepada proyek dan layanan open source yang dipakai, antara lain Go, Fiber, pgx, go-playground/validator, React, TanStack Router, Rsbuild/Rspack, Tailwind CSS, Base UI, shadcn/ui, Recharts, GSAP, lucide-react, next-themes, Tauri, Rust, rusqlite, calamine, Vite, Vitest, Biome, Fontsource (Plus Jakarta Sans, Rubik, Geist Mono), serta layanan Google OAuth, penyedia model AI OpenAI-compatible, Mailtrap/SMTP, dan PostgreSQL/Neon.

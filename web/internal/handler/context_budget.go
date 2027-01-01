@@ -14,8 +14,8 @@ type ModelLimit struct {
 }
 
 func limitFromEnv() ModelLimit {
-	c, _ := strconv.Atoi(strings.TrimSpace(os.Getenv("KENARI_CONTEXT_WINDOW")))
-	o, _ := strconv.Atoi(strings.TrimSpace(os.Getenv("KENARI_OUTPUT_TOKENS")))
+	c, _ := strconv.Atoi(strings.TrimSpace(os.Getenv("AI_CONTEXT_WINDOW")))
+	o, _ := strconv.Atoi(strings.TrimSpace(os.Getenv("AI_OUTPUT_TOKENS")))
 	if c <= 0 {
 		c = 128000
 	}

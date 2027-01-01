@@ -251,4 +251,26 @@ describe('ChatHome riwayat sqlite/localStorage', () => {
     rerender(<ChatHome conversationId="1" resetToken={1} />);
     expect(screen.queryByText('halo lama')).not.toBeInTheDocument();
   });
+
+  it('memuat daftar model dari gateway AI, bukan kenari-free', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/api/v1/chat/models')) {
+          return new Response(
+            JSON.stringify({
+              success: true,
+              data: { models: ['gpt-4o-mini'], default: 'gpt-4o-mini' },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        return new Response('{}', { status: 404 });
+      }),
+    );
+    render(<ChatHome />);
+    expect(await screen.findByText('gpt-4o-mini')).toBeInTheDocument();
+    expect(screen.queryByText(/kenari-free/i)).not.toBeInTheDocument();
+  });
 });

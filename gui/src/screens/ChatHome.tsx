@@ -333,8 +333,8 @@ async function buatPercakapan(title: string): Promise<number> {
 export function ChatHome({ onKirim, resetToken, conversationId = null, onConversationCreated, guest = false, onLogin }: ChatHomeProps) {
   const [teks, setTeks] = useState("");
   const [mengirim, setMengirim] = useState(false);
-  const [model, setModel] = useState("kenari-free");
-  const [daftarModel, setDaftarModel] = useState<string[]>(["kenari-free"]);
+  const [model, setModel] = useState("");
+  const [daftarModel, setDaftarModel] = useState<string[]>([]);
   const [tampilkanThinking, setTampilkanThinking] = useState(true);
   const [konteks, setKonteks] = useState({ tokens: 0, limit: 128000 });
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -386,10 +386,9 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
     if (guest) return;
     chatModelsRequest()
       .then((res) => {
-        if (res.models?.length) {
-          setDaftarModel(res.models);
-          if (res.default) setModel(res.default);
-        }
+        const models = res.models ?? [];
+        setDaftarModel(models);
+        setModel((prev) => (prev && models.includes(prev) ? prev : (res.default ?? models[0] ?? "")));
       })
       .catch(() => undefined);
   }, [guest]);
@@ -428,7 +427,7 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
     const watchdog = window.setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, 60000);
+    }, 120000);
 
     try {
       const riwayat = turns.flatMap((t) => [{ role: "user" as const, content: t.userText }, ...(t.reply ? [{ role: "assistant" as const, content: t.reply }] : [])]);
@@ -510,7 +509,9 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
 
   const kosong = turns.length === 0;
   const modelItems = daftarModel.map((m) => ({ label: m, value: m }));
-  const selectedModel = modelItems.find((item) => item.value === model) ?? modelItems[0];
+  const selectedModel =
+    modelItems.find((item) => item.value === model) ??
+    modelItems[0] ?? { label: "Belum ada model", value: "" };
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
