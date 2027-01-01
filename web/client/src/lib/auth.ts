@@ -222,11 +222,19 @@ export async function verifyMagicLink(token: string): Promise<Session> {
 }
 
 export async function logout(): Promise<void> {
-  try {
-    await apiRequest<void>('/api/v1/auth/logout', { method: 'POST' });
-  } finally {
-    clearSession();
-  }
+  const token = getToken();
+  // Bersihkan sesi lokal lebih dulu agar UI langsung keluar dan tidak ada
+  // request terlambat yang memakai token lama.
+  clearSession();
+  if (!token) return;
+  // Cabut sesi di server tanpa menahan pengalihan ke halaman login.
+  void fetch(`${API_BASE}/api/v1/auth/logout`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    keepalive: true,
+  }).catch(() => {
+    // Sesi lokal sudah dihapus; kegagalan revoke server tidak menahan logout.
+  });
 }
 
 export async function me(): Promise<{

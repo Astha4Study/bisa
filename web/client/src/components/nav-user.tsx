@@ -1,6 +1,5 @@
 'use client';
 
-import { useNavigate } from '@tanstack/react-router';
 import { LogOutIcon, SettingsIcon, UserIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from '@/components/link';
@@ -18,7 +17,6 @@ import { getSession, logout, subscribeSession } from '@/lib/auth';
 import { srcAvatarProfil } from '@/lib/avatar-profil';
 
 export function NavUser() {
-  const navigate = useNavigate();
   const [session, setSession] = useState(() => getSession());
 
   useEffect(() => subscribeSession(() => setSession(getSession())), []);
@@ -36,7 +34,9 @@ export function NavUser() {
     } catch {
       // Sesi lokal sudah dibersihkan oleh logout().
     }
-    await navigate({ to: '/' });
+    // Reload penuh ke /login membuang seluruh state workspace (layout, polling,
+    // dan cache router) sehingga tidak ada sisa tampilan sesi sebelumnya.
+    window.location.replace('/login');
   };
 
   return (

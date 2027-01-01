@@ -1,4 +1,3 @@
-import { useNavigate } from '@tanstack/react-router';
 import {
   GlobeIcon,
   LogOutIcon,
@@ -87,7 +86,6 @@ export default function DevicesTab({
   onRevoke: (id: string) => void;
   onRevokeOthers: () => void;
 }) {
-  const navigate = useNavigate();
   const [notif, setNotif] = useState<PreferensiNotif>(bacaNotif);
   const [konfirmasiHapus, setKonfirmasiHapus] = useState(false);
   const [konfirmasiKeluar, setKonfirmasiKeluar] = useState(false);
@@ -101,7 +99,7 @@ export default function DevicesTab({
     } catch {
       // Sesi lokal sudah dibersihkan oleh logout().
     }
-    await navigate({ to: '/' });
+    window.location.replace('/login');
   }
 
   function ubahNotif(next: Partial<PreferensiNotif>) {

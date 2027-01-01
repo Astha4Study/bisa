@@ -18,6 +18,7 @@ import {
   landingPathFor,
   me,
   saveSession,
+  subscribeSession,
 } from '@/lib/auth';
 import { grid } from '@/lib/grid';
 import { cn } from '@/lib/utils';
@@ -87,7 +88,22 @@ function WorkspaceLayout() {
   }, [navigate]);
 
   useEffect(() => {
-    if (!siap) return;
+    return subscribeSession(() => {
+      if (!getToken()) {
+        setSiap(false);
+        setPeran(null);
+        void navigate({ to: '/login', replace: true });
+      }
+    });
+  }, [navigate]);
+
+  const diWorkspace =
+    pathname === '/workspace' || pathname.startsWith('/workspace/');
+
+  useEffect(() => {
+    // Jangan ikut mengalihkan navigasi yang memang sedang keluar dari
+    // workspace (mis. logout ke /login atau kembali ke landing page).
+    if (!siap || !peran || !diWorkspace) return;
     if (peran === 'superadmin' && pathname !== '/workspace') {
       void navigate({ to: '/workspace' });
     } else if (peran === 'staff' && pathname !== '/workspace/tasks') {
@@ -95,10 +111,11 @@ function WorkspaceLayout() {
     } else if (peran !== 'staff' && pathname === '/workspace/tasks') {
       void navigate({ to: '/workspace' });
     }
-  }, [navigate, pathname, peran, siap]);
+  }, [diWorkspace, navigate, pathname, peran, siap]);
 
   const salahPeran =
     siap &&
+    diWorkspace &&
     ((peran === 'staff' && pathname !== '/workspace/tasks') ||
       (peran !== 'staff' && pathname === '/workspace/tasks'));
 

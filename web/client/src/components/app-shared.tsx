@@ -83,7 +83,10 @@ const staffNavGroups: SidebarNavGroup[] = [
 ];
 
 export function navGroupsForRole(roleName?: string): SidebarNavGroup[] {
-  return roleName === 'staff' ? staffNavGroups : navGroups;
+  if (roleName === 'staff') return staffNavGroups;
+  // Sesi kosong/pending logout tidak boleh sempat menampilkan menu owner.
+  if (!roleName) return [];
+  return navGroups;
 }
 
 function flattenNavItems(groups: SidebarNavGroup[]): SidebarNavItem[] {
