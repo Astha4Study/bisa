@@ -10,6 +10,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import LoginIllustration from '@/assets/illustration/login-illustration.png';
 import LoginIllustrationMobile from '@/assets/illustration/login-illustration-mobile.png';
 import GoogleLogo from '@/assets/svg/google.svg';
+import { DesktopAuthResult } from '@/components/desktop-auth-result';
 import { Logo } from '@/components/icon';
 import { Link } from '@/components/link';
 import { ButtonPrimary, ButtonSecondary } from '@/components/pixel-button';
@@ -19,6 +20,7 @@ import {
   ApiError,
   clearSession,
   desktopAuthUrl,
+  getSession,
   getToken,
   googleAuthUrl,
   landingPathFor,
@@ -120,32 +122,38 @@ function RouteComponent() {
   };
 
   if (sesiTerkirim) {
+    const sesi = getSession();
     return (
-      <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden px-4">
-        <div className="flex w-full max-w-md flex-col items-center gap-3 rounded-lg border bg-card p-6 text-center shadow-sm">
-          <h1 className="font-title text-lg font-semibold text-foreground">
-            Berhasil login
-          </h1>
-          <p className="font-sans text-sm text-muted-foreground">
-            Sesi sudah dikirim ke BISA Desktop. Anda boleh menutup tab ini.
-          </p>
-          <p className="font-sans text-xs text-muted-foreground">
-            Jika browser menampilkan dialog &quot;Open BISA Desktop?&quot;,
-            centang &quot;Always allow...&quot; lalu klik &quot;Open BISA
-            Desktop&quot;.
-          </p>
-          <ButtonSecondary
-            className="mt-1"
-            onClick={() => {
-              const token = getToken();
-              if (token) window.location.href = desktopAuthUrl(token);
-            }}
-            type="button"
-          >
-            Kirim ulang ke desktop
-          </ButtonSecondary>
-        </div>
-      </main>
+      <DesktopAuthResult
+        actionLabel="Kirim ulang ke desktop"
+        footerLinkLabel="Ke Dashboard"
+        footerLinkTo={sesi ? landingPathFor(sesi) : '/workspace'}
+        footerMeta={`Workspace: ${sesi?.store?.name ?? 'BISA'}`}
+        message="Sesi sudah dikirim ke BISA Desktop. Anda boleh menutup tab ini."
+        onAction={() => {
+          const token = getToken();
+          if (token) window.location.href = desktopAuthUrl(token);
+        }}
+        status="success"
+        tip={
+          <>
+            Jika browser menampilkan dialog{' '}
+            <strong className="font-medium text-foreground">
+              “Open BISA Desktop?”
+            </strong>
+            , centang{' '}
+            <strong className="font-medium text-foreground">
+              “Always allow...”
+            </strong>{' '}
+            lalu klik{' '}
+            <strong className="font-medium text-foreground">
+              “Open BISA Desktop”
+            </strong>
+            .
+          </>
+        }
+        title="Berhasil login"
+      />
     );
   }
 

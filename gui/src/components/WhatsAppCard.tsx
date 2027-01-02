@@ -1,14 +1,4 @@
-import {
-  CheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ClockIcon,
-  Edit3Icon,
-  MessageCircleIcon,
-  SendIcon,
-  ShieldCheckIcon,
-  XIcon,
-} from "lucide-react";
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon, Edit3Icon, MessageCircleIcon, SendIcon, ShieldCheckIcon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -59,27 +49,18 @@ function labelReferensi(ref?: string) {
   return ref.startsWith("#") ? ref : `#${ref}`;
 }
 
-const pillAmber =
-  "inline-flex shrink-0 items-center rounded-full bg-amber-50 px-2.5 py-1 font-label text-xs text-amber-800 dark:bg-amber-950/50 dark:text-amber-200";
-const pillEmerald =
-  "inline-flex shrink-0 items-center rounded-full bg-emerald-50 px-2.5 py-1 font-label text-xs text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200";
-const pillMuted =
-  "inline-flex shrink-0 items-center rounded-full bg-muted px-2.5 py-1 font-label text-xs text-muted-foreground";
-const pillRed =
-  "inline-flex shrink-0 items-center rounded-full bg-red-50 px-2.5 py-1 font-label text-xs text-red-800 dark:bg-red-950/50 dark:text-red-200";
+const pillAmber = "inline-flex shrink-0 items-center rounded-full bg-amber-50 px-2.5 py-1 font-label text-xs text-amber-800 dark:bg-amber-950/50 dark:text-amber-200";
+const pillEmerald = "inline-flex shrink-0 items-center rounded-full bg-emerald-50 px-2.5 py-1 font-label text-xs text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200";
+const pillMuted = "inline-flex shrink-0 items-center rounded-full bg-muted px-2.5 py-1 font-label text-xs text-muted-foreground";
+const pillRed = "inline-flex shrink-0 items-center rounded-full bg-red-50 px-2.5 py-1 font-label text-xs text-red-800 dark:bg-red-950/50 dark:text-red-200";
 
-const tombolSekunder =
-  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded border-2 border-foreground bg-card px-3.5 py-1.5 font-label text-xs font-medium text-foreground shadow-[2px_2px_0_#0f172a] transition-transform hover:translate-x-px hover:translate-y-px dark:shadow-[2px_2px_0_#93c5fd]";
-const tombolUtama =
-  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded border-2 border-foreground bg-blue-600 px-3.5 py-1.5 font-label text-xs font-medium text-white shadow-[2px_2px_0_#0f172a] transition-transform hover:translate-x-px hover:translate-y-px dark:shadow-[2px_2px_0_#93c5fd]";
-const tombolKirimKecil =
-  "inline-flex shrink-0 items-center justify-center gap-1 rounded border border-blue-600 bg-blue-600 px-2.5 py-1 font-label text-[11px] font-medium text-white transition-opacity hover:opacity-95";
+const tombolSekunder = "inline-flex shrink-0 items-center justify-center gap-1.5 rounded border-2 border-foreground bg-card px-3.5 py-1.5 font-label text-xs font-medium text-foreground shadow-[2px_2px_0_#0f172a] transition-transform hover:translate-x-px hover:translate-y-px dark:shadow-[2px_2px_0_#93c5fd]";
+const tombolUtama = "inline-flex shrink-0 items-center justify-center gap-1.5 rounded border-2 border-foreground bg-blue-600 px-3.5 py-1.5 font-label text-xs font-medium text-white shadow-[2px_2px_0_#0f172a] transition-transform hover:translate-x-px hover:translate-y-px dark:shadow-[2px_2px_0_#93c5fd]";
+const tombolKirimKecil = "inline-flex shrink-0 items-center justify-center gap-1 rounded border border-blue-600 bg-blue-600 px-2.5 py-1 font-label text-[11px] font-medium text-white transition-opacity hover:opacity-95";
 
 export function WhatsAppCard({ data }: { data: WhatsAppPayload }) {
   const rows = useMemo(() => (data.rows ?? []).slice(0, 10), [data.rows]);
-  const [drafts, setDrafts] = useState(() =>
-    rows.map((row) => ({ ...row, pesan: row.pesan ?? "" })),
-  );
+  const [drafts, setDrafts] = useState(() => rows.map((row) => ({ ...row, pesan: row.pesan ?? "" })));
   const [status, setStatus] = useState<StatusKartu>("menunggu");
   const [terkirim, setTerkirim] = useState<boolean[]>(() => rows.map(() => false));
   const [activeIndex, setActiveIndex] = useState(0);
@@ -102,11 +83,7 @@ export function WhatsAppCard({ data }: { data: WhatsAppPayload }) {
 
   if (kosong) {
     const judul = tanpaNomor ? "Nomor WhatsApp tidak ditemukan" : "Data penerima tidak ditemukan";
-    const pesan =
-      data.message ||
-      (tanpaNomor
-        ? "Tidak ada nomor WhatsApp yang valid di data. Pastikan kolom nomor berisi nomor aktif seperti 0812xxxx atau +62812xxxx."
-        : "Tidak ada baris data yang bisa dijadikan penerima WhatsApp.");
+    const pesan = data.message || (tanpaNomor ? "Tidak ada nomor WhatsApp yang valid di data. Pastikan kolom nomor berisi nomor aktif seperti 0812xxxx atau +62812xxxx." : "Tidak ada baris data yang bisa dijadikan penerima WhatsApp.");
     return (
       <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-3">
@@ -116,19 +93,14 @@ export function WhatsAppCard({ data }: { data: WhatsAppPayload }) {
             </span>
             <div className="flex min-w-0 flex-col">
               <span className="font-sans text-sm font-medium text-foreground">{judul}</span>
-              <span className="truncate font-label text-xs text-muted-foreground">
-                {data.file ? data.file : "Sumber data lokal"}
-              </span>
+              <span className="truncate font-label text-xs text-muted-foreground">{data.file ? data.file : "Sumber data lokal"}</span>
             </div>
           </div>
           <span className={pillAmber}>{tanpaNomor ? "Tanpa nomor WhatsApp" : "Tidak ada data"}</span>
         </div>
         <div className="flex flex-col gap-1.5 p-4">
           <p className="text-pretty font-sans text-sm leading-6 text-foreground">{pesan}</p>
-          <p className="text-pretty font-sans text-xs leading-relaxed text-muted-foreground">
-            Periksa kembali file data pelanggan: pastikan ada kolom nomor WA/HP yang berisi nomor aktif, lalu minta ulang
-            draf WhatsApp.
-          </p>
+          <p className="text-pretty font-sans text-xs leading-relaxed text-muted-foreground">Periksa kembali file data pelanggan: pastikan ada kolom nomor WA/HP yang berisi nomor aktif, lalu minta ulang draf WhatsApp.</p>
         </div>
       </div>
     );
@@ -145,9 +117,7 @@ export function WhatsAppCard({ data }: { data: WhatsAppPayload }) {
   function simpanDraf(index: number) {
     const pesan = editDraft.trim();
     if (!pesan) return;
-    setDrafts((prev) =>
-      prev.map((row, i) => (i === index ? { ...row, pesan } : row)),
-    );
+    setDrafts((prev) => prev.map((row, i) => (i === index ? { ...row, pesan } : row)));
     setEditIndex(null);
   }
 
@@ -167,27 +137,13 @@ export function WhatsAppCard({ data }: { data: WhatsAppPayload }) {
         <label className="sr-only" htmlFor={`wa-draft-${index}`}>
           Edit pesan WhatsApp untuk {drafts[index].nama}
         </label>
-        <textarea
-          className="w-full min-w-0 rounded-md border border-border bg-card p-2.5 font-sans text-sm text-foreground focus:border-blue-600 focus:ring-1 focus:ring-blue-600 focus:outline-none"
-          id={`wa-draft-${index}`}
-          onChange={(e) => setEditDraft(e.target.value)}
-          rows={3}
-          value={editDraft}
-        />
+        <textarea className="w-full min-w-0 rounded-md border border-border bg-card p-2.5 font-sans text-sm text-foreground focus:border-blue-600 focus:ring-1 focus:ring-blue-600 focus:outline-none" id={`wa-draft-${index}`} onChange={(e) => setEditDraft(e.target.value)} rows={3} value={editDraft} />
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <button
-            className="inline-flex items-center gap-1 rounded border border-border bg-card px-2.5 py-1.5 font-label text-xs text-muted-foreground transition-colors hover:text-foreground"
-            onClick={() => setEditIndex(null)}
-            type="button"
-          >
+          <button className="inline-flex items-center gap-1 rounded border border-border bg-card px-2.5 py-1.5 font-label text-xs text-muted-foreground transition-colors hover:text-foreground" onClick={() => setEditIndex(null)} type="button">
             <XIcon className="size-3.5" />
             Batal
           </button>
-          <button
-            className="inline-flex items-center gap-1 rounded bg-blue-600 px-3 py-1.5 font-label text-xs text-white transition-opacity hover:opacity-95"
-            onClick={() => simpanDraf(index)}
-            type="button"
-          >
+          <button className="inline-flex items-center gap-1 rounded bg-blue-600 px-3 py-1.5 font-label text-xs text-white transition-opacity hover:opacity-95" onClick={() => simpanDraf(index)} type="button">
             Simpan Draf
           </button>
         </div>
@@ -233,8 +189,7 @@ export function WhatsAppCard({ data }: { data: WhatsAppPayload }) {
         <div className="flex min-w-0 flex-col gap-3 rounded-md border border-border bg-muted/30 p-3 sm:p-3.5">
           <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
             <p className="min-w-0 text-pretty font-sans text-xs leading-relaxed text-muted-foreground">
-              <span>Contoh ke:</span> <strong className="font-medium text-foreground">{aktif.nama}</strong>{" "}
-              <span className="tabular-nums">({tampilkanNomor(aktif)})</span>
+              <span>Contoh ke:</span> <strong className="font-medium text-foreground">{aktif.nama}</strong> <span className="tabular-nums">({tampilkanNomor(aktif)})</span>
               {refAktif ? <span className="font-label"> • {refAktif}</span> : null}
             </p>
             <div className="flex shrink-0 items-center gap-1">
@@ -270,11 +225,7 @@ export function WhatsAppCard({ data }: { data: WhatsAppPayload }) {
                 </>
               ) : null}
               {status === "menunggu" && editIndex !== activeIndex ? (
-                <button
-                  className="inline-flex items-center gap-1 rounded px-2 py-1 font-label text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  onClick={() => mulaiEdit(activeIndex)}
-                  type="button"
-                >
+                <button className="inline-flex items-center gap-1 rounded px-2 py-1 font-label text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" onClick={() => mulaiEdit(activeIndex)} type="button">
                   <Edit3Icon className="size-3.5" />
                   Edit
                 </button>
@@ -285,10 +236,7 @@ export function WhatsAppCard({ data }: { data: WhatsAppPayload }) {
           {editIndex === activeIndex ? (
             renderEdit(activeIndex)
           ) : (
-            <p
-              className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-foreground"
-              data-wa-message
-            >
+            <p className="whitespace-pre-wrap wrap-break-word font-sans text-sm leading-relaxed text-foreground" data-wa-message>
               “{aktif.pesan}”
             </p>
           )}
@@ -299,23 +247,12 @@ export function WhatsAppCard({ data }: { data: WhatsAppPayload }) {
           </div>
         </div>
 
-        <div
-          className="max-h-64 min-w-0 divide-y divide-border overflow-y-auto rounded-md border border-border bg-card"
-          data-wa-list
-        >
+        <div className="max-h-64 min-w-0 divide-y divide-border overflow-y-auto rounded-md border border-border bg-card" data-wa-list>
           {drafts.map((row, index) => {
             const sudah = terkirim[index];
             const url = buatUrlWhatsApp(row.nomor, row.pesan);
             return (
-              <div
-                className={cn(
-                  "flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2 transition-colors",
-                  index === activeIndex && "bg-blue-50/50 dark:bg-blue-950/20",
-                  sudah && "bg-emerald-50/60 dark:bg-emerald-950/20",
-                )}
-                data-terkirim={sudah ? "true" : "false"}
-                key={`${row.nomor}-${index}`}
-              >
+              <div className={cn("flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2 transition-colors", index === activeIndex && "bg-blue-50/50 dark:bg-blue-950/20", sudah && "bg-emerald-50/60 dark:bg-emerald-950/20")} data-terkirim={sudah ? "true" : "false"} key={`${row.nomor}-${index}`}>
                 <button
                   aria-pressed={index === activeIndex}
                   className="flex min-w-0 flex-1 items-center gap-2 text-left"
@@ -326,14 +263,8 @@ export function WhatsAppCard({ data }: { data: WhatsAppPayload }) {
                   type="button"
                 >
                   <span className="truncate font-sans text-xs font-medium text-foreground">{row.nama}</span>
-                  <span className="truncate font-label text-[11px] text-muted-foreground tabular-nums">
-                    {tampilkanNomor(row)}
-                  </span>
-                  {row.referensi ? (
-                    <span className="hidden truncate font-label text-[11px] text-muted-foreground sm:inline">
-                      {labelReferensi(row.referensi)}
-                    </span>
-                  ) : null}
+                  <span className="truncate font-label text-[11px] text-muted-foreground tabular-nums">{tampilkanNomor(row)}</span>
+                  {row.referensi ? <span className="hidden truncate font-label text-[11px] text-muted-foreground sm:inline">{labelReferensi(row.referensi)}</span> : null}
                 </button>
                 <div className="flex shrink-0 items-center gap-2">
                   {sudah ? (
@@ -342,13 +273,7 @@ export function WhatsAppCard({ data }: { data: WhatsAppPayload }) {
                       Terkirim
                     </span>
                   ) : (
-                    <a
-                      className={tombolKirimKecil}
-                      href={url}
-                      onClick={() => tandaiTerkirim(index)}
-                      rel="noopener noreferrer"
-                      target="_blank"
-                    >
+                    <a className={tombolKirimKecil} href={url} onClick={() => tandaiTerkirim(index)} rel="noopener noreferrer" target="_blank">
                       <SendIcon className="size-3" />
                       <span className="whitespace-nowrap">Kirim WhatsApp</span>
                     </a>
@@ -359,22 +284,12 @@ export function WhatsAppCard({ data }: { data: WhatsAppPayload }) {
           })}
         </div>
 
-        {status === "ditolak" ? (
-          <p className="text-pretty font-sans text-xs leading-relaxed text-muted-foreground">
-            Draf ditolak. Tidak ada pesan yang dikirim.
-          </p>
-        ) : null}
+        {status === "ditolak" ? <p className="text-pretty font-sans text-xs leading-relaxed text-muted-foreground">Draf ditolak. Tidak ada pesan yang dikirim.</p> : null}
 
         {status === "ditunda" ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-pretty font-sans text-xs leading-relaxed text-muted-foreground">
-              Draf ditahan dan masuk antrean Approval Gate.
-            </p>
-            <button
-              className={tombolSekunder}
-              onClick={() => setStatus("menunggu")}
-              type="button"
-            >
+            <p className="text-pretty font-sans text-xs leading-relaxed text-muted-foreground">Draf ditahan dan masuk antrean Approval Gate.</p>
+            <button className={tombolSekunder} onClick={() => setStatus("menunggu")} type="button">
               Lanjutkan Tinjau
             </button>
           </div>
@@ -406,13 +321,7 @@ export function WhatsAppCard({ data }: { data: WhatsAppPayload }) {
                 Tolak
               </button>
             </div>
-            <a
-              className={cn(tombolUtama, "w-full sm:ml-auto sm:w-auto")}
-              href={urlAktif}
-              onClick={() => setujuiDanKirim(activeIndex)}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
+            <a className={cn(tombolUtama, "w-full sm:ml-auto sm:w-auto")} href={urlAktif} onClick={() => setujuiDanKirim(activeIndex)} rel="noopener noreferrer" target="_blank">
               <SendIcon className="size-3.5" />
               <span className="whitespace-nowrap">Setujui &amp; Kirim ({jumlahPenerima})</span>
             </a>
@@ -433,9 +342,7 @@ export function WhatsAppCard({ data }: { data: WhatsAppPayload }) {
 
         {status === "disetujui" ? (
           <p className="text-pretty font-sans text-xs leading-relaxed text-muted-foreground">
-            {semuaTerkirim
-              ? "Semua pesan sudah ditandai terkirim."
-              : "Buka tiap tautan Kirim WhatsApp untuk mengirim pesan."}
+            {semuaTerkirim ? "Semua pesan sudah ditandai terkirim." : "Buka tiap tautan Kirim WhatsApp untuk mengirim pesan."}
             {data.missing_number ? ` ${data.missing_number} baris tanpa nomor dilewati.` : ""}
           </p>
         ) : null}

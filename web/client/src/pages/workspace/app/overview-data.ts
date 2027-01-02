@@ -7,7 +7,7 @@ export const periods: {
   label: string;
 }[] = [
   { id: '7d', label: '7 Hari' },
-  { id: '30d', label: '30 Hari' },
+  { id: 'month', label: 'Bulan' },
 ];
 
 export function formatJumlah(value: number): string {
@@ -66,11 +66,11 @@ export function formatWaktuWIB(
   return `${date.toLocaleString('id-ID', opsi)} WIB`;
 }
 
-export function labelTanggalSumbu(tanggal: string): string {
+export function labelTanggalSumbu(tanggal: string, bulanan = false): string {
   const date = new Date(`${tanggal}T00:00:00+07:00`);
   if (Number.isNaN(date.getTime())) return tanggal;
   return date.toLocaleDateString('id-ID', {
     timeZone: 'Asia/Jakarta',
-    weekday: 'short',
+    ...(bulanan ? { month: 'short' } : { weekday: 'short' }),
   });
 }

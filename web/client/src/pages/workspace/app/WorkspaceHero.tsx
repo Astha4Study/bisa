@@ -1,36 +1,24 @@
-import { ClockIcon, ShieldCheckIcon } from 'lucide-react';
+import { ShieldCheckIcon } from 'lucide-react';
 import WarungIllustration from '@/assets/illustration/warung-illustration.png';
 import { ButtonPrimary } from '@/components/pixel-button';
 import { getSession, type OverviewData } from '@/lib/auth';
-import { cn } from '@/lib/utils';
 import {
   formatJumlah,
   formatRupiah,
   formatToken,
-  formatWaktuWIB,
   type PeriodId,
-  periods,
 } from './overview-data';
 
 interface WorkspaceHeroProps {
   overview: OverviewData | null;
   range: PeriodId;
-  onRangeChange: (range: PeriodId) => void;
-  loading?: boolean;
-  refreshing?: boolean;
 }
 
-export function WorkspaceHero({
-  overview,
-  range,
-  onRangeChange,
-  loading = false,
-  refreshing = false,
-}: WorkspaceHeroProps) {
+export function WorkspaceHero({ overview, range }: WorkspaceHeroProps) {
   const session = getSession();
   const storeName = session?.store.name || 'Workspace Anda';
   const ringkasan = overview?.summary;
-  const rangeLabel = range === '30d' ? '30 hari terakhir' : '7 hari terakhir';
+  const rangeLabel = range === 'month' ? 'Januari–Desember' : '7 hari terakhir';
 
   return (
     <section className="relative overflow-hidden rounded-lg border bg-card shadow-sm">
@@ -38,10 +26,6 @@ export function WorkspaceHero({
         <div className="relative z-10 flex flex-col justify-center gap-4 p-6 lg:col-span-7 lg:p-7">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-              <span
-                aria-hidden="true"
-                className="size-2 rounded-full bg-emerald-500"
-              />
               <span className="font-label text-xs">Data lokal &amp; aman</span>
             </span>
             {overview ? (
@@ -64,15 +48,6 @@ export function WorkspaceHero({
               Pantau panggilan AI, estimasi biaya token, dan sinkronisasi data
               lokal workspace dalam satu ringkasan.
             </p>
-            <div className="flex flex-wrap items-center gap-2 font-label text-xs text-muted-foreground">
-              <ClockIcon aria-hidden="true" className="size-3.5" />
-              {overview
-                ? `Diperbarui ${formatWaktuWIB(overview.generated_at)}`
-                : loading
-                  ? 'Memuat data overview...'
-                  : 'Belum ada data'}
-              {refreshing ? <span>• Menyegarkan...</span> : null}
-            </div>
           </div>
 
           {ringkasan ? (
@@ -112,26 +87,6 @@ export function WorkspaceHero({
           ) : null}
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <fieldset className="m-0 inline-flex min-w-0 items-center gap-1 rounded-sm border bg-muted/50 p-1">
-              <legend className="sr-only">Rentang waktu ringkasan</legend>
-              {periods.map((item) => (
-                <button
-                  aria-pressed={range === item.id}
-                  className={cn(
-                    'rounded-sm border px-3 py-1.5 font-label text-xs transition-colors',
-                    range === item.id
-                      ? 'border-border bg-background text-foreground shadow-sm'
-                      : 'border-transparent text-muted-foreground hover:text-foreground',
-                  )}
-                  key={item.id}
-                  onClick={() => onRangeChange(item.id)}
-                  type="button"
-                >
-                  {item.label}
-                </button>
-              ))}
-            </fieldset>
-
             <ButtonPrimary className="gap-2" to="/workspace/approval-gate">
               <ShieldCheckIcon aria-hidden="true" className="size-4" />
               <span className="whitespace-nowrap">Buka Approval Gate</span>

@@ -157,6 +157,42 @@ func TestOverviewSupports30DaysAndRejectsUnknownRange(t *testing.T) {
 	}
 }
 
+func TestOverviewMonthlyBucketsCalendarYear(t *testing.T) {
+	ctx := context.Background()
+	gateway := repository.NewInMemoryGatewayRepository()
+	desktop := repository.NewInMemoryDesktopSyncRepository()
+	logs := []model.AIGatewayLog{
+		{StoreID: "store-1", Model: "model-a", UsageIn: 100_000, StatusCode: 200, CreatedAt: time.Date(2027, 1, 10, 3, 0, 0, 0, time.UTC)},
+		{StoreID: "store-1", Model: "model-a", UsageIn: 200_000, StatusCode: 200, CreatedAt: time.Date(2027, 6, 5, 3, 0, 0, 0, time.UTC)},
+		// Tahun sebelumnya untuk pembanding periode.
+		{StoreID: "store-1", Model: "model-a", UsageIn: 50_000, StatusCode: 200, CreatedAt: time.Date(2026, 3, 1, 3, 0, 0, 0, time.UTC)},
+	}
+	for _, entry := range logs {
+		if err := gateway.AddLog(ctx, entry); err != nil {
+			t.Fatalf("add log: %v", err)
+		}
+	}
+	svc := NewOverviewService(gateway, desktop)
+	svc.now = func() time.Time { return time.Date(2027, 6, 15, 6, 0, 0, 0, time.UTC) }
+
+	got, err := svc.Build(ctx, "store-1", "month")
+	if err != nil {
+		t.Fatalf("build month: %v", err)
+	}
+	if got.Range != "month" {
+		t.Fatalf("range: want month, got %s", got.Range)
+	}
+	if len(got.Daily) != 12 || got.Daily[0].Date != "2027-01-01" || got.Daily[11].Date != "2027-12-01" {
+		t.Fatalf("month buckets wrong: len=%d first=%s last=%s", len(got.Daily), got.Daily[0].Date, got.Daily[11].Date)
+	}
+	if got.Daily[0].Requests != 1 || got.Daily[5].Requests != 1 || got.Daily[11].Requests != 0 {
+		t.Fatalf("month aggregation wrong: jan=%+v jun=%+v dec=%+v", got.Daily[0], got.Daily[5], got.Daily[11])
+	}
+	if got.Summary.Requests != 2 || got.Summary.TokensIn != 300_000 || got.Summary.Previous.Requests != 1 {
+		t.Fatalf("monthly summary wrong: %+v", got.Summary)
+	}
+}
+
 func TestOverviewPersistsSanityForEmptyStore(t *testing.T) {
 	svc := NewOverviewService(
 		repository.NewInMemoryGatewayRepository(),

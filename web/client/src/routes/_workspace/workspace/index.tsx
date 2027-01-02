@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
+import { WorkspaceOverviewSkeleton } from '@/components/skeleton';
 import { getOverview, type OverviewData, type OverviewRange } from '@/lib/auth';
 import DailyUsage from '@/pages/workspace/app/DailyUsage';
 import DesktopStatus from '@/pages/workspace/app/DesktopStatus';
@@ -11,6 +12,11 @@ export const Route = createFileRoute('/_workspace/workspace/')({
   component: RouteComponent,
 });
 
+const rangeLain: Record<OverviewRange, OverviewRange> = {
+  '7d': 'month',
+  month: '7d',
+};
+
 function pesanGalat(error: unknown): string {
   return error instanceof Error && error.message
     ? error.message
@@ -19,39 +25,55 @@ function pesanGalat(error: unknown): string {
 
 function RouteComponent() {
   const [range, setRange] = useState<OverviewRange>('7d');
-  const [data, setData] = useState<OverviewData | null>(null);
+  const [dataByRange, setDataByRange] = useState<
+    Partial<Record<OverviewRange, OverviewData>>
+  >({});
   const [memuat, setMemuat] = useState(true);
-  const [menyegarkan, setMenyegarkan] = useState(false);
   const [galat, setGalat] = useState('');
   const [percobaan, setPercobaan] = useState(0);
-  const dataRef = useRef<OverviewData | null>(null);
-  dataRef.current = data;
+  const cacheRef = useRef<Partial<Record<OverviewRange, OverviewData>>>({});
+  const percobaanRef = useRef(0);
+  const data = dataByRange[range] ?? null;
 
   useEffect(() => {
     let aktif = true;
-    // `percobaan` sengaja menjadi dependency untuk memicu muat ulang manual.
-    void percobaan;
-    const punyaDataSama = dataRef.current?.range === range;
-    if (punyaDataSama && dataRef.current) {
-      setMenyegarkan(true);
-    } else {
+    const paksa = percobaan !== percobaanRef.current;
+    percobaanRef.current = percobaan;
+    const tersimpan = cacheRef.current[range];
+    if (tersimpan && !paksa) {
+      setMemuat(false);
+      setGalat('');
+      return;
+    }
+    if (!tersimpan) {
       setMemuat(true);
-      setData(null);
     }
     setGalat('');
+
+    const simpan = (kunci: OverviewRange, hasil: OverviewData) => {
+      cacheRef.current = { ...cacheRef.current, [kunci]: hasil };
+      setDataByRange(cacheRef.current);
+    };
 
     void getOverview(range)
       .then((hasil) => {
         if (!aktif) return;
-        setData(hasil);
+        simpan(range, hasil);
         setMemuat(false);
-        setMenyegarkan(false);
+        const lain = rangeLain[range];
+        if (!cacheRef.current[lain]) {
+          void getOverview(lain)
+            .then((hasilLain) => {
+              if (!aktif) return;
+              simpan(lain, hasilLain);
+            })
+            .catch(() => {});
+        }
       })
       .catch((error: unknown) => {
         if (!aktif) return;
         setGalat(pesanGalat(error));
         setMemuat(false);
-        setMenyegarkan(false);
       });
 
     return () => {
@@ -77,15 +99,18 @@ function RouteComponent() {
 
   const muatAwal = memuat && !data;
 
+  if (muatAwal) {
+    return (
+      <div aria-busy="true" role="status">
+        <span className="sr-only">Memuat data overview...</span>
+        <WorkspaceOverviewSkeleton />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
-      <WorkspaceHero
-        loading={muatAwal}
-        onRangeChange={setRange}
-        overview={data}
-        range={range}
-        refreshing={menyegarkan}
-      />
+      <WorkspaceHero overview={data} range={range} />
 
       {galat && !data ? (
         <div
@@ -121,22 +146,11 @@ function RouteComponent() {
         </div>
       ) : null}
 
-      {muatAwal ? (
-        <div className="flex flex-col gap-3" role="status">
-          <div className="h-28 animate-pulse rounded-lg border bg-muted/40" />
-          <div className="grid gap-6 lg:grid-cols-12">
-            <div className="h-64 animate-pulse rounded-lg border bg-muted/40 lg:col-span-7" />
-            <div className="h-64 animate-pulse rounded-lg border bg-muted/40 lg:col-span-5" />
-          </div>
-          <span className="font-sans text-sm text-muted-foreground">
-            Memuat data overview...
-          </span>
-        </div>
-      ) : galat && !data ? null : (
+      {galat && !data ? null : (
         <>
           <SegmentedMetrics data={data} />
-          <main className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
-            <DailyUsage data={data} />
+          <main className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+            <DailyUsage data={data} onRangeChange={setRange} range={range} />
             <DesktopStatus desktop={data?.desktop ?? null} />
           </main>
           <RecentSyncActivity activities={data?.recent_activity ?? []} />

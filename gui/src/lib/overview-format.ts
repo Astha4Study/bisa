@@ -2,7 +2,7 @@ import type { OverviewRange, OverviewSummary } from './api';
 
 export const OVERVIEW_PERIODS: { id: OverviewRange; label: string }[] = [
   { id: '7d', label: '7 Hari' },
-  { id: '30d', label: '30 Hari' },
+  { id: 'month', label: 'Bulan' },
 ];
 
 export function formatJumlah(value: number): string {

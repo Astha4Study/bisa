@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
 import type { Screen } from '@/lib/nav';
-import { isTauriRuntime, type ApiSession } from '@/lib/api';
+import {
+  deleteConversationRequest,
+  idPercakapanAdaDiServer,
+  isTauriRuntime,
+  listConversationsRequest,
+  lupakanIdPercakapanServer,
+  simpanIdPercakapanServer,
+  type ApiSession,
+} from '@/lib/api';
+import { migrasiRiwayatLokalKeServer } from '@/lib/chat-migration';
 import type { PeranAktif } from '@/lib/rbac';
 import { ChatHome } from './ChatHome';
 import { ApprovalGate } from './workspace/ApprovalGate';
@@ -31,7 +40,19 @@ interface ConvRow {
   title: string;
 }
 
-async function muatPercakapan(): Promise<ConvRow[]> {
+async function muatPercakapan(session?: ApiSession | null): Promise<ConvRow[]> {
+  if (session) {
+    try {
+      await migrasiRiwayatLokalKeServer();
+      const rows = await listConversationsRequest();
+      const hasil = rows.map((r) => ({ id: r.id, title: r.title }));
+      simpanIdPercakapanServer(hasil.map((r) => String(r.id)));
+      return hasil;
+    } catch {
+      // server tidak tersedia; daftar lokal dipakai, jadi id server lama tidak berlaku
+      simpanIdPercakapanServer([]);
+    }
+  }
   try {
     if (isTauriRuntime()) {
       const { invoke } = await import('@tauri-apps/api/core');
@@ -62,24 +83,43 @@ export function Workspace({
   const [percakapan, setPercakapan] = useState<Percakapan[]>([]);
   const [chatAktif, setChatAktif] = useState<string | null>(null);
   const [resetChatToken, setResetChatToken] = useState(0);
+  const userId = session?.user?.id ?? null;
+  const storeId = session?.store?.id ?? null;
 
   useEffect(() => {
-    void muatPercakapan().then((rows) => {
+    setChatAktif(null);
+    setResetChatToken((t) => t + 1);
+  }, [userId, storeId]);
+
+  useEffect(() => {
+    void muatPercakapan(session).then((rows) => {
       setPercakapan(rows.map((r) => ({ id: String(r.id), judul: r.title })));
     });
-  }, []);
+  }, [session]);
 
   async function hapusChat(id: string) {
-    try {
-      if (isTauriRuntime()) {
-        const { invoke } = await import('@tauri-apps/api/core');
-        await invoke('delete_conversation', { id: Number(id) });
-      } else {
-        const rows = JSON.parse(localStorage.getItem(CONV_KEY) ?? '[]') as ConvRow[];
-        localStorage.setItem(CONV_KEY, JSON.stringify(rows.filter((r) => String(r.id) !== id)));
+    let terhapusDiServer = false;
+    if (session && idPercakapanAdaDiServer(id)) {
+      try {
+        await deleteConversationRequest(id);
+        lupakanIdPercakapanServer(id);
+        terhapusDiServer = true;
+      } catch {
+        // fallback lokal
       }
-    } catch {
-      // abaikan
+    }
+    if (!terhapusDiServer) {
+      try {
+        if (isTauriRuntime()) {
+          const { invoke } = await import('@tauri-apps/api/core');
+          await invoke('delete_conversation', { id: Number(id) });
+        } else {
+          const rows = JSON.parse(localStorage.getItem(CONV_KEY) ?? '[]') as ConvRow[];
+          localStorage.setItem(CONV_KEY, JSON.stringify(rows.filter((r) => String(r.id) !== id)));
+        }
+      } catch {
+        // abaikan
+      }
     }
     setPercakapan((prev) => prev.filter((p) => p.id !== id));
     if (chatAktif === id) {
@@ -88,7 +128,7 @@ export function Workspace({
     }
   }
 
-  function percakapanBaru(id: number, title: string) {
+  function percakapanBaru(id: string, title: string) {
     setChatAktif(String(id));
     setPercakapan((prev) => [{ id: String(id), judul: title }, ...prev.filter((p) => p.id !== String(id))]);
   }
@@ -145,6 +185,7 @@ export function Workspace({
           onKirim={kirimChat}
           onLogin={onLogin}
           resetToken={resetChatToken}
+          session={session}
         />
       ) : halamanAktif === 'desktop-sync' ? (
         <DesktopSync role={role} />

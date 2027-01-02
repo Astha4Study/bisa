@@ -17,3 +17,4 @@ tauri-plugin-opener = "2"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 calamine = "0.41"
+base64 = "0.23"

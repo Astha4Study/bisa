@@ -59,7 +59,7 @@ describe('DailyUsage', () => {
     expect(screen.getByText(/harga belum diatur/i)).toBeInTheDocument();
   });
 
-  it('menampilkan pesan kosong saat belum ada pemakaian', () => {
+  it('menampilkan pesan kosong saat belum ada pemakaian dengan grafik datar seperti web', () => {
     render(
       <DailyUsage
         data={{
@@ -72,5 +72,44 @@ describe('DailyUsage', () => {
     );
 
     expect(screen.getByText(/belum ada pemakaian token/i)).toBeInTheDocument();
+    expect(document.querySelector('.border-dashed')).toBeNull();
+  });
+
+  it('mode Bulan menampilkan grafik bulanan 6 bulan terakhir', () => {
+    const kunciBulan = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+    })
+      .format(new Date())
+      .slice(0, 7);
+    render(
+      <DailyUsage
+        data={{
+          ...data,
+          range: 'month',
+          daily: [
+            {
+              date: `${kunciBulan}-01`,
+              requests: 1,
+              errors: 0,
+              tokens_in: 400,
+              tokens_out: 200,
+              tokens_total: 600,
+              cost_idr: 3,
+            },
+          ],
+        }}
+        onRangeChange={() => undefined}
+        range="month"
+      />,
+    );
+
+    expect(
+      screen.getByText('Grafik Penggunaan Bulanan (Token AI)'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/per bulan \(6 bulan terakhir, WIB\)/i),
+    ).toBeInTheDocument();
   });
 });

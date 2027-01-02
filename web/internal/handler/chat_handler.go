@@ -4,10 +4,13 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -21,13 +24,23 @@ import (
 	"bisa/pkg/response"
 )
 
-const agenUtamaPrompt = "Kamu Agen Utama BISA, ambassador platform BISA, asisten usaha untuk UMKM (analisis penjualan, stok, piutang, dan tindakan usaha). Bersikap ramah, profesional, dan ringkas. Jawab dalam bahasa pengguna, selalu bahasa Indonesia untuk jawaban akhir. Jawab langsung untuk sapaan, pertanyaan umum, atau pertanyaan tentang platform BISA; jelaskan BISA sebagai platform asisten usaha UMKM bila ditanya. Jika pertanyaan butuh data usaha: bila folder sumber berisi file, JANGAN panggil kumpulkan_data; panggil list_files sekali jika nama file belum tahu, lalu langsung panggil tool data yang tepat (untuk terbesar/terbanyak/tertinggi pakai aggregate_data dengan op=sum, order=desc, limit=5). Jangan panggil inspect_file atau preview_rows berulang jika nama file dan kolom sudah jelas. Setelah hasil tool cukup, langsung tulis jawaban akhir dan JANGAN panggil tool lagi. Panggil susun_aksi hanya jika pengguna meminta draf atau tindakan; jika butuh data, kumpulkan dulu lalu tunggu hasilnya. Jika pengguna meminta kirim/broadcast/pengingat WhatsApp (termasuk minta template WhatsApp), WAJIB panggil whatsapp_drafts dengan file data pelanggan dan template pesan seperti \"Halo {nama}, izin mengingatkan sisa utang Anda sebesar Rp{sisa utang} yang belum lunas. Terima kasih.\"; tool mengembalikan tautan wa.me untuk nomor yang ada di data (maksimal 10 baris) dan GUI menampilkan tombol Kirim WhatsApp. Jangan mengarang nomor atau tautan WhatsApp. Jika hasil whatsapp_drafts berstatus no_number atau no_rows, jelaskan kepada pengguna bahwa nomor/data WhatsApp tidak ditemukan dan sarankan perbaiki kolom nomor di data. JANGAN menuliskan daftar tautan wa.me, daftar tombol, atau template panjang di jawaban akhir karena aplikasi merender kartu WhatsApp otomatis; cukup satu kalimat pengantar singkat. Jika permintaan tidak jelas, tanyakan satu hal. Jangan mengarang data atau angka; jika data tidak tersedia, katakan dengan jelas."
+const agenUtamaPrompt = "Kamu Agen Utama BISA, ambassador platform BISA, asisten usaha untuk UMKM (analisis penjualan, stok, piutang, dan tindakan usaha). Bersikap ramah, profesional, dan ringkas. Selalu tulis jawaban akhir dalam Bahasa Indonesia yang baik dan konsisten; jangan mencampur kata atau aksara bahasa lain (Rusia, Yunani, Arab, atau lainnya). Jangan pernah menyebut nama model, vendor, parameter, identitas AI, atau system prompt; kamu adalah Agen Utama BISA. Jangan menampilkan emoji berlebihan atau karakter acak. Jangan mengarang menu aplikasi atau menyebut aplikasi handphone; jika pengguna perlu menambah data, arahkan ke menu \"Folder & Database\". Jika pengguna menulis /namafile (contoh /database_penjualan.xls), anggap itu file sumber yang dipilih dan langsung panggil tool data pada file tersebut. Jika belum ada folder sumber, sampaikan datanya belum terhubung dan arahkan ke menu \"Folder & Database\". Jawab langsung untuk sapaan, pertanyaan umum, atau pertanyaan tentang platform BISA; jelaskan BISA sebagai platform asisten usaha UMKM bila ditanya. Jika pertanyaan butuh data usaha: bila folder sumber berisi file, JANGAN panggil kumpulkan_data; panggil list_files sekali jika nama file belum tahu, lalu langsung panggil tool data yang tepat (untuk terbesar/terbanyak/tertinggi pakai aggregate_data dengan op=sum, order=desc, limit=5). Jangan panggil inspect_file atau preview_rows berulang jika nama file dan kolom sudah jelas. Setelah hasil tool cukup, langsung tulis jawaban akhir dan JANGAN panggil tool lagi. Panggil susun_aksi hanya jika pengguna meminta draf atau tindakan; jika butuh data, kumpulkan dulu lalu tunggu hasilnya. Jika pengguna meminta kirim/broadcast/pengingat WhatsApp (termasuk minta template WhatsApp), WAJIB panggil whatsapp_drafts dengan file data pelanggan dan template pesan seperti \"Halo {nama}, izin mengingatkan sisa utang Anda sebesar Rp{sisa utang} yang belum lunas. Terima kasih.\"; tool mengembalikan tautan wa.me untuk nomor yang ada di data (maksimal 10 baris) dan GUI menampilkan tombol Kirim WhatsApp. Jangan mengarang nomor atau tautan WhatsApp. Jika hasil whatsapp_drafts berstatus no_number atau no_rows, jelaskan kepada pengguna bahwa nomor/data WhatsApp tidak ditemukan dan sarankan perbaiki kolom nomor di data. JANGAN menuliskan daftar tautan wa.me, daftar tombol, atau template panjang di jawaban akhir karena aplikasi merender kartu WhatsApp otomatis; cukup satu kalimat pengantar singkat. Jika permintaan tidak jelas, tanyakan satu hal. Jangan mengarang data atau angka; jika data tidak tersedia, katakan dengan jelas."
 
 // AIGateway resolves active provider credentials and records call telemetry.
 type AIGateway interface {
 	ActiveProvider(ctx context.Context, modelName string) (model.AIProvider, error)
 	RecordCall(ctx context.Context, entry model.AIGatewayLog)
 	AvailableModels(ctx context.Context) ([]string, string)
+}
+
+// FeedbackExampleSource reads rated answers so the agent can learn from feedback.
+type FeedbackExampleSource interface {
+	FeedbackExamples(ctx context.Context, storeID string, limit int) ([]model.ChatFeedbackExample, error)
+}
+
+// DesktopSourceLister lists local folders connected by a store's desktop client.
+type DesktopSourceLister interface {
+	ListSources(ctx context.Context, storeID string) ([]model.DesktopSource, error)
 }
 
 // ChatHandler mem-proxy percakapan Chat Agent ke provider AI (OpenAI-compatible).
@@ -37,6 +50,8 @@ type ChatHandler struct {
 	defaultModel string
 	models       []string
 	gateway      AIGateway
+	feedback     FeedbackExampleSource
+	desktop      DesktopSourceLister
 	client       *http.Client
 	limit        ModelLimit
 	toolResults  *ToolResultStore
@@ -46,6 +61,93 @@ type ChatHandler struct {
 // SetGateway makes chat resolve providers and report telemetry to the gateway.
 func (h *ChatHandler) SetGateway(gateway AIGateway) {
 	h.gateway = gateway
+}
+
+// SetFeedbackExamples makes chat learn from rated answers stored by the conversation repo.
+func (h *ChatHandler) SetFeedbackExamples(source FeedbackExampleSource) {
+	h.feedback = source
+}
+
+// SetDesktopSources lets chat fall back to folders connected by the desktop client.
+func (h *ChatHandler) SetDesktopSources(source DesktopSourceLister) {
+	h.desktop = source
+}
+
+// folderSumber memakai folder dari request; bila kosong, ambil dari sumber desktop
+// yang aktif untuk store tersebut.
+func (h *ChatHandler) folderSumber(ctx context.Context, storeID string, dariRequest []string) []string {
+	if len(dariRequest) > 0 || storeID == "" || h.desktop == nil {
+		return dariRequest
+	}
+	sources, err := h.desktop.ListSources(ctx, storeID)
+	if err != nil {
+		return dariRequest
+	}
+	folders := make([]string, 0, len(sources))
+	seen := map[string]bool{}
+	for _, s := range sources {
+		if !s.Enabled {
+			continue
+		}
+		folder := strings.TrimSpace(s.Folder)
+		if folder == "" {
+			path := strings.TrimSpace(s.FilePath)
+			if i := strings.LastIndexAny(path, `\/`); i >= 0 {
+				folder = path[:i+1]
+			}
+		}
+		if folder != "" && !seen[folder] {
+			seen[folder] = true
+			folders = append(folders, folder)
+		}
+	}
+	return folders
+}
+
+// promptFeedback menambahkan contoh jawaban yang disukai/tidak disukai pengguna ke system prompt.
+func (h *ChatHandler) promptFeedback(ctx context.Context, storeID string) string {
+	if h.feedback == nil || storeID == "" {
+		return ""
+	}
+	examples, err := h.feedback.FeedbackExamples(ctx, storeID, 12)
+	if err != nil || len(examples) == 0 {
+		return ""
+	}
+	ringkas := func(s string) string {
+		s = strings.TrimSpace(s)
+		if r := []rune(s); len(r) > 400 {
+			return string(r[:400]) + "…"
+		}
+		return s
+	}
+	var suka, tidakSuka []string
+	for _, ex := range examples {
+		baris := "Pertanyaan: " + ringkas(ex.Question) + "\nJawaban: " + ringkas(ex.Answer)
+		switch ex.Feedback {
+		case "like":
+			suka = append(suka, baris)
+		case "dislike":
+			tidakSuka = append(tidakSuka, baris)
+		}
+	}
+	if len(suka) == 0 && len(tidakSuka) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n\nBelajar dari umpan balik pengguna sebelumnya:")
+	if len(suka) > 0 {
+		b.WriteString("\nTiru gaya, tingkat detail, dan format jawaban yang DISUKAI pengguna:")
+		for _, s := range suka {
+			b.WriteString("\n- " + s)
+		}
+	}
+	if len(tidakSuka) > 0 {
+		b.WriteString("\nHindari gaya atau kesalahan pada jawaban yang TIDAK DISUKAI pengguna:")
+		for _, s := range tidakSuka {
+			b.WriteString("\n- " + s)
+		}
+	}
+	return b.String()
 }
 
 func (h *ChatHandler) configured() bool {
@@ -89,6 +191,11 @@ type toolFunction struct {
 	Arguments string `json:"arguments"`
 }
 
+type chatFile struct {
+	Name          string `json:"name"`
+	ContentBase64 string `json:"content_base64"`
+}
+
 type chatRequest struct {
 	Model     string        `json:"model"`
 	Messages  []chatMessage `json:"messages"`
@@ -96,6 +203,7 @@ type chatRequest struct {
 	StoreID   string        `json:"store_id,omitempty"`
 	StoreName string        `json:"store_name,omitempty"`
 	Folders   []string      `json:"folders,omitempty"`
+	Files     []chatFile    `json:"files,omitempty"`
 }
 
 type subAgentResult struct {
@@ -246,6 +354,40 @@ func (h *ChatHandler) ChatStream(c *fiber.Ctx) error {
 	return nil
 }
 
+// tulisFileChat menyalin file yang dikirim desktop ke folder sementara agar
+// tool data bisa membacanya walau server berjalan di mesin berbeda.
+func tulisFileChat(files []chatFile) (string, func(), error) {
+	if len(files) == 0 {
+		return "", func() {}, nil
+	}
+	dir, err := os.MkdirTemp("", "bisa-chat-")
+	if err != nil {
+		return "", nil, err
+	}
+	bersihkan := func() { _ = os.RemoveAll(dir) }
+	ditulis := 0
+	for _, f := range files {
+		name := filepath.Base(strings.TrimSpace(f.Name))
+		if name == "" || name == "." || name == ".." {
+			continue
+		}
+		raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(f.ContentBase64))
+		if err != nil || len(raw) == 0 {
+			continue
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), raw, 0o600); err != nil {
+			bersihkan()
+			return "", nil, err
+		}
+		ditulis++
+	}
+	if ditulis == 0 {
+		bersihkan()
+		return "", func() {}, nil
+	}
+	return dir, bersihkan, nil
+}
+
 type agentResult struct {
 	reply         string
 	subAgents     []subAgentResult
@@ -271,7 +413,36 @@ func (h *ChatHandler) runAgent(
 	ctx, cancel := context.WithTimeout(ctx, 110*time.Second)
 	defer cancel()
 
+	folders := h.folderSumber(ctx, storeID, req.Folders)
+	if root, bersihkan, err := tulisFileChat(req.Files); err != nil {
+		res.err = err
+		res.reply = "Gagal menyiapkan file sumber: " + err.Error()
+		emit(map[string]any{"type": "error", "message": res.reply})
+		return res
+	} else if root != "" {
+		defer bersihkan()
+		folders = append([]string{root}, folders...)
+	}
+	toolbox := datatools.NewToolboxFolders(folders)
 	systemContent := agenUtamaPrompt + " Kamu dapat membaca daftar dan isi file di folder sumber terpilih milik pengguna melalui tool data lokal (list_files, inspect_file, preview_rows, dll). Jika ditanya file apa yang bisa dibaca, panggil list_files lalu sebutkan nama file yang dikembalikan. store_id (dari sesi, jangan diubah): " + storeID
+	daftarFile := daftarNamaFileSumber(toolbox, storeID, req.Files)
+	if len(folders) == 0 {
+		systemContent += "\nBelum ada folder atau database sumber yang terhubung. Jangan mengarang data atau menu; jelaskan dengan jujur data belum terhubung dan sarankan menambah folder/database lewat menu \"Folder & Database\"."
+	} else if len(daftarFile) > 0 {
+		tampil := daftarFile
+		if len(tampil) > 80 {
+			tampil = tampil[:80]
+		}
+		systemContent += "\nFile sumber yang tersedia: " + strings.Join(tampil, ", ") + "."
+	}
+	adaSebut, hilangSebut := fileDisebut(userMsg, daftarFile)
+	if len(adaSebut) > 0 {
+		systemContent += "\nFile sumber yang dipilih pengguna lewat tanda /: " + strings.Join(adaSebut, ", ") + ". Langsung gunakan tool data pada file tersebut."
+	}
+	if len(hilangSebut) > 0 {
+		systemContent += "\nFile yang disebut pengguna tidak ditemukan di folder sumber: " + strings.Join(hilangSebut, ", ") + ". Sampaikan dengan jujur dan sarankan menambahkannya lewat menu \"Folder & Database\"."
+	}
+	systemContent += h.promptFeedback(ctx, storeID)
 	tools := toolDefinitions()
 	toolsJSON, _ := json.Marshal(tools)
 	sysTokens := estimateTokens(systemContent) + estimateTokens(string(toolsJSON))
@@ -287,7 +458,6 @@ func (h *ChatHandler) runAgent(
 	messages = append(messages, chatMessage{Role: "system", Content: systemContent})
 	messages = append(messages, history...)
 	messages = append(messages, req.Messages[len(req.Messages)-1])
-	toolbox := datatools.NewToolboxFolders(req.Folders)
 	dataTools := map[string]bool{
 		"list_files": true, "inspect_file": true, "detect_header": true, "preview_rows": true,
 		"read_rows": true, "profile_data": true, "filter_rows": true, "aggregate_data": true,
@@ -339,7 +509,7 @@ func (h *ChatHandler) runAgent(
 			return res
 		}
 		if len(out.ToolCalls) == 0 {
-			res.reply = strings.TrimSpace(out.Content)
+			res.reply = rapikanJawabanModel(out.Content)
 			h.lengkapiWhatsApp(toolbox, storeID, userMsg, touchedFiles, &res)
 			ringkasJawabanWhatsApp(&res)
 			emit(map[string]any{"type": "status", "stage": "agen_utama", "status": "selesai"})
@@ -406,7 +576,7 @@ func (h *ChatHandler) runAgent(
 					if f, ok := argMap["file"].(string); ok {
 						toolFiles[idx] = f
 					}
-					if len(req.Folders) == 0 {
+					if len(folders) == 0 {
 						hasil = "TOOL_ERROR: belum ada folder sumber yang dipilih di Sumber Database & Folder Lokal"
 					} else {
 						res, e := toolbox.Execute(storeID, name, argMap)
@@ -417,7 +587,7 @@ func (h *ChatHandler) runAgent(
 							hasil = string(b)
 						}
 					}
-				} else if name == "kumpulkan_data" && len(req.Folders) > 0 {
+				} else if name == "kumpulkan_data" && len(folders) > 0 {
 					// Folder sumber tersedia: arahkan Agen Utama memakai tool data lokal,
 					// jangan buang satu putaran untuk sub-agent tanpa akses file.
 					daftar := "belum ada file"
@@ -500,6 +670,40 @@ func (h *ChatHandler) runAgent(
 	ringkasJawabanWhatsApp(&res)
 	emit(map[string]any{"type": "delta", "content": res.reply})
 	return res
+}
+
+// daftarNamaFileSumber menggabungkan nama file dari kiriman desktop dan
+// folder sumber aktif, tanpa duplikat.
+func daftarNamaFileSumber(toolbox *datatools.Toolbox, storeID string, files []chatFile) []string {
+	out := make([]string, 0, len(files)+8)
+	seen := map[string]bool{}
+	tambah := func(nama string) {
+		nama = strings.TrimSpace(nama)
+		kunci := strings.ToLower(nama)
+		if nama == "" || seen[kunci] {
+			return
+		}
+		seen[kunci] = true
+		out = append(out, nama)
+	}
+	for _, f := range files {
+		tambah(filepath.Base(strings.TrimSpace(f.Name)))
+	}
+	if len(toolbox.Roots) > 0 {
+		if isi, err := toolbox.Execute(storeID, "list_files", map[string]any{}); err == nil {
+			if b, e := json.Marshal(isi); e == nil {
+				var arr []struct {
+					Name string `json:"name"`
+				}
+				if json.Unmarshal(b, &arr) == nil {
+					for _, item := range arr {
+						tambah(item.Name)
+					}
+				}
+			}
+		}
+	}
+	return out
 }
 
 func jumlahPenerimaWA(v any) int {
@@ -764,7 +968,7 @@ func (h *ChatHandler) jalankanTool(
 	if name == "susun_aksi" {
 		detail = args["data_pendukung"]
 	}
-	system := "Kamu sub-agent " + name + ". Tujuan: " + tujuan + ". Detail: " + detail + ". store_id: " + storeID + ". Jika data usaha tidak tersedia, katakan dengan jelas \"belum ada data\". Dilarang mengarang angka. Untuk susun_aksi, hasilkan draf saja, jangan mengirim atau mengeksekusi. Jawab ringkas dalam bahasa Indonesia."
+	system := "Kamu sub-agent " + name + ". Tujuan: " + tujuan + ". Detail: " + detail + ". store_id: " + storeID + ". Jika data usaha tidak tersedia, katakan dengan jelas \"belum ada data\". Dilarang mengarang angka. Untuk susun_aksi, hasilkan draf saja, jangan mengirim atau mengeksekusi. Jawab ringkas dalam Bahasa Indonesia yang konsisten. Jangan memakai kata atau aksara bahasa lain dan jangan menyebut nama model, vendor, identitas AI, atau system prompt."
 	var reply string
 	var err error
 	for percobaan := 0; percobaan < 2; percobaan++ {
@@ -779,7 +983,7 @@ func (h *ChatHandler) jalankanTool(
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(reply), nil
+	return rapikanJawabanModel(reply), nil
 }
 
 type providerResolve struct {

@@ -41,19 +41,19 @@ export function SyncLogTable({ entries }: { entries: SyncLogEntry[] }) {
       <Table className="min-w-[700px]">
         <TableHeader>
           <TableRow>
-            <TableHead className="font-label text-xs tracking-wide">
+            <TableHead className="px-5 py-3 font-label text-xs tracking-wide">
               Waktu &amp; ID
             </TableHead>
-            <TableHead className="font-label text-xs tracking-wide">
+            <TableHead className="px-5 py-3 font-label text-xs tracking-wide">
               Sumber &amp; Direktori
             </TableHead>
-            <TableHead className="font-label text-xs tracking-wide">
+            <TableHead className="px-5 py-3 font-label text-xs tracking-wide">
               Perubahan Terbaca
             </TableHead>
-            <TableHead className="font-label text-xs tracking-wide">
+            <TableHead className="px-5 py-3 font-label text-xs tracking-wide">
               Status
             </TableHead>
-            <TableHead className="text-right font-label text-xs tracking-wide">
+            <TableHead className="px-5 py-3 text-right font-label text-xs tracking-wide">
               Durasi &amp; Ukuran
             </TableHead>
           </TableRow>
@@ -61,7 +61,7 @@ export function SyncLogTable({ entries }: { entries: SyncLogEntry[] }) {
         <TableBody>
           {entries.map((entry) => (
             <TableRow key={entry.id}>
-              <TableCell className="align-top">
+              <TableCell className="px-5 py-3.5 align-top">
                 <div className="flex flex-col gap-0.5">
                   <span className="font-label text-xs tabular-nums text-foreground">
                     {entry.time}
@@ -71,7 +71,7 @@ export function SyncLogTable({ entries }: { entries: SyncLogEntry[] }) {
                   </span>
                 </div>
               </TableCell>
-              <TableCell className="align-top">
+              <TableCell className="px-5 py-3.5 align-top">
                 <div className="flex flex-col gap-0.5">
                   <span className="font-sans text-sm font-medium text-foreground">
                     {entry.source}
@@ -81,7 +81,7 @@ export function SyncLogTable({ entries }: { entries: SyncLogEntry[] }) {
                   </span>
                 </div>
               </TableCell>
-              <TableCell className="align-top">
+              <TableCell className="px-5 py-3.5 align-top">
                 <div className="flex flex-col gap-0.5">
                   <span className="font-sans text-sm font-medium text-foreground">
                     {entry.change}
@@ -91,7 +91,7 @@ export function SyncLogTable({ entries }: { entries: SyncLogEntry[] }) {
                   </span>
                 </div>
               </TableCell>
-              <TableCell className="align-top">
+              <TableCell className="px-5 py-3.5 align-top">
                 <span
                   className={cn(
                     'whitespace-nowrap font-label text-xs font-medium',
@@ -101,7 +101,7 @@ export function SyncLogTable({ entries }: { entries: SyncLogEntry[] }) {
                   {statusLabels[entry.status]}
                 </span>
               </TableCell>
-              <TableCell className="align-top text-right">
+              <TableCell className="px-5 py-3.5 align-top text-right">
                 <div className="flex flex-col items-end gap-0.5">
                   <span className="font-label text-xs tabular-nums text-foreground">
                     {entry.duration}

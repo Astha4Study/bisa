@@ -1,65 +1,81 @@
-import { HistoryIcon } from 'lucide-react';
+import { HistoryIcon, MonitorSmartphoneIcon } from 'lucide-react';
+import { Link } from '@/components/link';
+import {
+  type RecentActivityEntry,
+  RecentActivityTable,
+  type RecentActivityTone,
+} from '@/components/table/recent-activity-table';
 import type { OverviewActivity } from '@/lib/auth';
-import { cn } from '@/lib/utils';
 import { formatWaktuWIB } from './overview-data';
+
+const MAKS_AKTIVITAS = 10;
+
+function toneDari(status: string): RecentActivityTone {
+  if (status === 'Gagal') return 'failed';
+  if (status === 'Menunggu Gate') return 'pending';
+  return 'success';
+}
+
+function keEntri(activity: OverviewActivity): RecentActivityEntry {
+  return {
+    id: activity.id,
+    time: formatWaktuWIB(activity.created_at, true),
+    title: activity.title,
+    detail: activity.detail,
+    status: activity.status,
+    tone: toneDari(activity.status),
+  };
+}
+
+function Kosong({ judul, pesan }: { judul: string; pesan: string }) {
+  return (
+    <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
+      <span className="grid size-10 place-items-center rounded-lg border bg-muted/40 text-muted-foreground">
+        <HistoryIcon aria-hidden="true" className="size-5" />
+      </span>
+      <p className="font-title text-sm font-medium text-foreground">{judul}</p>
+      <p className="max-w-sm font-sans text-sm text-muted-foreground">
+        {pesan}
+      </p>
+    </div>
+  );
+}
 
 export default function RecentSyncActivity({
   activities,
 }: {
   activities: OverviewActivity[];
 }) {
+  const entries = activities.slice(0, MAKS_AKTIVITAS).map(keEntri);
+
   return (
     <section className="overflow-hidden rounded-lg border bg-card shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-5 py-4 lg:px-6">
-        <div className="flex items-center gap-2.5">
-          <HistoryIcon
-            aria-hidden="true"
-            className="size-4 text-muted-foreground"
-          />
-          <h2 className="font-title text-base font-medium tracking-tight text-foreground">
+      <div className="flex flex-col gap-3 border-b px-5 py-4 lg:px-6">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="min-w-0 font-title text-base font-semibold tracking-tight text-foreground">
             Aktivitas Sinkronisasi Terbaru
           </h2>
+          <Link
+            className="inline-flex shrink-0 items-center gap-1.5 font-label text-xs text-muted-foreground hover:text-foreground"
+            to="/workspace/desktop-sync"
+          >
+            <MonitorSmartphoneIcon aria-hidden="true" className="size-3.5" />
+            Kelola sinkron
+          </Link>
         </div>
-        <span className="font-label text-xs text-muted-foreground">
-          {activities.length} aktivitas
-        </span>
+        <p className="font-sans text-sm text-muted-foreground">
+          {MAKS_AKTIVITAS} kegiatan terakhir: pembaruan data dari komputer toko
+          dan persetujuan tindakan oleh pemilik usaha.
+        </p>
       </div>
 
-      {activities.length === 0 ? (
-        <div className="px-5 py-6 font-sans text-sm text-muted-foreground lg:px-6">
-          Belum ada aktivitas sinkronisasi.
-        </div>
+      {entries.length === 0 ? (
+        <Kosong
+          judul="Belum ada aktivitas"
+          pesan="Riwayat akan muncul setelah BISA Desktop melakukan sinkronisasi pertama."
+        />
       ) : (
-        <div className="flex flex-col divide-y">
-          {activities.map((activity) => (
-            <div
-              className="flex flex-wrap items-start justify-between gap-2 px-5 py-3 lg:px-6"
-              key={activity.id}
-            >
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="font-label text-xs tabular-nums text-muted-foreground">
-                  {formatWaktuWIB(activity.created_at, true)}
-                </span>
-                <span className="font-sans text-sm text-foreground">
-                  {activity.title}
-                </span>
-                <span className="font-sans text-xs text-muted-foreground">
-                  {activity.detail}
-                </span>
-              </div>
-              <span
-                className={cn(
-                  'shrink-0 rounded-full px-2.5 py-0.5 font-label text-xs',
-                  activity.status === 'Berhasil'
-                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                    : 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-200',
-                )}
-              >
-                {activity.status}
-              </span>
-            </div>
-          ))}
-        </div>
+        <RecentActivityTable entries={entries} />
       )}
     </section>
   );

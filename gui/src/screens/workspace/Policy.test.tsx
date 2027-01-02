@@ -64,10 +64,12 @@ describe('Policy', () => {
 
   it('menampilkan aturan gate dan matriks hak akses', () => {
     render(<Policy role="owner" />);
-    expect(screen.getByLabelText('Batas Diskon Kasir')).toHaveValue('20');
-    expect(screen.getByLabelText('Batas Nilai PO Pemasok')).toHaveValue(
-      '500000',
+    expect(screen.getByLabelText('Batas Diskon Kasir')).toHaveTextContent(
+      '20% / struk',
     );
+    expect(
+      screen.getByLabelText('Batas Nilai PO Pemasok'),
+    ).toHaveTextContent('Rp 500.000');
     expect(screen.getByText('Owner (Pak Budi)')).toBeInTheDocument();
     expect(screen.getByText('Kasir Shift')).toBeInTheDocument();
   });
@@ -139,12 +141,14 @@ describe('Policy', () => {
     ).toBeInTheDocument();
   });
 
-  it('owner dapat mengubah batas diskon kasir', async () => {
+  it('owner dapat mengubah batas diskon kasir lewat dropdown', async () => {
     const user = userEvent.setup();
     render(<Policy role="owner" />);
-    const select = screen.getByLabelText('Batas Diskon Kasir');
-    await user.selectOptions(select, '50');
-    expect(select).toHaveValue('50');
+    await user.click(screen.getByLabelText('Batas Diskon Kasir'));
+    await user.click(await screen.findByRole('option', { name: /50% \/ struk/i }));
+    expect(screen.getByLabelText('Batas Diskon Kasir')).toHaveTextContent(
+      '50% / struk',
+    );
   });
 
   it('staff tidak dapat mengubah policy', () => {
@@ -266,9 +270,7 @@ describe('Policy', () => {
       />,
     );
 
-    await user.click(
-      screen.getByRole('button', { name: /edit identitas/i }),
-    );
+    await user.click(screen.getByRole('button', { name: /^edit$/i }));
     const nama = screen.getByLabelText(/nama usaha/i);
     const jenis = screen.getByLabelText(/jenis usaha/i);
     const alamat = screen.getByLabelText(/alamat/i);

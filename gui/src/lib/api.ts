@@ -328,7 +328,7 @@ export async function deleteDesktopSourceRequest(id: string): Promise<void> {
   );
 }
 
-export type OverviewRange = '7d' | '30d';
+export type OverviewRange = '7d' | 'month';
 
 export interface OverviewTotals {
   requests: number;
@@ -413,6 +413,114 @@ export async function chatModelsRequest(): Promise<ChatModelOption> {
   return authedRequest<ChatModelOption>('/api/v1/chat/models');
 }
 
+export interface ChatConversationItem {
+  id: string;
+  title: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ChatMessageItem {
+  id?: string;
+  role: string;
+  content: string;
+  feedback?: string;
+  metadata?: string;
+  created_at?: string;
+}
+
+const SERVER_CONV_KEY = 'bisa.server.conversations';
+
+function kunciIdPercakapanServer(): string {
+  const userId = getStoredSession()?.user?.id;
+  return userId ? `${SERVER_CONV_KEY}.${userId}` : SERVER_CONV_KEY;
+}
+
+function bacaIdPercakapanServer(): string[] {
+  try {
+    const raw = localStorage.getItem(kunciIdPercakapanServer());
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+// Menyimpan daftar id percakapan yang benar-benar ada di server agar klien
+// tidak memanggil endpoint server dengan id percakapan lokal (Tauri/localStorage).
+export function simpanIdPercakapanServer(ids: string[]) {
+  try {
+    localStorage.setItem(kunciIdPercakapanServer(), JSON.stringify(Array.from(new Set(ids.map(String)))));
+  } catch {
+    // abaikan
+  }
+}
+
+export function ingatIdPercakapanServer(id: string) {
+  const ids = bacaIdPercakapanServer();
+  if (!ids.includes(String(id))) simpanIdPercakapanServer([String(id), ...ids]);
+}
+
+export function idPercakapanAdaDiServer(id: string): boolean {
+  return bacaIdPercakapanServer().includes(String(id));
+}
+
+export function lupakanIdPercakapanServer(id: string) {
+  simpanIdPercakapanServer(bacaIdPercakapanServer().filter((x) => x !== String(id)));
+}
+
+export async function listConversationsRequest(): Promise<ChatConversationItem[]> {
+  return authedRequest<ChatConversationItem[]>('/api/v1/chat/conversations');
+}
+
+export async function createConversationRequest(title: string): Promise<ChatConversationItem> {
+  return authedRequest<ChatConversationItem>('/api/v1/chat/conversations', {
+    method: 'POST',
+    body: JSON.stringify({ title }),
+  });
+}
+
+export async function deleteConversationRequest(id: string): Promise<void> {
+  await authedRequest<void>(`/api/v1/chat/conversations/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function listChatMessagesRequest(id: string): Promise<ChatMessageItem[]> {
+  return authedRequest<ChatMessageItem[]>(
+    `/api/v1/chat/conversations/${encodeURIComponent(id)}/messages`,
+  );
+}
+
+export async function saveChatMessageRequest(
+  id: string,
+  role: string,
+  content: string,
+  metadata = '',
+): Promise<ChatMessageItem> {
+  return authedRequest<ChatMessageItem>(
+    `/api/v1/chat/conversations/${encodeURIComponent(id)}/messages`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ role, content, metadata }),
+    },
+  );
+}
+
+export async function saveChatFeedbackRequest(
+  id: string,
+  content: string,
+  feedback: string,
+): Promise<void> {
+  await authedRequest<void>(
+    `/api/v1/chat/conversations/${encodeURIComponent(id)}/feedback`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ content, feedback }),
+    },
+  );
+}
+
 export interface ChatResponse {
   reply: string;
   model: string;
@@ -476,6 +584,11 @@ export type ChatStreamEvent =
   | { type: 'error'; message: string }
   | { type: 'sub_agents'; sub_agents: { name: string; result: string }[] };
 
+export interface ChatSourceFile {
+  name: string;
+  content_base64: string;
+}
+
 export async function chatStreamRequest(
   messages: { role: 'user' | 'assistant' | 'system'; content: string }[],
   options: {
@@ -484,6 +597,7 @@ export async function chatStreamRequest(
     onEvent: (event: ChatStreamEvent) => void;
     signal?: AbortSignal;
     folders?: string[];
+    files?: ChatSourceFile[];
   },
 ): Promise<void> {
   const token = getToken();
@@ -500,6 +614,7 @@ export async function chatStreamRequest(
       store_id: getStoredSession()?.store?.id ?? '',
       store_name: getStoredSession()?.store?.name ?? '',
       folders: options.folders ?? [],
+      files: options.files ?? [],
     }),
   });
   if (!response.ok || !response.body) {

@@ -26,7 +26,7 @@ type OverviewSummary struct {
 	Previous          OverviewTotals `json:"previous"`
 }
 
-// OverviewDaily is one zero-filled day in the selected range.
+// OverviewDaily is one zero-filled day (or month) bucket in the selected range.
 type OverviewDaily struct {
 	Date        string  `json:"date"`
 	Requests    int     `json:"requests"`

@@ -71,11 +71,17 @@
 - Membuka workspace menampilkan skeleton penuh (sidebar, header, isi) tanpa teks "Memuat workspace…".
 - Tiap halaman workspace punya skeleton 1:1 dengan desain aslinya, disimpan di components/skeleton.
 - Daftar perangkat dan tabel hak akses memakai baris skeleton saat datanya dimuat.
-- Overview & Usage web/GUI memakai GET /api/v1/overview?range=7d|30d untuk data tenant yang sama dan sinkron.
+- Riwayat chat tersimpan di server per akun (store + user) sehingga sama di semua perangkat; fallback lokal bila offline.
+- Dropdown model AI di Chat Agent GUI diperlebar agar nama model tampil utuh tanpa terpotong.
+- Chat Agent GUI: gelembung pengguna halus, avatar bot pixel, trace sub-agent lipat, balasan editorial, kartu aksi, toolbar ikon.
+- Overview & Usage web/GUI memakai GET /api/v1/overview?range=7d|30d|month untuk data tenant yang sama dan sinkron.
 - Metrik overview: panggilan AI, token masuk/keluar, estimasi biaya per 1M token, error, dan perbandingan periode sebelumnya.
 - Grafik harian WIB terisi nol per hari, rincian per model, ringkasan desktop, dan aktivitas sinkron terbaru berasal dari server.
 - Biaya berlabel Estimasi; model tanpa tarif ditandai agar tidak dianggap nol terkonfirmasi.
-- Filter 7/30 hari memuat ulang data; overview punya state loading, kosong, galat + Coba lagi, dan indikator kesegaran.
+- Web & GUI memakai dropdown titik tiga 7 Hari / Bulan dengan cache + prefetch tanpa reload; grafik kosong tampil datar.
+- GUI menyamai web: hero ringkasan, Status BISA Desktop bertab folder, lalu tabel aktivitas sinkron penuh di bawah.
+- Skeleton loading overview web/GUI mengikuti susunan hero, metrik, grafik, status desktop, dan tabel aktivitas.
+- Tabel aktivitas & log sinkron web memakai padding sel px-5 py-3.5 dan header px-5 py-3 seperti GUI.
 - Overview menyegarkan otomatis tiap 60 detik dan saat tab/jendela kembali fokus tanpa fallback data palsu.
 - Permission workspace.manage membatasi Overview untuk owner/admin; staf tidak melihat biaya/pemakaian workspace.
 - Menu Overview & Usage disembunyikan di GUI untuk staf; superadmin tetap memakai dashboard telemetri terpisah.
@@ -117,6 +123,9 @@
 - Sesi login bertahan 30 hari di backend; Ingat saya di web menyimpan sesi di localStorage atau sessionStorage.
 - Tombol switcher tema dan ikon header memakai gaya kotak pixel border-2 dengan warna netral seperti semula.
 - Policy GUI: Hak Akses & Peran menyatukan anggota, undangan, dan permintaan bergabung; tombol Tambah Staff membuka baris email.
+- Header Policy GUI memakai kartu identitas ala web: ikon usaha, badge resmi, ID, pemilik, alamat, dan info perangkat.
+- Gate Rules Otonom GUI memakai dropdown Base UI yang sama dengan Chat Agent, bukan select native.
+- Hak Akses & Peran GUI berheader ilustrasi web; ringkasan usaha hanya tampil untuk staf agar nama tidak ganda.
 - Log sinkronisasi tersimpan nyata di SQLite (tambah/hapus/aktif/sinkron), kartu sumber menampilkan schema dan jumlah baris asli.
 - Saat log kosong, tabel log diisi otomatis dari sumber yang terkoneksi; file Excel dibaca nyata untuk nama sheet dan jumlah baris.
 - Kartu status desktop Overview membaca sumber aktif, total baris, dan sinkron terakhir dari API overview.
@@ -135,7 +144,7 @@
 - Hak Akses & Peran staf menampilkan nama pemilik, diri (kamu), dan staf lain; tombol kelola disembunyikan.
 - Daftar anggota staf menampilkan baris diri sendiri "(kamu)"; akun pending milik sendiri berlabel Menunggu Persetujuan.
 - Semua baris staf di daftar anggota memakai ikon pengguna yang sama; hanya baris sendiri yang diberi label "(kamu)".
-- Kolom email di Hak Akses & Peran disembunyikan untuk staf: web menampilkan "—", GUI menampilkan nama usaha.
+- Kolom email di Hak Akses & Peran disembunyikan untuk staf: web dan GUI sama-sama menampilkan "—".
 - Owner dapat menyetujui/menolak permintaan gabung staf tanpa PIN; GUI hanya meminta PIN prototipe saat menghapus staf.
 - Hapus staf di Pengaturan Policy GUI wajib PIN Owner 4 digit prototipe; PIN belum diverifikasi server.
 - Rate limit memakai sesi bearer tervalidasi; token hilang/tidak valid memakai IP agar header palsu tak mengganti bucket.
@@ -161,7 +170,20 @@
 - Chat GUI merender tabel markdown rapi (scroll horizontal, perataan kolom), blockquote, garis pemisah, coret, dan tautan aman.
 - Chat WhatsApp: maks 10 penerima, urut & limit dari permintaan (mis. utang terbesar 1), placeholder template terisi, kartu dari metadata.
 - Auto compaction log/riwayat chat otomatis saat token mendekati batas 128k, menjaga system prompt, pertanyaan aktif, dan pasangan tool.
-- Chat GUI ala k7: panel sub-agent terbuka saat stream berjalan, terlipat otomatis setelah selesai (bisa dibuka manual); kartu WhatsApp ringkas.
+- Panel sub-agent terbuka saat stream berjalan, terlipat setelah selesai; tombol menghitung "N Sub-Agent selesai dalam X dtk" dan detail menampilkan ringkas hasil.
 - Agen Utama rencanakan tool lalu delegasi ke 1-2 sub-agent (Pengumpul Data, Penyusun Aksi), ambil hasil, susun jawaban; tanpa tool tidak spawn.
 - Chat GUI hanya punya satu area scroll thread (tanpa scrollbar ganda) dan auto-scroll berhenti saat pengguna menggulir ke atas.
-- Balasan agen punya tombol Salin, Ulangi, Suka, Tidak suka; like/dislike tersimpan di kolom feedback SQLite chat_messages.
+- Balasan agen tampil dalam bubble berwarna beda dari bubble pengguna; tombol Salin, Ulangi, Suka, Tidak suka di bawah bubble tanpa pemisah.
+- Like/dislike dipakai agen sebagai contoh belajar di system prompt agar jawaban berikutnya lebih sesuai.
+- Chat mengirim folder dari sumber lokal, localStorage, dan sumber desktop tersinkron; server memakai folder desktop aktif bila daftar kosong.
+- Riwayat chat lokal (SQLite/localStorage) dimigrasikan ke akun saat login lalu dihapus agar tidak terbaca akun lain di perangkat sama.
+- Daftar id percakapan server disimpan per akun sehingga riwayat akun lain tidak tertukar di perangkat yang sama.
+- Saat chat, desktop Tauri mengirim isi file sumber aktif (base64, maks 8 MB) agar agen bisa membaca folder lokal dari server.
+- BODY_LIMIT_MB default 16 MB agar kiriman isi file sumber dari desktop tidak ditolak backend.
+- Tombol peniti di chat menampilkan database tersedia; item terpilih tampil sebagai badge konteks dan dikirim sebagai /namafile.
+- Jawaban agen dijaga berbahasa Indonesia dan dibersihkan dari identitas model serta aksara asing.
+- Skeleton loading tampil saat riwayat chat dimuat dan saat agen sedang menjawab pertanyaan pengguna.
+- Overview memakai skeleton 1:1 saat memuat dan grafik harian kosong tampil sebagai garis abu datar.
+- Aktivitas sinkron terbaru Overview berupa tabel 10 entri terbaru; status desktop menampilkan nama sumber terbaca.
+- Filter penggunaan ada di dropdown titik tiga grafik: 7 Hari atau Bulan (Jan-Des).
+- Data overview di-cache per rentang dan disiapkan di latar; ganti switch tidak memuat ulang halaman.

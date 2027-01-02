@@ -1,5 +1,11 @@
-import { ClockIcon, DatabaseIcon, ShieldCheckIcon, WifiIcon } from 'lucide-react';
+import {
+  ClockIcon,
+  DatabaseIcon,
+  ShieldCheckIcon,
+  WifiIcon,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { TelemetryStripSkeleton } from '@/components/skeleton';
 import {
   type DesktopSource,
   listDesktopLogs,
@@ -18,11 +24,16 @@ type DataRingkas = {
 };
 
 function buatMetrics(data: DataRingkas) {
-  const format = (nilai: number) => new Intl.NumberFormat('id-ID').format(nilai);
+  const format = (nilai: number) =>
+    new Intl.NumberFormat('id-ID').format(nilai);
   return [
     {
       label: 'Status Koneksi',
-      value: !data.termuat ? 'Memuat…' : data.terhubung ? 'Terhubung' : 'Belum terhubung',
+      value: !data.termuat
+        ? 'Memuat…'
+        : data.terhubung
+          ? 'Terhubung'
+          : 'Belum terhubung',
       note: data.termuat
         ? `${data.totalSumber} sumber • ${data.totalLog} log sinkron`
         : 'Memuat data akun',
@@ -97,7 +108,10 @@ export default function TelemetryStrip() {
       }
     }
     void muat();
-    const timer = window.setInterval(() => void muat(), POLL_INTERVAL_SECONDS * 1000);
+    const timer = window.setInterval(
+      () => void muat(),
+      POLL_INTERVAL_SECONDS * 1000,
+    );
     const segarkan = () => {
       if (document.visibilityState === 'visible') void muat();
     };
@@ -111,16 +125,15 @@ export default function TelemetryStrip() {
     };
   }, []);
 
+  if (!data.termuat) return <TelemetryStripSkeleton />;
+
   const metrics = buatMetrics(data);
 
   return (
     <section className="overflow-hidden rounded-lg border bg-card shadow-sm">
       <div className="grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">
         {metrics.map((metric) => (
-          <div
-            className="flex flex-col gap-1 px-4 py-3.5"
-            key={metric.label}
-          >
+          <div className="flex flex-col gap-1 px-4 py-3.5" key={metric.label}>
             <div className="flex items-center justify-between gap-2">
               <span className="font-label text-xs text-muted-foreground">
                 {metric.label}

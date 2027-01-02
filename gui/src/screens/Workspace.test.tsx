@@ -1,7 +1,15 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { storeSession, type ApiSession } from '@/lib/api';
 import { Workspace } from './Workspace';
+
+const sesi: ApiSession = {
+  token: 'tok-123',
+  user: { id: 'u1', email: 'owner@example.com', name: 'Owner', role: 'owner' },
+  store: { id: 's1', name: 'Warung Bakso Berkah', slug: 'warung-bakso' },
+  role: { name: 'owner' },
+};
 
 describe('Workspace (shell ala Docker)', () => {
   it('tamu hanya melihat Chat Agent dan pemberitahuan login', () => {
@@ -115,5 +123,52 @@ describe('Sidebar riwayat chat', () => {
     await user.click(await screen.findByRole('menuitem', { name: /hapus/i }));
     expect(screen.queryByText('Cek stok gudang')).not.toBeInTheDocument();
     localStorage.removeItem('bisa.conversations');
+  });
+
+  it('memigrasikan riwayat lokal ke akun login sehingga tetap tampil setelah login', async () => {
+    localStorage.setItem(
+      'bisa.conversations',
+      JSON.stringify([{ id: '1', title: 'Cek stok gudang' }]),
+    );
+    localStorage.setItem(
+      'bisa.chat.1',
+      JSON.stringify([
+        { role: 'user', content: 'halo lama' },
+        { role: 'assistant', content: 'balasan lama' },
+      ]),
+    );
+    storeSession(sesi);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? 'GET';
+        if (method === 'POST' && url.endsWith('/api/v1/chat/conversations')) {
+          return new Response(
+            JSON.stringify({ success: true, data: { id: 'srv-1', title: 'Cek stok gudang' } }),
+            { status: 201 },
+          );
+        }
+        if (method === 'POST' && url.endsWith('/messages')) {
+          return new Response(JSON.stringify({ success: true, data: {} }), { status: 201 });
+        }
+        if (method === 'GET' && url.endsWith('/api/v1/chat/conversations')) {
+          return new Response(
+            JSON.stringify({
+              success: true,
+              data: [{ id: 'srv-1', title: 'Cek stok gudang' }],
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response('{}', { status: 404 });
+      }),
+    );
+    render(<Workspace role="owner" namaUsaha="Warung Bakso Berkah" session={sesi} />);
+    expect(await screen.findByText('Cek stok gudang')).toBeInTheDocument();
+    expect(localStorage.getItem('bisa.chat.1')).toBeNull();
+    expect(localStorage.getItem('bisa.conversations')).toBe('[]');
+    vi.unstubAllGlobals();
+    localStorage.clear();
   });
 });

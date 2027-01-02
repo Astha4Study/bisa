@@ -66,6 +66,8 @@ Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md). Detail pengembangan tia
 ### Chat Agent & Kecerdasan Buatan
 
 - Chat Agent (web & GUI) memakai streaming SSE melalui backend Go ke provider AI aktif di database (dikelola superadmin); daftar model diambil dari gateway, lengkap dengan riwayat di SQLite.
+- Riwayat percakapan chat tersimpan di server per akun (`store_id` + `user_id`) lewat `/api/v1/chat/conversations`, sehingga akun yang sama di perangkat berbeda melihat riwayat yang sama (fallback SQLite/localStorage saat offline). Riwayat lokal dimigrasikan ke akun saat login lalu dihapus, dan daftar id percakapan server disimpan per akun agar riwayat tidak tertukar antar-akun di perangkat yang sama.
+- Dropdown model AI di GUI melebar mengikuti nama model agar tidak terpotong.
 - Orkestrasi agen utama memakai LLM tool calling (maksimal 4 putaran) dan manajer **sub-agent** (maksimal 2 aktif, timeout 60 detik).
 - Tool data lokal: baca header, preview, profil data, filter, agregasi, join, cek stok menipis, dan daftar piutang.
 - Mendukung sumber data **CSV, TSV, TXT, XLSX, XLSM, ODS, SQLite**, serta dialog tambah database **MySQL/PostgreSQL/SQLite**.
@@ -74,8 +76,10 @@ Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md). Detail pengembangan tia
 - Tool `whatsapp_drafts` menyiapkan maksimal 10 draf WhatsApp dari nomor di data lokal (CSV/XLSX/ODS) dengan tautan `https://wa.me/62xxxx?text=...`; kartu Chat GUI bisa edit pesan, membuka WhatsApp, menandai terkirim, dan menampilkan respon jelas bila nomor WhatsApp tidak ditemukan.
 - Jika model lupa memanggil `whatsapp_drafts` padahal pengguna meminta WhatsApp, backend otomatis menyiapkan draf dari file data yang dibaca (utamakan status `Belum Lunas`) dengan template default berisi nama, jumlah utang, total dibayar, sisa utang, dan status.
 - Jawaban akhir saat ada draf WhatsApp diringkas menjadi satu kalimat pengantar agar tidak menampilkan daftar tautan/tombol mentah; tampilan utama memakai kartu WhatsApp ala k7 dengan total nilai, pratinjau penerima, daftar maksimal 10 penerima scrollable dengan tombol **Kirim WhatsApp** per penerima yang selalu terlihat, mendukung urutan utang terbesar dan jumlah penerima dari permintaan (mis. "1 aja"), placeholder template seperti `{sum(Sisa Utang)}` diisi nilai baris, aksi Nanti/Tolak/Setujui & Kirim, edit pesan, dan catatan Audit Log; payload kartu disimpan sebagai metadata pesan di SQLite/localStorage sehingga kartu tetap tampil setelah percakapan dimuat ulang.
+- Tampilan Chat Agent GUI bergaya editorial: gelembung pengguna halus dan balasan AI dalam bubble putih berbingkai dengan sudut lancip kiri atas, avatar bot pixel, trace sub-agent lipat berlabel jumlah sub-agent dan durasi, kartu persetujuan aksi dinamis (PO, diskon, audit, laporan) dengan opsi Nanti/Tolak/Setujui, serta toolbar ikon Salin/Ulangi/Suka/Tidak suka tanpa pemisah di bawah bubble.
 - Chat GUI menampilkan ringkasan **N Sub-Agent selesai dalam X.X dtk**; panel detail sub-agent otomatis terbuka selama proses stream dan terlipat setelah selesai (bisa dibuka manual), Agen Utama merencanakan tool lalu mendelegasikan ke maksimal 2 sub-agent berperan (Pengumpul Data dan Penyusun Aksi) secara paralel, mengambil hasilnya, dan menyusun jawaban akhir; ringkasan sub-agent muncul, pertanyaan sederhana tanpa tool tidak membuat sub-agent, kartu daftar file hanya tampil untuk permintaan daftar file murni, tombol aksi balasan (Salin, Ulangi, Suka, Tidak suka), dan hanya memakai satu area scroll thread sehingga tidak ada scrollbar ganda di halaman chat.
-- Umpan balik Suka/Tidak suka tersimpan per pesan asisten di kolom `feedback` tabel SQLite `chat_messages` (fallback localStorage saat berjalan di browser), sehingga status tetap muncul saat riwayat dimuat ulang.
+- Umpan balik Suka/Tidak suka tersimpan per pesan asisten di kolom `feedback` tabel `chat_messages` (PostgreSQL saat login, fallback SQLite/localStorage), sehingga status tetap muncul saat riwayat dimuat ulang.
+- Pada sesi login, hingga 12 jawaban yang diberi Suka/Tidak suka di toko yang sama disisipkan ke system prompt sebagai contoh belajar (tiru yang disukai, hindari yang tidak disukai). Umpan balik dari fallback lokal belum dipakai agen.
 - Halaman **Token AI**: ringkasan saldo, pembelian paket dengan kode promo, dan daftar tarif model DeepSeek & GLM.
 
 ### Desktop Sync & Data Lokal
@@ -84,6 +88,8 @@ Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md). Detail pengembangan tia
 - Desktop mendorong sumber, log sinkronisasi, dan telemetri ke backend; web tetap menampilkan data meski desktop ditutup.
 - Sinkronisasi di engine lokal membaca ulang sumber dan membandingkannya dengan snapshot baris di SQLite; log mencatat jumlah data baru dan data yang dihapus. GUI menjalankan sinkron otomatis tiap 30 detik dan tidak menulis log duplikat saat data tidak berubah.
 - Sinkronisasi izin sumber dua arah: perubahan izin di web tercermin di GUI, sumber khusus server tampil di desktop.
+- Chat Agent membaca daftar folder sumber dari sumber lokal Tauri, fallback localStorage, dan sumber desktop yang tersinkron ke server (hanya yang aktif); jika request chat tidak membawa folder, backend memakai folder dari sumber desktop aktif milik store tersebut. Di aplikasi Tauri, isi file sumber aktif (base64, maks. 8 MB per pesan) ikut dikirim ke backend agar tool data tetap bisa menganalisis folder lokal walau backend berjalan di mesin lain.
+- Tombol peniti di composer chat menampilkan daftar **Database tersedia** (sumber aktif); klik salah satu item menambahkan badge konteks `/namafile` di kotak input, misalnya `/database_penjualan.xls`, yang dikirim bersama pesan dan langsung ditargetkan agen ke tool data. Badge bisa dilepas sebelum mengirim. Saat riwayat percakapan dimuat dan agen sedang menjawab, chat menampilkan skeleton loading. Jawaban agen selalu dibersihkan agar berbahasa Indonesia tanpa identitas model atau aksara asing.
 - Log sinkronisasi tersimpan nyata di SQLite, termasuk pembacaan file Excel untuk nama sheet dan jumlah baris.
 
 ### Approval Gate & Keamanan
@@ -98,12 +104,15 @@ Daftar fitur lengkap tersedia di [`FITUR.md`](FITUR.md). Detail pengembangan tia
 ### Workspace Web & BISA Desktop
 
 - Halaman workspace: **Overview & Usage**, **Folder & Database**, **Approval Gate**, **Audit Log**, **Policy**, **Token AI**, dan **Pengaturan Akun**.
-- **Overview & Usage** web dan GUI memakai endpoint tenant yang sama, `GET /api/v1/overview?range=7d|30d`, sehingga metrik selalu sinkron.
+- **Overview & Usage** web dan GUI memakai endpoint tenant yang sama, `GET /api/v1/overview?range=7d|30d|month`, sehingga metrik selalu sinkron.
 - Metrik nyata mencakup panggilan AI, token masuk/keluar, estimasi biaya dari tarif per 1M token, grafik harian WIB, rincian per model, status desktop, dan log sinkron terbaru.
 - Biaya berlabel **Estimasi**; panggilan dengan model yang belum memiliki harga ditandai terpisah dan tidak dianggap nol terkonfirmasi.
 - Overview hanya untuk owner/admin (permission `workspace.manage`); staf tidak melihat biaya/pemakaian seluruh workspace, dan superadmin tetap memakai dashboard telemetri terpisah.
-- Overview menyediakan filter 7/30 hari, state loading/kosong/galat dengan tombol coba lagi, indikator kesegaran data, serta refresh otomatis saat fokus/berkala.
+- Overview web & GUI punya filter **7 Hari / Bulan** di dropdown titik tiga grafik; mode Bulan menampilkan data bulanan, data di-cache dan di-prefetch per rentang agar ganti switch instan tanpa reload, plus skeleton 1:1, grafik kosong datar (garis nol + batang abu), dan galat + coba lagi.
+- Overview GUI menyamai web: hero ringkasan, `SegmentedMetrics`, grafik harian/bulanan + Status BISA Desktop bertab folder, lalu tabel Aktivitas Sinkronisasi Terbaru penuh (maks. 10 entri) di bawah dengan skeleton 1:1.
+- Tabel aktivitas dan log sinkron di web memakai padding sel `px-5 py-3.5` dan header `px-5 py-3` seperti GUI.
 - Owner dapat mengelola identitas usaha, mengundang staf, mengatur izin, dan memutus desktop aktif.
+- Halaman **Policy** GUI memakai kartu identitas usaha ala web dan dropdown aturan gate bergaya proyek; Hak Akses & Peran mengikuti layout web tanpa menampilkan nama usaha berulang untuk owner.
 - Antarmuka web dan desktop memakai sistem desain yang sama: dark/light mode, font lokal, ilustrasi pixel art, dan skeleton loading.
 - Layout desktop responsif: sidebar menjadi drawer saat ukuran jendela mengecil.
 
@@ -145,7 +154,7 @@ Berkas `.env` diabaikan Git; jangan pernah meng-commit kredensial. Contoh tersed
 | `WRITE_TIMEOUT`         | Tidak | `150s`                                              | Timeout tulis HTTP; harus cukup panjang untuk streaming SSE Chat Agent.                                   |
 | `IDLE_TIMEOUT`          | Tidak | `60s`                                               | Timeout koneksi idle.                                                                                     |
 | `SHUTDOWN_TIMEOUT`      | Tidak | `10s`                                               | Batas waktu graceful shutdown.                                                                            |
-| `BODY_LIMIT_MB`         | Tidak | `4`                                                 | Batas ukuran body request (MB).                                                                           |
+| `BODY_LIMIT_MB`         | Tidak | `16`                                                | Batas ukuran body request (MB); default 16 agar isi file sumber dari desktop muat.                        |
 | `RATE_LIMIT_MAX`        | Tidak | `100`                                               | Batas per jendela waktu per sesi bearer tervalidasi; tanpa token atau token tidak valid, dihitung per IP. |
 | `RATE_LIMIT_WINDOW`     | Tidak | `1m`                                                | Jendela waktu rate limit.                                                                                 |
 | `SERVE_CLIENT`          | Tidak | `true`                                              | Sajikan `client/dist` dari server Go bila tersedia.                                                       |
@@ -278,7 +287,7 @@ curl -X POST http://localhost:8080/api/v1/auth/verify-email/confirm \
   -H "Content-Type: application/json" \
   -d '{"token":"<TOKEN_VERIFIKASI>"}'
 
-# ringkasan Overview & Usage tenant (owner/admin; range 7d atau 30d)
+# ringkasan Overview & Usage tenant (owner/admin; range 7d, 30d, atau month)
 curl "http://localhost:8080/api/v1/overview?range=7d" \
   -H "Authorization: Bearer <TOKEN>"
 ```
@@ -293,7 +302,7 @@ Semua respons API memakai envelope `{ "success": ..., "data": ..., "error": ...,
 4. Buka menu Desktop Sync untuk menarik sumber dan log dari server; sumber yang ditambahkan di web ikut tampil dan dapat diaktifkan atau dihapus dari desktop.
 5. Di Pengaturan Policy, owner dapat mengubah identitas usaha, mengedit atau menghapus staf, dan memutus desktop aktif.
 6. Untuk mencoba Chat Agent, login sebagai superadmin lalu tambah provider AI dan API key di menu Provider & Model; setelah itu pilih folder/berkas sumber dan kirim prompt dari Chat Agent.
-7. Endpoint chat tersedia di `GET /api/v1/chat/models`, `POST /api/v1/chat`, dan `POST /api/v1/chat/stream`. Endpoint superadmin: `/api/v1/superadmin/providers`, `/api/v1/superadmin/pricing`, `/api/v1/superadmin/logs`, `/api/v1/superadmin/telemetry` (wajib role `superadmin`).
+7. Endpoint chat tersedia di `GET /api/v1/chat/models`, `POST /api/v1/chat`, dan `POST /api/v1/chat/stream`; riwayat per akun lewat `GET/POST /api/v1/chat/conversations`, `GET/POST/DELETE /api/v1/chat/conversations/:id/messages`, `POST /api/v1/chat/conversations/:id/feedback` (wajib sesi login). Endpoint superadmin: `/api/v1/superadmin/providers`, `/api/v1/superadmin/pricing`, `/api/v1/superadmin/logs`, `/api/v1/superadmin/telemetry` (wajib role `superadmin`).
 
 ## Demo Credentials
 

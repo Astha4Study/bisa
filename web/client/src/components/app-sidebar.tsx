@@ -76,7 +76,7 @@ export function AppSidebar({ pathname }: { pathname?: string }) {
       </SidebarContent>
       <SidebarFooter className="px-4">
         <div className="flex items-center pt-4 pb-2">
-          <ThemeSwitcher />
+          <ThemeSwitcher variant="ghost" />
           {roleName !== 'staff' ? (
             <Button
               className="text-muted-foreground"

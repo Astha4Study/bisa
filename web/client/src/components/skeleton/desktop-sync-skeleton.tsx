@@ -1,7 +1,7 @@
 import { Skeleton } from '@/components/ui/skeleton';
 import { SyncLogTableSkeleton } from './table-skeletons';
 
-function TelemetryStripSkeleton() {
+export function TelemetryStripSkeleton() {
   return (
     <section className="overflow-hidden rounded-lg border bg-card shadow-sm">
       <div className="grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">
@@ -20,7 +20,7 @@ function TelemetryStripSkeleton() {
   );
 }
 
-function DesktopBridgeSkeleton() {
+export function DesktopBridgeSkeleton() {
   return (
     <section className="overflow-hidden rounded-lg border bg-card shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-5 py-3 lg:px-6">
@@ -75,7 +75,7 @@ function DesktopBridgeSkeleton() {
   );
 }
 
-function FolderMappingSkeleton() {
+export function FolderMappingSkeleton() {
   return (
     <section className="overflow-hidden rounded-lg border bg-card shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-5 py-4 lg:px-6">
@@ -99,7 +99,6 @@ function FolderMappingSkeleton() {
                     <Skeleton className="mt-1 h-3 w-24 max-w-full rounded-sm" />
                   </div>
                 </div>
-                <Skeleton className="mt-1 size-4 shrink-0 rounded-[4px]" />
               </div>
 
               <div className="flex items-center justify-between gap-2 rounded-sm border bg-card px-3 py-2">
@@ -119,7 +118,7 @@ function FolderMappingSkeleton() {
   );
 }
 
-function RecentSyncSkeleton() {
+export function RecentSyncSkeleton() {
   return (
     <section className="overflow-hidden rounded-lg border bg-card shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/40 px-5 py-4 lg:px-6">

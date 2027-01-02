@@ -12,16 +12,16 @@ import (
 	"bisa/internal/repository"
 )
 
-var ErrOverviewInvalidRange = errors.New("overview range must be 7d or 30d")
+var ErrOverviewInvalidRange = errors.New("overview range must be 7d, 30d, or month")
 
-const overviewActivityLimit = 8
+const overviewActivityLimit = 10
 
 var wib = time.FixedZone("WIB", 7*60*60)
 
 type overviewRange struct {
-	Key   string
-	Days  int
-	Label string
+	Key     string
+	Days    int
+	Monthly bool
 }
 
 func parseOverviewRange(raw string) (overviewRange, error) {
@@ -30,6 +30,8 @@ func parseOverviewRange(raw string) (overviewRange, error) {
 		return overviewRange{Key: "7d", Days: 7}, nil
 	case "30d":
 		return overviewRange{Key: "30d", Days: 30}, nil
+	case "month":
+		return overviewRange{Key: "month", Monthly: true}, nil
 	default:
 		return overviewRange{}, ErrOverviewInvalidRange
 	}
@@ -87,6 +89,13 @@ func (s *OverviewService) Build(ctx context.Context, storeID, rangeKey string) (
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, wib)
 	startLocal := today.AddDate(0, 0, -(selected.Days - 1))
 	previousStartLocal := startLocal.AddDate(0, 0, -selected.Days)
+	jumlahHari := selected.Days
+	if selected.Monthly {
+		// Tampilan bulanan memakai kalender tahun berjalan Jan-Des.
+		startLocal = time.Date(now.Year(), time.January, 1, 0, 0, 0, 0, wib)
+		previousStartLocal = time.Date(now.Year()-1, time.January, 1, 0, 0, 0, 0, wib)
+		jumlahHari = today.YearDay()
+	}
 	startUTC := startLocal.UTC()
 	previousStartUTC := previousStartLocal.UTC()
 	untilUTC := now.UTC().Add(time.Nanosecond)
@@ -123,8 +132,8 @@ func (s *OverviewService) Build(ctx context.Context, storeID, rangeKey string) (
 			TokensOut:         currentTotals.TokensOut,
 			TokensTotal:       currentTotals.TokensTotal,
 			CostIDR:           currentTotals.CostIDR,
-			AvgRequestsPerDay: float64(currentTotals.Requests) / float64(selected.Days),
-			AvgCostPerDay:     roundIDR(currentTotals.CostIDR / float64(selected.Days)),
+			AvgRequestsPerDay: float64(currentTotals.Requests) / float64(jumlahHari),
+			AvgCostPerDay:     roundIDR(currentTotals.CostIDR / float64(jumlahHari)),
 			Previous:          previousTotals,
 		},
 		Daily:          make([]model.OverviewDaily, 0, selected.Days),
@@ -132,16 +141,32 @@ func (s *OverviewService) Build(ctx context.Context, storeID, rangeKey string) (
 		RecentActivity: []model.OverviewActivity{},
 	}
 
-	dailyIndex := make(map[string]int, selected.Days)
-	for i := 0; i < selected.Days; i++ {
-		date := startLocal.AddDate(0, 0, i).Format("2006-01-02")
-		dailyIndex[date] = len(overview.Daily)
-		overview.Daily = append(overview.Daily, model.OverviewDaily{Date: date})
+	jumlahBucket := selected.Days
+	if selected.Monthly {
+		jumlahBucket = 12
+		overview.Daily = make([]model.OverviewDaily, 0, jumlahBucket)
+	}
+	dailyIndex := make(map[string]int, jumlahBucket)
+	if selected.Monthly {
+		for bulan := time.January; bulan <= time.December; bulan++ {
+			date := time.Date(now.Year(), bulan, 1, 0, 0, 0, 0, wib).Format("2006-01-02")
+			dailyIndex[date[:7]] = len(overview.Daily)
+			overview.Daily = append(overview.Daily, model.OverviewDaily{Date: date})
+		}
+	} else {
+		for i := 0; i < selected.Days; i++ {
+			date := startLocal.AddDate(0, 0, i).Format("2006-01-02")
+			dailyIndex[date] = len(overview.Daily)
+			overview.Daily = append(overview.Daily, model.OverviewDaily{Date: date})
+		}
 	}
 
 	breakdown := make(map[string]*model.OverviewBreakdown)
 	for _, entry := range logs {
 		date := entry.CreatedAt.In(wib).Format("2006-01-02")
+		if selected.Monthly {
+			date = entry.CreatedAt.In(wib).Format("2006-01")
+		}
 		if idx, ok := dailyIndex[date]; ok {
 			day := &overview.Daily[idx]
 			day.Requests++

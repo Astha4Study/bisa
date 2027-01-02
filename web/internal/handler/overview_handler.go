@@ -30,7 +30,7 @@ func (h *OverviewHandler) Get(c *fiber.Ctx) error {
 	}
 	data, err := h.svc.Build(c.UserContext(), principal.Store.ID, c.Query("range"))
 	if errors.Is(err, service.ErrOverviewInvalidRange) {
-		return response.Fail(c, fiber.StatusBadRequest, "INVALID_RANGE", "range must be 7d or 30d")
+		return response.Fail(c, fiber.StatusBadRequest, "INVALID_RANGE", "range must be 7d, 30d, or month")
 	}
 	if err != nil {
 		return err

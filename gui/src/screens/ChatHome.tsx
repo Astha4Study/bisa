@@ -1,48 +1,29 @@
-import { ArrowUpIcon, BotIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, CircleCheckIcon, CopyIcon, LayersIcon, Link2OffIcon, LogInIcon, PaperclipIcon, RefreshCwIcon, ShieldCheckIcon, SparklesIcon, SquareIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon, TriangleAlertIcon } from "lucide-react";
+import { ArrowUpIcon, BotIcon, LayersIcon, Link2OffIcon, LogInIcon, PaperclipIcon, ShieldCheckIcon, SparklesIcon, SquareIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import avatarAgen from "@/assets/illustration/agent-owner.png";
 import belumLoginIllustration from "@/assets/illustration/belum-login-illustration.png";
-import { Markdown } from "@/components/Markdown";
-import { WhatsAppCard, type WhatsAppPayload } from "@/components/WhatsAppCard";
-import { ButtonDanger, ButtonPrimary, ButtonSecondary } from "@/components/pixel-button";
+import { ChatTurn } from "@/components/chat/ChatTurn";
+import type { FeedbackPesan, Step, Turn } from "@/components/chat/types";
+import type { WhatsAppPayload } from "@/components/WhatsAppCard";
+import { ButtonDanger, ButtonPrimary } from "@/components/pixel-button";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { isTauriRuntime } from "@/lib/api";
-import { chatModelsRequest, chatStreamRequest } from "@/lib/api";
+import {
+  type ApiSession,
+  type ChatSourceFile,
+  chatModelsRequest,
+  chatStreamRequest,
+  createConversationRequest,
+  getToken,
+  idPercakapanAdaDiServer,
+  ingatIdPercakapanServer,
+  isTauriRuntime,
+  listChatMessagesRequest,
+  listDesktopSourcesRequest,
+  saveChatFeedbackRequest,
+  saveChatMessageRequest,
+} from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export type ModeChat = "chat" | "agen";
-
-interface Step {
-  id: string;
-  agent: string;
-  tool?: string;
-  tujuan: string;
-  status: string;
-  hasil?: string;
-}
-
-type FeedbackPesan = "like" | "dislike";
-
-interface Turn {
-  id: number;
-  userText: string;
-  reply: string;
-  steps: Step[];
-  selesai: boolean;
-  error?: string;
-  needsApproval?: boolean;
-  actionLabel?: string;
-  whatsapp?: WhatsAppPayload;
-  feedback?: FeedbackPesan;
-  durasiMs?: number;
-  convId?: number;
-}
-
-interface FileItem {
-  name: string;
-  size?: number;
-  mod_time?: string;
-}
 
 const CHIPS = [
   { label: "Ringkas omzet penjualan.csv", prompt: "Ringkas omzet dari penjualan.csv" },
@@ -56,329 +37,83 @@ const FITUR_TAMU = [
   { ikon: ShieldCheckIcon, judul: "Approval Gate", deskripsi: "Setiap aksi sensitif tetap terkunci menunggu persetujuan Owner." },
 ];
 
-const pillEmerald = "font-label text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200";
-const pillBlue = "font-label text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-200";
+interface SumberFolderRow {
+  folder?: string;
+  file_name?: string;
+  file_path?: string;
+  enabled?: boolean;
+}
 
-function ambilSumber(): Promise<{ folders: string[]; count: number }> {
-  return (async () => {
+function folderDariSumber(row: SumberFolderRow): string {
+  const folder = (row.folder ?? "").trim();
+  if (folder) return folder;
+  const filePath = (row.file_path ?? "").trim();
+  const idx = Math.max(filePath.lastIndexOf("\\"), filePath.lastIndexOf("/"));
+  return idx >= 0 ? filePath.slice(0, idx + 1) : "";
+}
+
+function namaDariSumber(row: SumberFolderRow): string {
+  const nama = (row.file_name ?? "").trim();
+  if (nama) return nama;
+  const filePath = (row.file_path ?? "").trim();
+  const idx = Math.max(filePath.lastIndexOf("\\"), filePath.lastIndexOf("/"));
+  return idx >= 0 ? filePath.slice(idx + 1) : filePath;
+}
+
+async function ambilSumber(): Promise<{ folders: string[]; files: ChatSourceFile[]; names: string[]; count: number }> {
+  const rows: SumberFolderRow[] = [];
+  let files: ChatSourceFile[] = [];
+  if (isTauriRuntime()) {
     try {
-      if (isTauriRuntime()) {
-        const { invoke } = await import("@tauri-apps/api/core");
-        const rows = await invoke<{ folder: string }[]>("list_saved_sources");
-        return {
-          folders: Array.from(new Set(rows.map((r) => r.folder).filter(Boolean))),
-          count: rows.length,
-        };
-      }
+      const { invoke } = await import("@tauri-apps/api/core");
+      const lokal = await invoke<SumberFolderRow[]>("list_saved_sources");
+      if (Array.isArray(lokal)) rows.push(...lokal);
     } catch {
       // fallback localStorage
     }
     try {
-      const raw = localStorage.getItem("bisa.local.sources");
-      if (raw) {
-        const rows = JSON.parse(raw) as { folder: string }[];
-        return {
-          folders: Array.from(new Set(rows.map((r) => r.folder).filter(Boolean))),
-          count: rows.length,
-        };
-      }
+      const { invoke } = await import("@tauri-apps/api/core");
+      const isi = await invoke<ChatSourceFile[]>("read_chat_source_files");
+      if (Array.isArray(isi)) files = isi;
     } catch {
-      // abaikan
+      // command belum tersedia; server masih bisa membaca path lokal
     }
-    return { folders: [], count: 0 };
-  })();
-}
-
-function parseListFiles(hasil?: string): FileItem[] {
-  if (!hasil) return [];
+  }
   try {
-    const parsed = JSON.parse(hasil);
-    if (Array.isArray(parsed)) return parsed as FileItem[];
-  } catch {
-    // bukan JSON list file
-  }
-  return [];
-}
-
-function formatSize(bytes?: number) {
-  if (bytes == null) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace(".", ",")} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
-}
-
-function formatTime(iso?: string) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")} WIB`;
-}
-
-function TracePill({ steps, durasiMs, selesai = false }: { steps: Step[]; durasiMs?: number; selesai?: boolean }) {
-  const [open, setOpen] = useState(!selesai);
-  useEffect(() => {
-    setOpen(!selesai);
-  }, [selesai]);
-  const terbuka = !selesai || open;
-  const agentName = steps[0]?.agent || "Pengumpul Data";
-  const selesaiAgents = Array.from(new Set(steps.filter((s) => s.status === "selesai").map((s) => s.agent || "Sub-Agent")));
-  const pakaiRingkasan = selesaiAgents.length >= 2;
-  const label = pakaiRingkasan
-    ? `${selesaiAgents.length} Sub-Agent selesai dalam ${((durasiMs ?? 0) / 1000).toFixed(1)} dtk`
-    : `${agentName} • ${steps.length} tool call${steps.length > 1 ? "s" : ""}`;
-  return (
-    <div className="overflow-hidden rounded-md border border-border bg-card">
-      <button
-        aria-expanded={terbuka}
-        className={cn(
-          "flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors",
-          selesai ? "cursor-pointer hover:bg-muted/50" : "cursor-default",
-        )}
-        onClick={() => {
-          if (selesai) setOpen((v) => !v);
-        }}
-        type="button"
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          {pakaiRingkasan ? <SparklesIcon className="size-4 shrink-0 text-blue-600" /> : <TerminalIcon className="size-4 shrink-0 text-blue-600" />}
-          <span className="truncate font-label text-xs text-foreground">{label}</span>
-        </div>
-        {terbuka ? <ChevronUpIcon className="size-4 shrink-0 text-muted-foreground" /> : <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />}
-      </button>
-      {terbuka ? (
-        <div className="flex flex-col gap-2 border-t border-border bg-muted/30 px-3.5 py-2.5">
-          {steps.map((s) => (
-            <div className="flex items-center justify-between gap-3" key={s.id}>
-              <div className="flex min-w-0 items-center gap-2">
-                {s.status === "selesai" ? <CircleCheckIcon className="size-3.5 shrink-0 text-emerald-600" /> : <span className="size-2 shrink-0 rounded-full bg-blue-600" />}
-                <span className="truncate font-label text-xs text-foreground">{s.tool || s.agent}</span>
-                <span className="truncate font-label text-xs text-muted-foreground">{s.tujuan || "folder_sumber/"}</span>
-              </div>
-              <span className="shrink-0 font-label text-xs text-muted-foreground tabular-nums">{s.status === "selesai" ? "Selesai" : s.status === "gagal" ? "Gagal" : "Berjalan"}</span>
-            </div>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function FileListCard({ files }: { files: FileItem[] }) {
-  return (
-    <div className="flex flex-col gap-3 rounded-lg rounded-tl-sm border border-border bg-card p-4 shadow-sm">
-      <p className="font-sans text-[15px] leading-6 text-foreground">
-        Tersedia <strong>{files.length} file</strong> di folder sumber Anda:
-      </p>
-      <div className="divide-y divide-border rounded-md border border-border bg-muted/30">
-        {files.map((f) => (
-          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5" key={f.name}>
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="font-label text-xs font-medium text-blue-600">FILE</span>
-              <span className="truncate font-label text-xs font-medium text-foreground">{f.name}</span>
-            </div>
-            <span className="shrink-0 font-label text-xs text-muted-foreground tabular-nums">
-              {formatSize(f.size)}
-              {f.mod_time ? ` • ${formatTime(f.mod_time)}` : ""}
-            </span>
-          </div>
-        ))}
-      </div>
-      <p className="font-sans text-[15px] leading-6 text-muted-foreground">Semuanya siap dibaca. File mana yang ingin Anda periksa atau analisis?</p>
-    </div>
-  );
-}
-
-function TurnAgen({
-  turn,
-  tampilkanThinking,
-  onSetuju,
-  onRetry,
-  onFeedback,
-}: {
-  turn: Turn;
-  tampilkanThinking: boolean;
-  onSetuju: (id: number) => void;
-  onRetry: (teks: string) => void;
-  onFeedback: (id: number, konten: string, feedback: FeedbackPesan | "", convId?: number) => void;
-}) {
-  const [tersalin, setTersalin] = useState(false);
-  const hanyaDaftarFile = turn.steps.length > 0 && turn.steps.every((s) => s.tool === "list_files");
-  const fileStep = hanyaDaftarFile
-    ? turn.steps.find((s) => s.tool === "list_files" && s.status === "selesai")
-    : undefined;
-  const files = parseListFiles(fileStep?.hasil);
-  const menunggu = !turn.selesai && !turn.reply && !turn.error;
-  const terkonfirmasi = turn.needsApproval && turn.actionLabel === "Dikonfirmasi";
-
-  async function salinBalasan() {
-    try {
-      await navigator.clipboard.writeText(turn.reply);
-    } catch {
-      const area = document.createElement("textarea");
-      area.value = turn.reply;
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      try {
-        document.execCommand("copy");
-      } finally {
-        document.body.removeChild(area);
-      }
+    const raw = localStorage.getItem("bisa.local.sources");
+    if (raw) {
+      const lokal = JSON.parse(raw) as SumberFolderRow[];
+      if (Array.isArray(lokal)) rows.push(...lokal);
     }
-    setTersalin(true);
-    window.setTimeout(() => setTersalin(false), 1500);
+  } catch {
+    // abaikan
   }
-
-  function pilihFeedback(next: FeedbackPesan) {
-    onFeedback(turn.id, turn.reply, turn.feedback === next ? "" : next, turn.convId);
+  if (getToken()) {
+    try {
+      const server = await listDesktopSourcesRequest();
+      if (Array.isArray(server)) rows.push(...server);
+    } catch {
+      // server tidak tersedia; pakai sumber lokal
+    }
   }
-
-  return (
-    <div className="flex items-start gap-3">
-      <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-card">
-        <img alt="Agen Utama BISA" className="size-full object-cover" src={avatarAgen} />
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-label text-xs text-foreground">Agen Utama BISA</span>
-          <span className={turn.selesai ? pillEmerald : pillBlue}>{menunggu ? `Memproses • ${turn.steps.length} tool call` : turn.selesai ? "Selesai" : "Memproses"}</span>
-        </div>
-
-        {turn.steps.length > 0 && tampilkanThinking ? <TracePill durasiMs={turn.durasiMs} selesai={turn.selesai} steps={turn.steps} /> : null}
-
-        {menunggu ? (
-          <div className="inline-flex items-center gap-2.5 self-start rounded-lg rounded-tl-sm border border-border bg-card px-4 py-3 shadow-sm">
-            <span className="size-3.5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-            <span className="font-label text-xs text-muted-foreground tabular-nums">
-              {turn.steps[turn.steps.length - 1]?.tool || "agen"}
-              {turn.steps[turn.steps.length - 1]?.tujuan ? ` – ${turn.steps[turn.steps.length - 1].tujuan}` : " – Memproses..."}
-            </span>
-          </div>
-        ) : null}
-
-        {files.length > 0 ? <FileListCard files={files} /> : null}
-
-        {turn.whatsapp ? <WhatsAppCard data={turn.whatsapp} /> : null}
-
-        {turn.reply ? (
-          <div className="flex flex-col gap-3 rounded-lg rounded-tl-sm border border-border bg-card p-4 shadow-sm">
-            <div className="font-sans text-[15px] leading-6 text-foreground">
-              <Markdown text={turn.reply} />
-            </div>
-            {turn.needsApproval ? (
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-sm border px-3.5 py-2 transition-transform", terkonfirmasi ? "border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200" : "border-2 border-foreground bg-blue-600 text-white shadow-[2px_2px_0_#0f172a] hover:translate-x-px hover:translate-y-px dark:shadow-[2px_2px_0_#93c5fd]")}
-                  disabled={terkonfirmasi}
-                  onClick={() => onSetuju(turn.id)}
-                  type="button"
-                >
-                  <CircleCheckIcon className="size-4" />
-                  <span className="whitespace-nowrap font-label text-xs font-medium">{terkonfirmasi ? "Dikonfirmasi" : turn.actionLabel || "Setujui Draf Aksi"}</span>
-                </button>
-                <span className="font-label text-xs text-muted-foreground">{terkonfirmasi ? "Draf disetujui Owner" : "Draf menunggu persetujuan Owner (tidak dikirim otomatis)"}</span>
-              </div>
-            ) : null}
-            {turn.selesai ? (
-              <div className="flex flex-wrap items-center gap-1 border-t border-border pt-2">
-                <button
-                  aria-label="Salin"
-                  className="inline-flex items-center gap-1 rounded px-2 py-1 font-label text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  onClick={() => void salinBalasan()}
-                  title="Salin"
-                  type="button"
-                >
-                  {tersalin ? <CheckIcon className="size-3.5 text-emerald-600" /> : <CopyIcon className="size-3.5" />}
-                  <span className="sr-only">Salin</span>
-                </button>
-                {tersalin ? <span className="font-label text-xs text-emerald-700 dark:text-emerald-300">Tersalin</span> : null}
-                <button
-                  aria-label="Ulangi"
-                  className="inline-flex items-center gap-1 rounded px-2 py-1 font-label text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  onClick={() => onRetry(turn.userText)}
-                  title="Ulangi"
-                  type="button"
-                >
-                  <RefreshCwIcon className="size-3.5" />
-                  <span className="sr-only">Ulangi</span>
-                </button>
-                <span className="mx-1 h-4 w-px bg-border" />
-                <button
-                  aria-label="Suka"
-                  aria-pressed={turn.feedback === "like"}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded px-2 py-1 font-label text-xs transition-colors hover:bg-muted",
-                    turn.feedback === "like" ? "text-blue-600" : "text-muted-foreground hover:text-foreground",
-                  )}
-                  onClick={() => pilihFeedback("like")}
-                  title="Suka"
-                  type="button"
-                >
-                  <ThumbsUpIcon className="size-3.5" />
-                  <span className="sr-only">Suka</span>
-                </button>
-                <button
-                  aria-label="Tidak suka"
-                  aria-pressed={turn.feedback === "dislike"}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded px-2 py-1 font-label text-xs transition-colors hover:bg-muted",
-                    turn.feedback === "dislike" ? "text-red-600" : "text-muted-foreground hover:text-foreground",
-                  )}
-                  onClick={() => pilihFeedback("dislike")}
-                  title="Tidak suka"
-                  type="button"
-                >
-                  <ThumbsDownIcon className="size-3.5" />
-                  <span className="sr-only">Tidak suka</span>
-                </button>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-
-        {turn.error ? (() => {
-          const pesan = turn.error.toLowerCase();
-          const judul = pesan.includes("limit") || pesan.includes("kuota") || pesan.includes("token")
-            ? "Batas pemakaian tercapai"
-            : pesan.includes("model")
-              ? "Model tidak tersedia"
-              : "Terjadi kendala";
-          const saran = pesan.includes("limit") || pesan.includes("kuota") || pesan.includes("token")
-            ? "Tunggu beberapa saat atau pilih model lain, lalu coba lagi."
-            : "Coba lagi beberapa saat lagi atau pilih model lain.";
-          return (
-            <div className="flex items-start gap-3 rounded-xl border border-amber-200/80 bg-amber-50/60 p-3.5 shadow-xs dark:border-amber-900/60 dark:bg-amber-950/25 sm:p-4">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
-                <TriangleAlertIcon className="size-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="font-title text-sm font-semibold text-foreground">{judul}</p>
-                <p className="mt-0.5 text-pretty font-sans text-xs leading-relaxed text-muted-foreground">
-                  {turn.error}
-                </p>
-                <p className="mt-1 text-pretty font-sans text-xs leading-relaxed text-muted-foreground/80">{saran}</p>
-              </div>
-              <ButtonSecondary
-                className="shrink-0 gap-1.5 px-3 py-1.5 text-xs"
-                onClick={() => onRetry(turn.userText)}
-                type="button"
-              >
-                <RefreshCwIcon className="size-3.5" />
-                Coba lagi
-              </ButtonSecondary>
-            </div>
-          );
-        })() : null}
-      </div>
-    </div>
-  );
+  const aktif = rows.filter((r) => r.enabled !== false);
+  const folders = Array.from(new Set(aktif.map(folderDariSumber).filter(Boolean)));
+  const names: string[] = [];
+  const terlihat = new Set<string>();
+  for (const row of aktif) {
+    const nama = namaDariSumber(row);
+    const kunci = nama.toLowerCase();
+    if (!nama || terlihat.has(kunci)) continue;
+    terlihat.add(kunci);
+    names.push(nama);
+  }
+  return { folders, files, names, count: aktif.length };
 }
 
 const CONV_KEY = "bisa.conversations";
 
 interface ChatRow {
-  id?: number;
+  id?: number | string;
   role: string;
   content: string;
   feedback?: string;
@@ -400,15 +135,32 @@ function bacaWhatsApp(metadata?: string): WhatsAppPayload | undefined {
 }
 
 interface ConvRow {
-  id: number;
+  id: string | number;
   title: string;
 }
 
-function chatKey(id: number | string) {
+function chatKey(id: string) {
   return `bisa.chat.${id}`;
 }
 
-async function muatRiwayatChat(id: number | string): Promise<ChatRow[]> {
+async function muatRiwayatChat(
+  id: string,
+  session?: ApiSession | null,
+): Promise<ChatRow[]> {
+  if (session && idPercakapanAdaDiServer(id)) {
+    try {
+      const rows = await listChatMessagesRequest(id);
+      return rows.map((r) => ({
+        id: r.id,
+        role: r.role,
+        content: r.content,
+        feedback: r.feedback,
+        metadata: r.metadata,
+      }));
+    } catch {
+      // fallback lokal bila server tidak tersedia
+    }
+  }
   try {
     if (isTauriRuntime()) {
       const { invoke } = await import("@tauri-apps/api/core");
@@ -428,12 +180,21 @@ async function muatRiwayatChat(id: number | string): Promise<ChatRow[]> {
 }
 
 async function simpanChat(
-  id: number | string,
+  id: string,
   role: string,
   content: string,
   metadata = "",
+  session?: ApiSession | null,
 ) {
   if (!content.trim()) return;
+  if (session && idPercakapanAdaDiServer(id)) {
+    try {
+      await saveChatMessageRequest(id, role, content, metadata);
+      return;
+    } catch {
+      // fallback lokal
+    }
+  }
   try {
     if (isTauriRuntime()) {
       const { invoke } = await import("@tauri-apps/api/core");
@@ -458,10 +219,19 @@ async function simpanChat(
 }
 
 async function simpanFeedback(
-  id: number | string,
+  id: string,
   content: string,
   feedback: FeedbackPesan | "",
+  session?: ApiSession | null,
 ) {
+  if (session && idPercakapanAdaDiServer(id)) {
+    try {
+      await saveChatFeedbackRequest(id, content, feedback);
+      return;
+    } catch {
+      // fallback lokal
+    }
+  }
   try {
     if (isTauriRuntime()) {
       const { invoke } = await import("@tauri-apps/api/core");
@@ -489,16 +259,29 @@ async function simpanFeedback(
   }
 }
 
-async function buatPercakapan(title: string): Promise<number> {
+async function buatPercakapan(
+  title: string,
+  session?: ApiSession | null,
+): Promise<string> {
+  if (session) {
+    try {
+      const conv = await createConversationRequest(title);
+      ingatIdPercakapanServer(conv.id);
+      return conv.id;
+    } catch {
+      // fallback lokal
+    }
+  }
   try {
     if (isTauriRuntime()) {
       const { invoke } = await import("@tauri-apps/api/core");
-      return await invoke<number>("create_conversation", { title });
+      const id = await invoke<number>("create_conversation", { title });
+      return String(id);
     }
   } catch {
     // fallback
   }
-  const id = Date.now();
+  const id = String(Date.now());
   try {
     const rows = JSON.parse(localStorage.getItem(CONV_KEY) ?? "[]") as ConvRow[];
     rows.unshift({ id, title });
@@ -509,7 +292,49 @@ async function buatPercakapan(title: string): Promise<number> {
   return id;
 }
 
-export function ChatHome({ onKirim, resetToken, conversationId = null, onConversationCreated, guest = false, onLogin }: ChatHomeProps) {
+function SkeletonUserBertanya() {
+  return (
+    <div aria-hidden="true" className="flex justify-end" data-testid="skeleton-user">
+      <div className="w-full max-w-md rounded-2xl rounded-br-sm border border-border bg-muted/40 px-4 py-3.5">
+        <div className="flex flex-col gap-2.5">
+          <span className="block h-3 w-3/4 animate-pulse rounded bg-muted" />
+          <span className="block h-3 w-1/2 animate-pulse rounded bg-muted" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SkeletonAiMenjawab() {
+  return (
+    <div aria-hidden="true" className="flex items-start gap-3.5" data-testid="skeleton-ai">
+      <div className="mt-0.5 size-8 shrink-0 animate-pulse rounded-full border border-border bg-muted/40" />
+      <div className="flex min-w-0 flex-1 flex-col gap-3.5">
+        <div className="flex max-w-xl flex-col gap-2.5 rounded-2xl rounded-tl-sm border border-border bg-card px-4 py-3.5 shadow-xs">
+          <span className="block h-3 w-5/6 animate-pulse rounded bg-muted" />
+          <span className="block h-3 w-full animate-pulse rounded bg-muted" />
+          <span className="block h-3 w-2/3 animate-pulse rounded bg-muted" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SkeletonRiwayatChat() {
+  return (
+    <div aria-label="Memuat riwayat chat" aria-live="polite" className="flex flex-col gap-7" role="status">
+      <span className="sr-only">Memuat riwayat chat...</span>
+      {[0, 1].map((baris) => (
+        <div className="flex flex-col gap-7" key={baris}>
+          <SkeletonUserBertanya />
+          <SkeletonAiMenjawab />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function ChatHome({ onKirim, resetToken, conversationId = null, onConversationCreated, guest = false, onLogin, session = null }: ChatHomeProps) {
   const [teks, setTeks] = useState("");
   const [mengirim, setMengirim] = useState(false);
   const [model, setModel] = useState("");
@@ -517,17 +342,25 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
   const [tampilkanThinking, setTampilkanThinking] = useState(true);
   const [konteks, setKonteks] = useState({ tokens: 0, limit: 128000 });
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [lampiranTerbuka, setLampiranTerbuka] = useState(false);
+  const [daftarDatabase, setDaftarDatabase] = useState<string[]>([]);
+  const [databaseTerpilih, setDatabaseTerpilih] = useState<string[]>([]);
+  const [memuatDatabase, setMemuatDatabase] = useState(false);
+  const [memuatRiwayat, setMemuatRiwayat] = useState(conversationId != null && !guest);
   const nextId = useRef(1);
   const inputRef = useRef<HTMLInputElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const ikutiBawahRef = useRef(true);
   const resetAwal = useRef(true);
-  const convBaruRef = useRef<number | null>(null);
+  const convBaruRef = useRef<string | null>(null);
 
   function resetChat() {
     setTurns([]);
     setTeks("");
+    setDatabaseTerpilih([]);
+    setLampiranTerbuka(false);
+    setMemuatRiwayat(false);
     inputRef.current?.focus();
   }
 
@@ -539,38 +372,55 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
     resetChat();
   }, [resetToken]);
 
-  const convNum = conversationId && /^\d+$/.test(conversationId) ? Number(conversationId) : null;
+  const convAktif = conversationId && !guest ? conversationId : null;
   useEffect(() => {
-    if (convNum == null || guest) return;
-    // percakapan yang baru dibuat dari kirim pesan sudah punya giliran berjalan; jangan timpa riwayat
-    if (convBaruRef.current === convNum) {
-      convBaruRef.current = null;
+    if (convAktif == null) {
+      setMemuatRiwayat(false);
       return;
     }
-    void muatRiwayatChat(convNum).then((rows) => {
-      const hasil: Turn[] = [];
-      let id = 1;
-      for (let i = 0; i < rows.length; i++) {
-        if (rows[i].role === "user") {
-          const asisten = rows[i + 1]?.role === "assistant" ? rows[i + 1] : null;
-          const next = asisten?.content ?? "";
-          hasil.push({
-            id: id++,
-            userText: rows[i].content,
-            reply: next,
-            steps: [],
-            selesai: true,
-            feedback: normalisasiFeedback(asisten?.feedback),
-            whatsapp: bacaWhatsApp(asisten?.metadata),
-            convId: convNum ?? undefined,
-          });
-          if (next) i++;
+    // percakapan yang baru dibuat dari kirim pesan sudah punya giliran berjalan; jangan timpa riwayat
+    if (convBaruRef.current === convAktif) {
+      convBaruRef.current = null;
+      setMemuatRiwayat(false);
+      return;
+    }
+    let batal = false;
+    setMemuatRiwayat(true);
+    void muatRiwayatChat(convAktif, session)
+      .then((rows) => {
+        if (batal) return;
+        const hasil: Turn[] = [];
+        let id = 1;
+        for (let i = 0; i < rows.length; i++) {
+          if (rows[i].role === "user") {
+            const asisten = rows[i + 1]?.role === "assistant" ? rows[i + 1] : null;
+            const next = asisten?.content ?? "";
+            hasil.push({
+              id: id++,
+              userText: rows[i].content,
+              reply: next,
+              steps: [],
+              selesai: true,
+              feedback: normalisasiFeedback(asisten?.feedback),
+              whatsapp: bacaWhatsApp(asisten?.metadata),
+              convId: convAktif ?? undefined,
+            });
+            if (next) i++;
+          }
         }
-      }
-      setTurns(hasil);
-      nextId.current = id;
-    });
-  }, [convNum, guest]);
+        setTurns(hasil);
+        nextId.current = id;
+        setMemuatRiwayat(false);
+      })
+      .catch(() => {
+        if (batal) return;
+        setTurns([]);
+        setMemuatRiwayat(false);
+      });
+    return () => {
+      batal = true;
+    };
+  }, [convAktif, guest, session]);
 
   useEffect(() => {
     if (guest) return;
@@ -593,21 +443,23 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
     if (guest || !bersih || mengirim) return;
     const mulai = Date.now();
     ikutiBawahRef.current = true;
+    setLampiranTerbuka(false);
+    setDatabaseTerpilih([]);
     setMengirim(true);
     setTeks("");
     const id = nextId.current++;
     setTurns((prev) => [...prev, { id, userText: bersih, reply: "", steps: [], selesai: false }]);
     onKirim?.(bersih, "agen");
 
-    const { folders } = await ambilSumber();
-    let convId = convNum;
+    const { folders, files } = await ambilSumber();
+    let convId = convAktif;
     if (convId == null) {
-      const judul = bersih.length > 42 ? `${bersih.slice(0, 42)}…` : bersih;
-      convId = await buatPercakapan(judul);
+      const judul = bersih.length > 42 ? `${bersih.slice(0, 42)}â€¦` : bersih;
+      convId = await buatPercakapan(judul, session);
       convBaruRef.current = convId;
       onConversationCreated?.(convId, judul);
     }
-    void simpanChat(convId, "user", bersih);
+    void simpanChat(convId, "user", bersih, "", session);
     let balasan = "";
     let whatsappTerkirim: WhatsAppPayload | undefined;
     let steps: Step[] = [];
@@ -629,6 +481,7 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
         model,
         mode: "agen",
         folders,
+        files,
         signal: controller.signal,
         onEvent: (ev) => {
           if (ev.type === "agent_status") {
@@ -684,11 +537,11 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
       perbarui({ selesai: true, durasiMs: Date.now() - mulai });
       if (balasan && convId != null) {
         const metadata = whatsappTerkirim ? JSON.stringify({ whatsapp: whatsappTerkirim }) : "";
-        await simpanChat(convId, "assistant", balasan, metadata);
+        await simpanChat(convId, "assistant", balasan, metadata, session);
       }
     } catch (err) {
       const aborted = err instanceof DOMException && err.name === "AbortError";
-      const pesan = timedOut ? "Waktu habis – proses dihentikan otomatis." : aborted ? "Proses dihentikan oleh pengguna." : `Gagal memproses permintaan: ${err instanceof Error ? err.message : "kesalahan tidak diketahui"}`;
+      const pesan = timedOut ? "Waktu habis â€“ proses dihentikan otomatis." : aborted ? "Proses dihentikan oleh pengguna." : `Gagal memproses permintaan: ${err instanceof Error ? err.message : "kesalahan tidak diketahui"}`;
       perbarui({
         reply: balasan || pesan,
         error: aborted || timedOut ? undefined : pesan,
@@ -701,13 +554,45 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
     }
   }
 
+  async function bukaLampiran() {
+    if (guest) return;
+    if (lampiranTerbuka) {
+      setLampiranTerbuka(false);
+      return;
+    }
+    setLampiranTerbuka(true);
+    setMemuatDatabase(true);
+    try {
+      const { names } = await ambilSumber();
+      setDaftarDatabase(names);
+    } catch {
+      setDaftarDatabase([]);
+    } finally {
+      setMemuatDatabase(false);
+    }
+  }
+
+  function tambahDatabase(nama: string) {
+    setDatabaseTerpilih((prev) => (prev.includes(nama) ? prev : [...prev, nama]));
+    setLampiranTerbuka(false);
+    inputRef.current?.focus();
+  }
+
+  function hapusDatabase(nama: string) {
+    setDatabaseTerpilih((prev) => prev.filter((item) => item !== nama));
+  }
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (guest) return;
-    void kirimPesan(teks);
+    if (!teks.trim() && databaseTerpilih.length === 0) return;
+    const pesan = databaseTerpilih.length > 0
+      ? `${databaseTerpilih.map((nama) => `/${nama}`).join(" ")} ${teks.trim()}`.trim()
+      : teks;
+    void kirimPesan(pesan);
   }
 
-  const kosong = turns.length === 0;
+  const kosong = turns.length === 0 && !memuatRiwayat;
   const modelItems = daftarModel.map((m) => ({ label: m, value: m }));
   const selectedModel =
     modelItems.find((item) => item.value === model) ??
@@ -717,7 +602,7 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
     <div className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden">
       {/* Hanya area ini yang di-scroll, jadi kotak chat selalu diam di bawah */}
       <div
-        className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
+        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain"
         id="chat-thread"
         onScroll={(e) => {
           const el = e.currentTarget;
@@ -725,7 +610,7 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
         }}
         ref={threadRef}
       >
-        <div className={cn("mx-auto flex min-h-full w-full flex-col gap-5 px-4 py-6 sm:px-6", guest ? "max-w-3xl py-8" : "max-w-4xl")}>
+        <div className={cn("mx-auto flex w-full flex-1 flex-col gap-5 px-4 py-6 sm:px-6", guest ? "max-w-3xl py-8" : "max-w-4xl")}>
           {guest ? (
             <div className="flex flex-1 items-center justify-center">
               <section className="flex w-full flex-col items-center gap-5 rounded-lg border bg-card p-6 text-center shadow-sm sm:p-8">
@@ -761,6 +646,8 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
                 </div>
               </section>
             </div>
+          ) : memuatRiwayat ? (
+            <SkeletonRiwayatChat />
           ) : kosong ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
               <div className="flex size-12 items-center justify-center rounded-full border border-blue-600/25 bg-blue-50 dark:bg-blue-950/50">
@@ -777,28 +664,22 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
               </div>
             </div>
           ) : null}
-          {turns.map((turn) => (
-            <div className="flex flex-col gap-5" key={turn.id}>
-              <div className="flex justify-end">
-                <div className="max-w-lg rounded-lg rounded-tr-sm bg-blue-600 px-4 py-3 text-white shadow-sm">
-                  <p className="whitespace-pre-wrap font-sans text-[15px] leading-6">{turn.userText}</p>
-                </div>
-              </div>
-              <TurnAgen
-                onFeedback={(turnId, konten, feedback, convId) => {
-                  setTurns((prev) =>
-                    prev.map((t) =>
-                      t.id === turnId ? { ...t, feedback: feedback || undefined } : t,
-                    ),
-                  );
-                  if (convId != null) void simpanFeedback(convId, konten, feedback);
-                }}
-                onRetry={(teksUlang) => void kirimPesan(teksUlang)}
-                onSetuju={(turnId) => setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, actionLabel: "Dikonfirmasi" } : t)))}
-                tampilkanThinking={tampilkanThinking}
-                turn={turn}
-              />
-            </div>
+          {!memuatRiwayat && turns.map((turn) => (
+            <ChatTurn
+              key={turn.id}
+              onFeedback={(turnId, konten, feedback, convId) => {
+                setTurns((prev) =>
+                  prev.map((t) =>
+                    t.id === turnId ? { ...t, feedback: feedback || undefined } : t,
+                  ),
+                );
+                if (convId != null) void simpanFeedback(convId, konten, feedback, session);
+              }}
+              onRetry={(teksUlang) => void kirimPesan(teksUlang)}
+              onSetuju={(turnId) => setTurns((prev) => prev.map((t) => (t.id === turnId ? { ...t, actionLabel: "Dikonfirmasi" } : t)))}
+              tampilkanThinking={tampilkanThinking}
+              turn={turn}
+            />
           ))}
         </div>
       </div>
@@ -809,10 +690,73 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
             Tulis pertanyaan tentang data usaha Anda
           </label>
           <input autoComplete="off" className="h-9 w-full border-0 bg-transparent px-2 font-sans text-sm text-foreground placeholder:text-muted-foreground focus:ring-0 focus:outline-none" disabled={guest} id="chat-input" onChange={(e) => setTeks(e.target.value)} placeholder={guest ? "Masuk untuk mulai bertanya..." : "Tanya tentang penjualan atau stok..."} ref={inputRef} type="text" value={teks} />
-          <div className="flex items-center gap-2">
-            <button aria-label="Lampirkan file" className="flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none" disabled={guest} title="Lampirkan file" type="button">
+          {databaseTerpilih.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5 px-2 pb-1.5">
+              {databaseTerpilih.map((nama) => (
+                <span
+                  className="inline-flex max-w-full items-center gap-1 rounded-md border border-blue-600/30 bg-blue-50 px-2 py-0.5 font-label text-[11px] text-blue-700 dark:border-blue-400/30 dark:bg-blue-950/60 dark:text-blue-200"
+                  key={nama}
+                >
+                  <PaperclipIcon className="size-3 shrink-0" />
+                  <span className="truncate">/{nama}</span>
+                  <button
+                    aria-label={`Hapus /${nama}`}
+                    className="cursor-pointer rounded p-0.5 hover:bg-blue-600/10"
+                    onClick={() => hapusDatabase(nama)}
+                    title={`Hapus /${nama}`}
+                    type="button"
+                  >
+                    <XIcon className="size-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          ) : null}
+          <div className="relative flex items-center gap-2">
+            <button
+              aria-controls="database-tersedia"
+              aria-expanded={lampiranTerbuka}
+              aria-label="Lampirkan file"
+              className={cn("flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none", (lampiranTerbuka || databaseTerpilih.length > 0) && "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200")}
+              disabled={guest}
+              onClick={() => void bukaLampiran()}
+              title="Lampirkan file"
+              type="button"
+            >
               <PaperclipIcon className="size-4" />
             </button>
+            {lampiranTerbuka ? (
+              <div
+                aria-label="Database tersedia"
+                className="absolute bottom-full left-0 z-20 mb-2 w-64 rounded border-2 border-slate-900 bg-card p-2 shadow-[2px_2px_0_#0f172a] dark:border-slate-400 dark:shadow-[2px_2px_0_#94a3b8]"
+                id="database-tersedia"
+                role="region"
+              >
+                <p className="px-1 pb-1.5 font-label text-[11px] font-medium text-muted-foreground">Database tersedia</p>
+                {memuatDatabase ? (
+                  <p className="px-1 py-2 font-sans text-xs text-muted-foreground">Memuat database...</p>
+                ) : daftarDatabase.length > 0 ? (
+                  <ul className="max-h-48 space-y-0.5 overflow-y-auto">
+                    {daftarDatabase.map((nama) => (
+                      <li key={nama}>
+                        <button
+                          className="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left font-label text-xs text-foreground hover:bg-muted"
+                          onClick={() => tambahDatabase(nama)}
+                          title={`Tambahkan /${nama} sebagai konteks`}
+                          type="button"
+                        >
+                          <span className="truncate">/{nama}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="px-1 py-2 font-sans text-xs leading-relaxed text-muted-foreground">
+                    Belum ada database. Tambahkan folder atau file di menu Folder &amp; Database.
+                  </p>
+                )}
+              </div>
+            ) : null}
             <Select
               disabled={guest}
               items={modelItems}
@@ -821,10 +765,10 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
               }}
               value={selectedModel}
             >
-              <SelectTrigger aria-label="Pilih model AI" className="w-40 min-w-0 rounded data-[size=sm]:rounded" size="sm">
+              <SelectTrigger aria-label="Pilih model AI" className="w-60 min-w-0 rounded data-[size=sm]:rounded" size="sm">
                 <SelectValue>{(item: { label: string; value: string }) => <span className="font-label text-xs tabular-nums">{item.label}</span>}</SelectValue>
               </SelectTrigger>
-              <SelectContent alignItemWithTrigger={false} className="rounded">
+              <SelectContent alignItemWithTrigger={false} className="w-auto min-w-60 rounded">
                 <SelectGroup>
                   {modelItems.map((item) => (
                     <SelectItem className="rounded" key={item.value} value={item}>
@@ -845,7 +789,7 @@ export function ChatHome({ onKirim, resetToken, conversationId = null, onConvers
                 <SquareIcon className="size-3.5" />
               </ButtonDanger>
             ) : (
-              <ButtonPrimary aria-label="Kirim" className="ml-auto size-8 shrink-0 px-0 py-0 sm:ml-0" disabled={guest || !teks.trim()} id="btn-send" title="Kirim" type="submit">
+              <ButtonPrimary aria-label="Kirim" className="ml-auto size-8 shrink-0 px-0 py-0 sm:ml-0" disabled={guest || (!teks.trim() && databaseTerpilih.length === 0)} id="btn-send" title="Kirim" type="submit">
                 <ArrowUpIcon className="size-4" />
               </ButtonPrimary>
             )}
@@ -860,7 +804,8 @@ interface ChatHomeProps {
   onKirim?: (teks: string, mode: ModeChat) => void;
   resetToken?: number;
   conversationId?: string | null;
-  onConversationCreated?: (id: number, title: string) => void;
+  onConversationCreated?: (id: string, title: string) => void;
   guest?: boolean;
   onLogin?: () => void;
+  session?: ApiSession | null;
 }

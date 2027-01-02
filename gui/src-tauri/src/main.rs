@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use base64::Engine as _;
 use calamine::{Data, Reader, open_workbook_auto};
 use rusqlite::{Connection, params};
 use serde::Serialize;
@@ -693,6 +694,61 @@ fn list_saved_sources(db: State<Db>) -> Result<Vec<SavedSource>, String> {
     query_sources(&conn)
 }
 
+#[derive(Serialize)]
+struct SourceFileContent {
+    name: String,
+    content_base64: String,
+}
+
+// shortcut: total isi file per pesan chat dibatasi 8 MB, naikkan bila perlu file lebih besar.
+const MAKS_TOTAL_FILE_CHAT: usize = 8 * 1024 * 1024;
+
+fn read_chat_source_files_from(conn: &Connection) -> Vec<SourceFileContent> {
+    let mut out = Vec::new();
+    let Ok(mut stmt) = conn.prepare(
+        "SELECT file_name, file_path FROM sources WHERE enabled = 1 ORDER BY id ASC",
+    ) else {
+        return out;
+    };
+    let Ok(rows) = stmt.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    }) else {
+        return out;
+    };
+    let mut total = 0usize;
+    for (name, path) in rows.flatten() {
+        let p = Path::new(&path);
+        if !is_within_allowed(conn, p) {
+            continue;
+        }
+        let Ok(meta) = fs::metadata(p) else {
+            continue;
+        };
+        let size = meta.len() as usize;
+        if total + size > MAKS_TOTAL_FILE_CHAT {
+            continue;
+        }
+        let Ok(raw) = fs::read(p) else {
+            continue;
+        };
+        total += raw.len();
+        out.push(SourceFileContent {
+            name: Path::new(&name)
+                .file_name()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or(name),
+            content_base64: base64::engine::general_purpose::STANDARD.encode(raw),
+        });
+    }
+    out
+}
+
+#[tauri::command]
+fn read_chat_source_files(db: State<Db>) -> Result<Vec<SourceFileContent>, String> {
+    let conn = db.0.lock().map_err(|e| e.to_string())?;
+    Ok(read_chat_source_files_from(&conn))
+}
+
 fn hitung_baris_sqlite(path: &Path) -> u64 {
     let Ok(conn) = Connection::open_with_flags(
         path,
@@ -751,6 +807,12 @@ fn insert_saved_folder(
     folder: &str,
     files: &[String],
 ) -> Result<Vec<SavedSource>, String> {
+    if !folder.trim().is_empty() {
+        let _ = conn.execute(
+            "INSERT OR IGNORE INTO allowed_folders (folder) VALUES (?1)",
+            params![folder],
+        );
+    }
     for path in files {
         let file_name = Path::new(path)
             .file_name()
@@ -991,6 +1053,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             list_folder_files,
             list_saved_sources,
+            read_chat_source_files,
             count_source_rows,
             list_sync_logs,
             sinkronkan_sumber,
@@ -1043,6 +1106,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use base64::Engine as _;
 
     fn mem_db() -> Connection {
         let conn = Connection::open_in_memory().unwrap();
@@ -1074,6 +1138,33 @@ mod tests {
         insert_saved_folder(&conn, "C:/BISA/pos/", &files).unwrap();
         let rows = insert_saved_folder(&conn, "C:/BISA/pos/", &files).unwrap();
         assert_eq!(rows.len(), 1);
+    }
+
+    #[test]
+    fn chat_source_files_read_enabled_only() {
+        let conn = mem_db();
+        let root = std::env::temp_dir().join(format!("bisa_chat_source_{}", std::process::id()));
+        let _ = fs::create_dir_all(&root);
+        let csv = root.join("stok.csv");
+        let off = root.join("nonaktif.csv");
+        fs::write(&csv, b"nama,stok\nBakso,8\n").unwrap();
+        fs::write(&off, b"nama,stok\nMi,0\n").unwrap();
+        let files = vec![
+            csv.to_string_lossy().to_string(),
+            off.to_string_lossy().to_string(),
+        ];
+        let rows = insert_saved_folder(&conn, &root.to_string_lossy(), &files).unwrap();
+        let off_id = rows.iter().find(|r| r.file_name == "nonaktif.csv").unwrap().id;
+        update_source_enabled(&conn, off_id, false).unwrap();
+
+        let hasil = read_chat_source_files_from(&conn);
+        assert_eq!(hasil.len(), 1);
+        assert_eq!(hasil[0].name, "stok.csv");
+        let decoded = base64::engine::general_purpose::STANDARD
+            .decode(hasil[0].content_base64.as_bytes())
+            .unwrap();
+        assert_eq!(decoded, b"nama,stok\nBakso,8\n");
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

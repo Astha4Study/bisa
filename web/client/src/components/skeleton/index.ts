@@ -1,7 +1,13 @@
 export { AiCreditsSkeleton } from './ai-credits-skeleton';
 export { ApprovalGateSkeleton } from './approval-gate-skeleton';
 export { AuditLogSkeleton } from './audit-log-skeleton';
-export { DesktopSyncSkeleton } from './desktop-sync-skeleton';
+export {
+  DesktopBridgeSkeleton,
+  DesktopSyncSkeleton,
+  FolderMappingSkeleton,
+  RecentSyncSkeleton,
+  TelemetryStripSkeleton,
+} from './desktop-sync-skeleton';
 export { SignedDeviceRowSkeleton } from './devices-skeleton';
 export { WorkspaceOverviewSkeleton } from './overview-skeleton';
 export {
@@ -11,6 +17,7 @@ export {
 export { SettingsSkeleton } from './settings-skeleton';
 export {
   ActivityTableSkeleton,
+  RecentActivityTableSkeleton,
   SyncLogTableSkeleton,
 } from './table-skeletons';
 export { TasksSkeleton } from './tasks-skeleton';

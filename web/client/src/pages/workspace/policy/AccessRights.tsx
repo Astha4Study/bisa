@@ -216,7 +216,7 @@ export default function AccessRights() {
         </div>
       </div>
 
-      {session ? (
+      {session && peran !== 'owner' ? (
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-md border bg-muted/40 px-3 py-2.5">
           <div className="flex min-w-0 flex-col">
             <span className="font-label text-[10px] text-muted-foreground">

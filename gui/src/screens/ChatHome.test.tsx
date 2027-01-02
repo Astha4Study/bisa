@@ -1,8 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatHome } from './ChatHome';
+
+const tauriMocks = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: tauriMocks.invoke }));
 
 let sseEvents: string[] = [];
 
@@ -31,6 +34,8 @@ describe('ChatHome k3', () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    tauriMocks.invoke.mockReset();
+    delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
     localStorage.removeItem('bisa.local.sources');
   });
 
@@ -93,7 +98,7 @@ describe('ChatHome k3', () => {
         'data: {"type":"agent_status","id":"c1","agent":"Pemindai File","tool":"list_files","status":"berjalan"}\n\n',
       ),
     );
-    const toggle = await screen.findByRole('button', { name: /Pemindai File • 1 tool call/ });
+    const toggle = await screen.findByRole('button', { name: /1 Sub-Agent bekerja…/ });
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('list_files')).toBeInTheDocument();
     expect(screen.getByText('Berjalan')).toBeInTheDocument();
@@ -108,12 +113,12 @@ describe('ChatHome k3', () => {
     expect(await screen.findByText('Selesai cek utang.')).toBeInTheDocument();
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: /Pemindai File • 1 tool call/ }),
+        screen.getByRole('button', { name: /1 Sub-Agent selesai dalam \d+,\d dtk/ }),
       ).toHaveAttribute('aria-expanded', 'false'),
     );
     expect(screen.queryByText('list_files')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Pemindai File • 1 tool call/ }));
+    await user.click(screen.getByRole('button', { name: /1 Sub-Agent selesai dalam \d+,\d dtk/ }));
     expect(screen.getByText('list_files')).toBeInTheDocument();
   });
 
@@ -130,7 +135,7 @@ describe('ChatHome k3', () => {
       'file apa saja?',
     );
     await user.click(screen.getByRole('button', { name: /^kirim$/i }));
-    expect(await screen.findByText(/Pengumpul Data • 1 tool call/)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /1 Sub-Agent selesai dalam \d+,\d dtk/ })).toBeInTheDocument();
     expect(screen.getByText('penjualan.csv')).toBeInTheDocument();
     expect(screen.getByText('produk_stok.csv')).toBeInTheDocument();
     expect(screen.getByText(/51,5 KB/)).toBeInTheDocument();
@@ -207,7 +212,7 @@ describe('ChatHome k3', () => {
       'cek faktur',
     );
     await user.click(screen.getByRole('button', { name: /^kirim$/i }));
-    expect(await screen.findByText(/2 Sub-Agent selesai dalam \d+\.\d dtk/)).toBeInTheDocument();
+    expect(await screen.findByText(/2 Sub-Agent selesai dalam \d+,\d dtk/)).toBeInTheDocument();
   });
 
   it('tombol salin, ulangi, suka, dan tidak suka berfungsi', async () => {
@@ -326,6 +331,113 @@ describe('ChatHome k3', () => {
     expect((body as Record<string, unknown> | null)?.folders).toEqual(['C:/data/toko']);
   });
 
+  it('tombol peniti menampilkan database tersedia dan menambahkan badge konteks', async () => {
+    localStorage.setItem(
+      'bisa.local.sources',
+      JSON.stringify([
+        {
+          id: 1,
+          folder: 'C:/data/toko/',
+          file_name: 'database_penjualan.xls',
+          file_path: 'C:/data/toko/database_penjualan.xls',
+          enabled: true,
+        },
+      ]),
+    );
+    let body: Record<string, unknown> | null = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('/api/v1/chat/stream')) {
+          body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+          return new Response(
+            sseEvents.map((e) => `data: ${e}\n\n`).join(''),
+            { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+          );
+        }
+        return new Response('{}', { status: 404 });
+      }),
+    );
+    const user = userEvent.setup();
+    render(<ChatHome />);
+    const input = screen.getByPlaceholderText('Tanya tentang penjualan atau stok...');
+    await user.click(screen.getByRole('button', { name: /lampirkan file/i }));
+    expect(await screen.findByText('Database tersedia')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: '/database_penjualan.xls' }));
+    expect(screen.getByText('/database_penjualan.xls')).toBeInTheDocument();
+    expect(input).toHaveValue('');
+    expect(screen.queryByText('Database tersedia')).not.toBeInTheDocument();
+
+    await user.type(input, 'halo');
+    await user.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText('balasan dari model')).toBeInTheDocument();
+    const messages = (body as Record<string, unknown> | null)?.messages as
+      | Array<{ role: string; content: string }>
+      | undefined;
+    expect(messages?.at(-1)?.content).toBe('/database_penjualan.xls halo');
+    expect(screen.queryByText('/database_penjualan.xls')).not.toBeInTheDocument();
+  });
+
+  it('tombol peniti menampilkan arahan bila belum ada database', async () => {
+    const user = userEvent.setup();
+    render(<ChatHome />);
+    await user.click(screen.getByRole('button', { name: /lampirkan file/i }));
+    expect(
+      await screen.findByText(/Belum ada database\. Tambahkan folder atau file di menu Folder & Database\./),
+    ).toBeInTheDocument();
+  });
+
+  it('mengirim isi file dari folder Tauri yang terdaftar', async () => {
+    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
+    tauriMocks.invoke.mockImplementation(async (cmd: string) => {
+      if (cmd === 'list_saved_sources') {
+        return [
+          {
+            id: 1,
+            folder: 'C:\\data\\',
+            file_name: 'a.csv',
+            file_path: 'C:\\data\\a.csv',
+            enabled: true,
+            schema: 'Data Tabel CSV',
+            rows: 1,
+          },
+        ];
+      }
+      if (cmd === 'read_chat_source_files') {
+        return [{ name: 'a.csv', content_base64: 'bmFtYSxzdG9rCkJha3NvLDgK' }];
+      }
+      return undefined;
+    });
+    let body: Record<string, unknown> | null = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('/api/v1/chat/stream')) {
+          body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+          return new Response('data: {"type":"done","content":"ok","tools_called":[]}\n\n', {
+            status: 200,
+            headers: { 'Content-Type': 'text/event-stream' },
+          });
+        }
+        return new Response('{}', { status: 404 });
+      }),
+    );
+    const user = userEvent.setup();
+    render(<ChatHome />);
+    await user.type(
+      screen.getByPlaceholderText('Tanya tentang penjualan atau stok...'),
+      'halo',
+    );
+    await user.click(screen.getByRole('button', { name: /^kirim$/i }));
+    expect(await screen.findByText('ok')).toBeInTheDocument();
+    expect(body).toMatchObject({
+      folders: ['C:\\data\\'],
+      files: [{ name: 'a.csv', content_base64: 'bmFtYSxzdG9rCkJha3NvLDgK' }],
+    });
+  });
+
   it('tamu melihat prompt login di tengah chat dan composer nonaktif', async () => {
     const onLogin = vi.fn();
     const user = userEvent.setup();
@@ -392,14 +504,22 @@ describe('ChatHome k3', () => {
     await user.click(screen.getByRole('button', { name: /^kirim$/i }));
     expect(await screen.findByText('Memproses • 0 tool call')).toBeInTheDocument();
     await waitFor(() => expect(lepasStream).not.toBeNull());
+    expect(
+      screen.getByRole('status', { name: /agen sedang menjawab/i }),
+    ).toBeInTheDocument();
     lepasStream!();
     expect(await screen.findByText('balasan dari model')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('status', { name: /agen sedang menjawab/i }),
+    ).not.toBeInTheDocument();
   });
 });
 
 describe('ChatHome riwayat sqlite/localStorage', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    tauriMocks.invoke.mockReset();
+    delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
     localStorage.removeItem('bisa.chat.1');
     localStorage.removeItem('bisa.chat.history');
   });
@@ -531,6 +651,35 @@ describe('ChatHome riwayat sqlite/localStorage', () => {
       };
       expect(meta.whatsapp?.status).toBe('ok');
     });
+  });
+
+  it('menampilkan skeleton riwayat saat percakapan dimuat', async () => {
+    (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
+    let selesai!: (rows: unknown) => void;
+    tauriMocks.invoke.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          selesai = resolve;
+        }),
+    );
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })));
+    render(<ChatHome conversationId="7" />);
+    expect(
+      screen.getByRole('status', { name: /memuat riwayat chat/i }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByTestId('skeleton-user').length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId('skeleton-ai').length).toBeGreaterThan(0);
+    await waitFor(() => expect(selesai).toBeDefined());
+    await act(async () => {
+      selesai([
+        { id: 1, role: 'user', content: 'halo lama', feedback: '', metadata: '' },
+        { id: 2, role: 'assistant', content: 'balasan lama', feedback: '', metadata: '' },
+      ]);
+    });
+    expect(await screen.findByText('balasan lama')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('status', { name: /memuat riwayat chat/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('memuat riwayat percakapan tersimpan saat halaman dibuka', async () => {

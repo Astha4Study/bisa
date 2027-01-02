@@ -245,7 +245,7 @@ describe('api client', () => {
     const fetchMock = mockFetch(200, {
       success: true,
       data: {
-        range: '30d',
+        range: 'month',
         timezone: 'Asia/Jakarta',
         generated_at: '2027-01-01T06:00:00Z',
         summary: {
@@ -266,11 +266,11 @@ describe('api client', () => {
       },
     });
 
-    const hasil = await overviewRequest('30d');
+    const hasil = await overviewRequest('month');
 
-    expect(hasil.range).toBe('30d');
+    expect(hasil.range).toBe('month');
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toContain('/api/v1/overview?range=30d');
+    expect(url).toContain('/api/v1/overview?range=month');
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer tok-123');
   });
 

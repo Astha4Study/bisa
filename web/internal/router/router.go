@@ -40,6 +40,7 @@ type Dependencies struct {
 	MagicLinks     repository.MagicLinkRepository
 	Verifications  repository.EmailVerificationRepository
 	DesktopSync    repository.DesktopSyncRepository
+	Conversations  repository.ConversationRepository
 	Gateway        repository.GatewayRepository
 	SessionTTL     time.Duration
 	DefaultStoreID string
@@ -194,6 +195,23 @@ func registerAPI(app *fiber.App, cfg *config.Config, deps Dependencies, authServ
 	chat.Get("/models", chatHandler.Models)
 	chat.Post("", chatHandler.Chat)
 	chat.Post("/stream", chatHandler.ChatStream)
+
+	conversationRepo := deps.Conversations
+	if conversationRepo == nil {
+		conversationRepo = repository.NewInMemoryConversationRepository()
+	}
+	chatHandler.SetFeedbackExamples(conversationRepo)
+	if deps.DesktopSync != nil {
+		chatHandler.SetDesktopSources(deps.DesktopSync)
+	}
+	conversationHandler := handler.NewChatConversationHandler(conversationRepo, v)
+	conversations := chat.Group("/conversations", middleware.Auth(authService))
+	conversations.Get("", conversationHandler.List)
+	conversations.Post("", conversationHandler.Create)
+	conversations.Delete("/:id", conversationHandler.Delete)
+	conversations.Get("/:id/messages", conversationHandler.ListMessages)
+	conversations.Post("/:id/messages", conversationHandler.AddMessage)
+	conversations.Post("/:id/feedback", conversationHandler.SetFeedback)
 
 	deviceHandler := handler.NewDeviceHandler(authService, v)
 	devices := api.Group("/devices", middleware.Auth(authService))

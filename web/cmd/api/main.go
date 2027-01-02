@@ -45,12 +45,16 @@ func main() {
 	db.SetMaxIdleConns(5)
 	db.SetConnMaxLifetime(5 * time.Minute)
 
-	startupCtx, cancelStartup := context.WithTimeout(context.Background(), 5*time.Second)
-	if err := db.PingContext(startupCtx); err != nil {
-		cancelStartup()
+	pingCtx, cancelPing := context.WithTimeout(context.Background(), 5*time.Second)
+	if err := db.PingContext(pingCtx); err != nil {
+		cancelPing()
 		log.Fatalf("connect to PostgreSQL: %v", err)
 	}
+	cancelPing()
 
+	// Remote databases (e.g. Neon) can take a while to wake and apply every
+	// pending migration, so schema startup gets the same budget as cmd/migrate.
+	startupCtx, cancelStartup := context.WithTimeout(context.Background(), 2*time.Minute)
 	// Apply pending SQL migrations at startup so the API schema always matches
 	// the code (e.g. desktop sync tables), without a separate migrate step.
 	migrationsDir := strings.TrimSpace(os.Getenv("MIGRATIONS_DIR"))
@@ -82,6 +86,7 @@ func main() {
 		MagicLinks:     repository.NewPostgresMagicLinkRepository(db),
 		Verifications:  repository.NewPostgresEmailVerificationRepository(db),
 		DesktopSync:    repository.NewPostgresDesktopSyncRepository(db),
+		Conversations:  repository.NewPostgresConversationRepository(db),
 		Gateway:        repository.NewPostgresGatewayRepository(db),
 		SessionTTL:     cfg.SessionTTL,
 		DefaultStoreID: storeID,

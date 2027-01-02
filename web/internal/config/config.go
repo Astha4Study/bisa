@@ -55,7 +55,7 @@ func Load() (*Config, error) {
 		WriteTimeout:       getDuration("WRITE_TIMEOUT", 150*time.Second),
 		IdleTimeout:        getDuration("IDLE_TIMEOUT", 60*time.Second),
 		ShutdownTimeout:    getDuration("SHUTDOWN_TIMEOUT", 10*time.Second),
-		BodyLimit:          getInt("BODY_LIMIT_MB", 4) * 1024 * 1024,
+		BodyLimit:          getInt("BODY_LIMIT_MB", 16) * 1024 * 1024,
 		CORSAllowOrigins:   getEnv("CORS_ALLOW_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://localhost:5174,http://127.0.0.1:5174"),
 		RateLimitMax:       getInt("RATE_LIMIT_MAX", 100),
 		RateLimitWindow:    getDuration("RATE_LIMIT_WINDOW", time.Minute),

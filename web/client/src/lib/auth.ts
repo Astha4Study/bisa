@@ -590,7 +590,7 @@ export async function listDesktopLogs(): Promise<DesktopSyncLog[]> {
   return apiRequest<DesktopSyncLog[]>('/api/v1/desktop/logs');
 }
 
-export type OverviewRange = '7d' | '30d';
+export type OverviewRange = '7d' | 'month';
 
 export type OverviewTotals = {
   requests: number;

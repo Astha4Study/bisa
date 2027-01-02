@@ -1,14 +1,10 @@
+import { useEffect, useMemo, useState } from 'react';
+import { RecentSyncSkeleton } from '@/components/skeleton';
 import {
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
-import {
-  SyncLogTable,
   type SyncLogEntry,
+  SyncLogTable,
   type SyncStatus,
 } from '@/components/table/sync-log-table';
-import { Skeleton } from '@/components/ui/skeleton';
 import { type DesktopSyncLog, listDesktopLogs } from '@/lib/auth';
 
 function formatUkuran(bytes: number): string {
@@ -82,9 +78,9 @@ export default function RecentSync() {
     [logs],
   );
   const visible =
-    filter === 'all'
-      ? logs
-      : logs.filter((entry) => entry.source === filter);
+    filter === 'all' ? logs : logs.filter((entry) => entry.source === filter);
+
+  if (memuat) return <RecentSyncSkeleton />;
 
   return (
     <section className="overflow-hidden rounded-lg border bg-card shadow-sm">
@@ -116,15 +112,7 @@ export default function RecentSync() {
         </div>
       </div>
 
-      {memuat ? (
-        <div className="p-5 lg:p-6">
-          <div className="flex flex-col gap-3">
-            {[1, 2, 3].map((key) => (
-              <Skeleton className="h-12 w-full rounded-sm" key={key} />
-            ))}
-          </div>
-        </div>
-      ) : galat ? (
+      {galat ? (
         <p
           className="px-5 py-6 font-sans text-sm text-red-700 dark:text-red-300 lg:px-6"
           role="alert"
